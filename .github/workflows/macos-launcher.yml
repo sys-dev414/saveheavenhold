@@ -1,12 +1,20 @@
 name: macOS launcher
-run-name: ${{ inputs.publish && 'Publish macOS launcher' || 'Build macOS launcher' }}
+run-name: ${{ inputs.publish && 'Publish macOS launcher' || 'Build macOS launcher' }} ${{ inputs.version }}
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: "Launcher version (e.g. 1.3 or 1.3.1). Enter the same version for both runs."
+        required: true
+        type: string
       publish:
         description: "Publish the ZIP already tested on main (skip the macOS build)"
         type: boolean
         default: false
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+  ARTIFACT_NAME: macos-launcher-arm64-${{ inputs.version }}
 
 permissions:
   contents: read
@@ -24,8 +32,16 @@ jobs:
       - name: Build Apple Silicon application
         id: package
         run: |
-          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' experiments/macos-launcher/Info.plist)
-          archive="Guardian-Tales-Local-Launcher-${version}-macOS-arm64.zip"
+          part='(0|[1-9][0-9]{0,5})'
+          pattern="^${part}[.]${part}([.]${part})?$"
+          if ! [[ "$RELEASE_VERSION" =~ $pattern ]]; then
+            echo "::error::Use MAJOR.MINOR or MAJOR.MINOR.PATCH, for example 1.3 or 1.3.1."
+            exit 1
+          fi
+          plist=experiments/macos-launcher/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $RELEASE_VERSION" "$plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$plist"
+          archive="Guardian-Tales-Local-Launcher-${RELEASE_VERSION}-macOS-arm64.zip"
           bash experiments/macos-launcher/build.sh "$RUNNER_TEMP/mac-launcher"
           test -s "$RUNNER_TEMP/mac-launcher/$archive"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
@@ -56,7 +72,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-launcher-arm64
+          name: ${{ env.ARTIFACT_NAME }}
           path: ${{ runner.temp }}/mac-launcher/${{ steps.package.outputs.archive }}
           if-no-files-found: error
           overwrite: true
@@ -71,12 +87,23 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Find the successful main build for this commit
+      - name: Find the tested main build for this commit and version
         id: source
         uses: actions/github-script@v7
         with:
           script: |
             const { owner, repo } = context.repo;
+            // The updater follows the highest build number, even across versions.
+            const normalize = v => v.split(".").length === 2 ? v + ".0" : v;
+            const requested = normalize(process.env.RELEASE_VERSION);
+            const releases = await github.paginate(github.rest.repos.listReleases, {owner, repo, per_page: 100});
+            for (const release of releases) {
+              if (release.draft || release.prerelease || !/^launcher-mac-[0-9]+$/.test(release.tag_name)) continue;
+              const match = /^macOS launcher ([0-9]+\.[0-9]+(?:\.[0-9]+)?) \(build [0-9]+\)$/.exec(release.name);
+              if (match && normalize(match[1]).localeCompare(requested, "en", {numeric: true}) > 0) {
+                return core.setFailed("Choose macOS launcher " + match[1] + " or a newer version.");
+              }
+            }
             const runs = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
               owner, repo, workflow_id: "macos-launcher.yml", branch: "main",
               event: "workflow_dispatch", head_sha: context.sha, status: "success", per_page: 100
@@ -84,21 +111,21 @@ jobs:
             for await (const { data } of runs) {
               for (const run of data) {
                 const { data: { artifacts } } = await github.rest.actions.listWorkflowRunArtifacts({
-                  owner, repo, run_id: run.id, name: "macos-launcher-arm64"
+                  owner, repo, run_id: run.id, name: process.env.ARTIFACT_NAME
                 });
-                if (artifacts.some(artifact => !artifact.expired)) {
+                if (artifacts.some(artifact => artifact.name === process.env.ARTIFACT_NAME && !artifact.expired)) {
                   core.setOutput("id", run.id);
                   core.setOutput("build", run.run_number);
                   return;
                 }
               }
             }
-            core.setFailed("Run the macOS launcher workflow on main with Publish unchecked to build and test this commit first.");
+            core.setFailed("No tested ZIP found for this version and commit. Run on main with the same version and Publish unchecked first.");
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.source.outputs.id }}
-          name: macos-launcher-arm64
+          name: ${{ env.ARTIFACT_NAME }}
           path: package
       - name: Verify the package and publish the original ZIP
         env:
@@ -111,7 +138,7 @@ jobs:
             exit 1
           fi
           archive=${files[0]}
-          version=$(python3 - "$archive" "$BUILD" <<'PY'
+          python3 - "$archive" "$BUILD" "$RELEASE_VERSION" <<'PY'
           import plistlib
           import re
           import sys
@@ -124,15 +151,15 @@ jobs:
           version = info["CFBundleShortVersionString"]
           if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", version):
               sys.exit("Invalid launcher version in Info.plist")
-          if info["GTReleaseBuild"] != int(sys.argv[2]):
+          if version != sys.argv[3]:
+              sys.exit("Bundled launcher version does not match the requested version")
+          if info["GTReleaseBuild"] != int(sys.argv[2]) or info["CFBundleVersion"] != sys.argv[2]:
               sys.exit("Launcher build does not match the tested run")
           if archive.name != f"Guardian-Tales-Local-Launcher-{version}-macOS-arm64.zip":
               sys.exit("ZIP filename does not match the bundled version")
-          print(version)
           PY
-          )
           tag="launcher-mac-$BUILD"
-          title="macOS launcher $version (build $BUILD)"
+          title="macOS launcher $RELEASE_VERSION (build $BUILD)"
           if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag"); then
             digest="sha256:$(sha256sum "$archive" | cut -d' ' -f1)"
             if jq -e --arg title "$title" --arg name "${archive##*/}" --arg digest "$digest" \

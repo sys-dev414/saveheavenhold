@@ -26,7 +26,7 @@ To keep a portable copy of your progress, stop the session and choose **Setup �
 
 ## macOS launcher quick start
 
-**Guardian Tales - Local Launcher 1.2** runs on Apple Silicon Macs with macOS 13 or later. The app includes Python, the local backend and the dashboard. Choose the latest **macOS launcher** on the [releases page](https://github.com/yagoaresarmesto/saveheavenhold/releases).
+**Guardian Tales - Local Launcher** runs on Apple Silicon Macs with macOS 13 or later. The app includes Python, the local backend and the dashboard. Choose the latest **macOS launcher** on the [releases page](https://github.com/yagoaresarmesto/saveheavenhold/releases).
 
 1. Extract the ZIP and open **Guardian Tales - Local Launcher.app**. This build uses an ad-hoc signature. [Apple’s guide to opening a trusted app](https://support.apple.com/en-us/102445)
 2. In **Setup → Select game folder**, choose your extracted Global 3.57.0 (431) or 3.58.0 (433) dump, then Command-click **base.apk and its ARM64 split together** (or select one complete `.apks` archive). Import your account with **Select save ZIP**. For a prepared pack, use **Select manifest** with its original ZIP parts alongside it. If the dump and APKs arrive as RARs, extract them first and keep the save ZIP intact.
