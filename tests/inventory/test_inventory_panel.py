@@ -95,7 +95,9 @@ def prepare_inventory(root):
             dict(Id=130001, Name="mecha", Type="equipcostume", TargetWeaponType="onehandsword"),
             dict(Id=130002, Name="pencil", Type="equipcostume", TargetWeaponType="staff"),
             dict(Id=170001, Name="gale", Type="supercostume", TargetCharacterIds=[1]),
-            dict(Id=170002, Name="queen", Type="supercostume", TargetCharacterIds=[2]),
+            dict(
+                Id=170002, Name="queen", Type="supercostume", TargetCharacterIds=[2], IsSpecial=True
+            ),
             dict(Id=40003, Name="orb_hidden", Type="orb", SortingNumber=-1),
             dict(Id=40004, Name="orb_future", Type="orb", VersionFrom={"KakaoGlobal": "v999.0"}),
             dict(Id=40005, Name="orb_pupil", Type="orb"),
@@ -752,6 +754,10 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertEqual(items[130001]["targets"], ["One-Handed Sword"])
         self.assertEqual(len(items[10001]["targets"]), 2)
         self.assertEqual(items[170001]["kind"], "supercostume")
+        self.assertIs(items[170001]["special"], False)
+        self.assertIs(items[170002]["special"], True)
+        self.assertNotIn("special", items[10001])
+        self.assertNotIn("special", items[130001])
         version = listing["version"]
         for specs in ([40001], [10003], [10004], [10001], [10002, 130002], [170001, 170001]):
             with self.subTest(specs=specs), self.assertRaises(HTTPError) as invalid:

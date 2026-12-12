@@ -24,4 +24,7 @@ class CostumeInventory(CollectibleInventory):
             targets = [WEAPON_NAMES.get(weapon, weapon.title())] if weapon else []
         else:
             targets = [self.hero_name(i) for i in spec.get("TargetCharacterIds") or []]
-        return {"kind": spec["Type"], "targets": targets}
+        details = {"kind": spec["Type"], "targets": targets}
+        if spec["Type"] == "supercostume":
+            details["special"] = spec.get("IsSpecial") is True
+        return details

@@ -40,6 +40,10 @@ export function collection({ noun, groups }) {
     return card.hero ? "Equipped" : card.owned ? "Owned" : "Missing";
   }
 
+  function illustration(card) {
+    return card.kind === "supercostume" ? (card.special ? "special" : "standard") : "";
+  }
+
   function inspect(card) {
     selected = card;
     $("detail").hidden = !card;
@@ -52,6 +56,7 @@ export function collection({ noun, groups }) {
     $("state").classList.toggle("missing", !card.owned);
     $("portrait").replaceChildren(artwork(card));
     if (groups) {
+      $("portrait").dataset.illustration = illustration(card);
       const label = kind === "equipcostume" ? "Equipment type" : "Compatible heroes";
       $("targets").replaceChildren(el("small", "", label), card.targets.join(", ") || "Unknown");
     } else {
@@ -80,6 +85,8 @@ export function collection({ noun, groups }) {
     button.setAttribute("aria-pressed", String(selected === card));
     button.append(artwork(card, true));
     if (groups) {
+      button.dataset.illustration = illustration(card);
+      if (card.hero) button.classList.add("equipped");
       const icon = image("/type-icon/" + kind + ".png");
       icon.className = "kind-icon";
       icon.onerror = () => icon.remove();
@@ -100,6 +107,7 @@ export function collection({ noun, groups }) {
 
   function showGroup(reset = false) {
     cards = groups ? entries.filter(c => c.kind === kind) : entries;
+    if (kind === "supercostume") cards.sort((a, b) => Number(b.special) - Number(a.special));
     let all = "All bonuses";
     if (groups) {
       $("collection-heading").textContent = groups[kind];

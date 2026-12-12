@@ -1,29 +1,47 @@
 @import url("/card.css");
 
-#cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.card:not(.missing) {
-  background: linear-gradient(#20336685, #2044bdbf),
-    url("/type-icon/costume-pattern.png") center / cover, linear-gradient(#263b70, #315bdd);
-  border-color: #47669a;
+.card {
+  --slot: linear-gradient(#263b70, #315bdd);
+  --accent: #248bde;
 }
-.card:not(.missing):hover { border-color: #8cd8ff; }
-.card[aria-pressed=true]:not(.missing) {
-  background: linear-gradient(#1b77c9c4, #277adfe0), url("/type-icon/costume-pattern.png") center / cover;
-  box-shadow: inset 0 0 0 3px #68ccff;
+[data-illustration="special"] {
+  --slot: linear-gradient(#f04474 8%, #ff755d 54%, #ffe566 95%);
+  --accent: #f24473;
 }
-.card img { height: 85%; width: 85%; }
+[data-illustration="standard"] {
+  --slot: linear-gradient(#6139ff 12%, #833dff 55%, #f562ff 96%);
+  --accent: #9048ed;
+}
+.card:not(.missing), #portrait {
+  background: var(--slot, transparent);
+}
+.card:not(.missing)::before, #portrait[data-illustration]:not([data-illustration=""])::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url("/type-icon/costume-pattern.png") center / cover;
+  opacity: .16; pointer-events: none;
+}
+.card.equipped:not([aria-pressed=true])::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: #0e102c55; pointer-events: none;
+}
 .card .kind-icon {
-  width: 23%; height: 23%; left: 0; bottom: 0;
-  background: #248bde; padding: 3%; border-radius: 0 5px;
+  width: 20%; height: 20%; left: 1px; bottom: 1px;
+  background: var(--accent); padding: 2%; border-radius: 0 4px 0 5px;
   opacity: 1; filter: none;
 }
+.card .badge {
+  inset: auto 1px 1px auto; z-index: 1; padding: 2px 4px;
+  background: #101927ed; border-radius: 4px 0 5px 0;
+}
+.card.equipped .badge { color: white; }
 .types .type-button { min-height: 65px; grid-template-columns: 28px minmax(0, 1fr) max-content; }
 .types .type-button img { width: 27px; height: 27px; }
 .types .type-button[aria-pressed=true] { background: linear-gradient(110deg, #1d80d6, #27629e); }
 .types .type-button[aria-pressed=true] small { background: #18395d; color: white; }
 #targets { padding: 14px var(--inspector-inset); font-weight: 600; }
 #targets small { display: block; color: var(--muted); font-weight: 500; margin-bottom: 5px; }
-#portrait { aspect-ratio: 1; }
+#portrait { position: relative; aspect-ratio: 1; border-radius: 7px; }
+#portrait img { position: relative; height: 100%; }
 .tools .sort select { max-width: 165px; }
 @media (min-width: 681px) {
   .item-identity { grid-template-columns: 1fr; text-align: center; gap: 8px; }
@@ -31,9 +49,6 @@
 }
 @media (min-width: 901px) and (max-width: 1160px) {
   .collection { --type-rail-width: 179px; }
-  #cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .tools .sort select { max-width: 118px; }
 }
-@media (max-width: 900px) { #cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 680px) { #targets { padding-block: 8px; } }
-@media (max-width: 460px) { #cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

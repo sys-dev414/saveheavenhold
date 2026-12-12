@@ -13,30 +13,36 @@ main > #message.error { color: #ffc79f; }
 #filters button[aria-pressed=true] { border-color: #6bbbee; background: #244e74; }
 #filters button[aria-pressed=true] span { color: #ccedff; }
 #cards {
-  display: grid; gap: clamp(6px, .7vw, 11px);
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(66px, 5.3vw, 82px)), 1fr));
   max-height: clamp(315px, 100dvh - 430px, 740px); overflow-y: auto;
   padding: 4px; scrollbar-color: #536884 #162237;
 }
 #cards:empty { display: none; }
 .card {
   position: relative; display: grid; place-items: center; padding: 0;
-  aspect-ratio: 1; background: linear-gradient(#344765, #415475);
-  border: 1px solid #506583; border-radius: 6px; box-shadow: 0 3px 4px #07111f45;
+  aspect-ratio: 1; border: 1px solid #506583; border-radius: 7px;
+}
+.card-grid .card:not(.missing) {
+  background: linear-gradient(#333e61 27%, #344d70 60%, #245477 92%, #387aa6 92%);
 }
 .card img {
-  position: absolute; width: 75%; height: 75%; object-fit: contain;
+  position: absolute; width: 65%; height: 65%; max-height: 56px; object-fit: contain;
   filter: drop-shadow(0 3px 2px #10192b66); image-rendering: pixelated;
 }
 .card.missing { border: 1px dashed #778ba4; background: #182335; }
 .card.missing img { filter: grayscale(1); opacity: .63; }
 .card:hover { border-color: var(--blue); }
-.card[aria-pressed=true] { outline: 2px solid #e8f7ff; outline-offset: 1px; border-color: #69cbff; background: #297bc0; }
-.card:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); }
-.badge {
-  position: absolute; bottom: 0; right: 0; border-radius: 5px 0;
-  background: #101927ed; font-size: .85rem; font-weight: 800; padding: 2px 6px;
+.card[aria-pressed=true] {
+  border: 1px solid var(--gold); box-shadow: inset 0 0 0 1px var(--gold);
 }
-.missing .badge { color: var(--gold); }
+.card.missing[aria-pressed=true] { background: #263748; }
+.card:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.badge {
+  position: absolute; top: 3px; left: 4px; font-size: .68rem; font-weight: 800;
+  line-height: 1; color: #aee5e1;
+}
+.missing .badge { color: var(--gold); font-size: .9rem; }
 #portrait { display: grid; place-items: center; aspect-ratio: 3/4; }
 #portrait img { width: 100%; max-height: 155px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 4px 3px #0e162a70); }
 #state { color: var(--blue); font-size: .82rem; font-weight: 650; }
@@ -47,29 +53,6 @@ main > #message.error { color: #ffc79f; }
 #bonuses strong { color: #89eeaa; white-space: nowrap; font-size: 1.15rem; }
 #holder { display: flex; align-items: center; gap: 10px; padding: 12px var(--inspector-inset); background: #224668; font-weight: 600; }
 #holder img { width: 42px; height: 42px; object-fit: contain; border-radius: 4px; }
-/* Costume shares the collection controls but uses larger outfit tiles. */
-#cards.card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(66px, 5.3vw, 82px)), 1fr));
-  gap: 8px;
-}
-.card-grid .card {
-  border-radius: 7px;
-  box-shadow: none;
-}
-.card-grid .card:not(.missing) {
-  background: linear-gradient(#333e61 27%, #344d70 60%, #245477 92%, #387aa6 92%);
-}
-.card-grid .card[aria-pressed=true] {
-  outline: none; border: 1px solid var(--gold); box-shadow: inset 0 0 0 1px var(--gold);
-}
-.card-grid .card.missing[aria-pressed=true] { background: #263748; }
-.card-grid .card:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-.card-grid .card img { width: 65%; height: 65%; max-height: 56px; }
-.card-grid .badge {
-  inset: 3px auto auto 4px; background: none; padding: 0;
-  color: #aee5e1; font-size: .68rem; line-height: 1;
-}
-.card-grid .missing .badge { color: var(--gold); font-size: .9rem; }
 @media (max-width: 850px) {
   .tools { flex-wrap: wrap; }
   .tools .search { flex-basis: 100%; }
@@ -88,6 +71,5 @@ main > #message.error { color: #ffc79f; }
   .collection-bar { padding-inline: 9px; gap: 6px; }
   .collection-bar::before { display: none; }
   #all-missing { font-size: .78rem; padding-inline: 6px; }
-  #cards { max-height: 45dvh; }
-  #cards.card-grid { gap: 6px; }
+  #cards { max-height: 45dvh; gap: 6px; }
 }

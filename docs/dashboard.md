@@ -49,7 +49,9 @@ Missing cards appear in grayscale with a **+**. Select one and confirm **Add car
 
 ### Costume
 
-Open **Inventory → Costume** and choose **Hero Costume**, **Equipment Costume** or **Super Costume** (illustration costumes). The category selector shows owned and total counts. Search by name, hero, equipment type or catalog ID. Select a costume to see compatible heroes or the equipment type and, for an equipped costume, the current wearer.
+Open **Inventory → Costume** and choose **Hero Costume**, **Equipment Costume** or **Illustration Costume**. Each category shows owned and total counts. The compact grid highlights the selected outfit in gold and marks equipped outfits with **E**. Search by name, hero, equipment type or catalog ID. Select a costume to see its larger preview, compatible heroes or equipment type, and current wearer.
+
+**Illustration Costume** lists special outfits first with coral and gold backgrounds. Standard illustration outfits have violet and pink backgrounds. Both use the game's diamond pattern. The installed catalog's `IsSpecial` flag determines the colors.
 
 Use **Missing** to find grayscale entries marked **+**. With the game backend stopped, confirm **Add costume** for one outfit or **Add all missing** for the selected category, including entries outside the current search and filters. New costumes are unequipped. The collection book checks the installed client version when determining which items and sets are available.
 

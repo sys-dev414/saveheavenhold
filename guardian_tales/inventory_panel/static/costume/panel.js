@@ -5,6 +5,6 @@ collection({
   groups: {
     costume: "Hero Costume",
     equipcostume: "Equipment Costume",
-    supercostume: "Super Costume",
+    supercostume: "Illustration Costume",
   },
 });
