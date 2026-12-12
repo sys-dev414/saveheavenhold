@@ -43,7 +43,7 @@ Exclusive weapons show the linked hero’s portrait. The book ribbon reports wea
 
 ### Card
 
-**Inventory → Card** shows the available cards in your installed catalog. Search by card name, equipped hero or item ID. Filter by bonus or choose **Owned**, **Equipped** or **Missing**. An **E** marks equipped cards. Select one to see its bonus and hero.
+**Inventory → Card** shows the available cards in a compact grid that adapts to the window width. Search by card name, equipped hero or item ID. Filter by bonus or choose **Owned**, **Equipped** or **Missing**. An **E** marks equipped cards. Select a card to highlight it in gold and see its larger preview, bonus and hero.
 
 Missing cards appear in grayscale with a **+**. Select one and confirm **Add card** to add it unequipped. **Add all missing** includes every missing card, even outside the current filters. Both actions require the backend to be stopped. They preserve existing equipment, skip hidden and unreleased entries and reject duplicate grants. The game’s collection book reads new cards during its usual inventory sync.
 
