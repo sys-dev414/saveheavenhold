@@ -12,7 +12,7 @@
 | Set up a practice session | [Raid and DKA](dashboard.md#raid-and-dungeon-kingdom-arena) · [Guild Wars](dashboard.md#guild-wars) · [Meteor Excavation](dashboard.md#meteor-excavation) · [Kama-ZONE](dashboard.md#kama-zone) · [Expedition](dashboard.md#expedition) |
 | Change floors or teams | [Towers](dashboard.md#towers) · [Orbital Lift](dashboard.md#orbital-lift) · [Tetis](dashboard.md#tetis) · [In-game presets](dashboard.md#in-game-presets) |
 | Try a private Co-op Expedition room | [Room setup and solo practice](coop-expedition-private-room.md) |
-| Move a save or change Android versions | [Backups and updates](../README.md#updates) · [Restore SQLite or import a snapshot from source](../README.md#2-restore-the-account-before-the-first-backend-start) |
+| Move a save or change Android versions | [Backups and updates](../README.md#backups-and-updates) · [Restore SQLite or import a snapshot from source](../README.md#2-restore-the-account-before-the-first-backend-start) |
 
 ## Run from source
 

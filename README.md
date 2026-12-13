@@ -1,6 +1,6 @@
 # Guardian Tales Local Server
 
-Play a local Guardian Tales save in the Android client. The launcher runs a private server on your computer and opens a web dashboard for editing inventory, configuring practice battles and adjusting enemy levels. Each backend serves one local account.
+Play a local Guardian Tales save in the Android client. The launcher runs a private server for one account on your computer. Use the web dashboard to manage heroes and equipment, collect missing cards and costumes, customize relics, set up practice battles and adjust enemy levels by stage or tower floor.
 
 | Start here | What you need |
 | --- | --- |
@@ -13,17 +13,9 @@ Play a local Guardian Tales save in the Android client. The launcher runs a priv
 
 [Inventory editor](#inventory-editor) · [Game modes](#game-modes) · [What works](#current-scope) · [Documentation](docs/README.md)
 
-## Updates
-
-**Launcher 1.3** for Windows and macOS shipped on December 12, 2026. Both builds include the Towers editor, Card and Costume tabs, custom 5★ relics, the Meteor Excavation season browser and offline guild profile fixes. The [Tower preset and Expedition Change Order fixes](docs/dashboard.md#in-game-presets) landed on `main` after those builds. [What's included and how it was tested](docs/status.md#december-2026-update)
-
-- **Update the launcher.** Stop the session, close the game, emulator and web panel, and stop any separately running services. Leave only the launcher open. Click **Check for updates** in the footer and confirm. This installs a published build for your platform. A source commit alone does not trigger a launcher update.
-- **Update the Android game.** Stop the session. In **Setup → Game files → Change game files**, import the new matching files. Select your usual instance, click **Play** and confirm the upgrade. A supported upgrade from 3.57 to 3.58 keeps your local save.
-- **Back up progress.** With the session stopped, use **Setup → Local account → Export save ZIP**. Keep the ZIP outside the launcher folder. Restore it with **Select save ZIP** and supply the game files separately.
-
 ## Windows launcher quick start
 
-1. Download the [Windows x64 ZIP (1.3)](https://github.com/yagoaresarmesto/saveheavenhold/releases/download/launcher-win-19/Guardian-Tales-Launcher-Windows-x64.zip) or check [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) for a newer Windows build. Extract the entire ZIP into a writable folder and run `Launcher.exe`.
+1. Download the latest **Windows x64** launcher ZIP from [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases). Extract the entire ZIP into a writable folder and run `Launcher.exe`.
 2. In **Setup → Select game folder**, choose your extracted game dump. Select `base.apk` and its matching ARM64 split together, or one complete `.apks` archive. For a prepared pack, use **Select manifest** with the original ZIP parts beside it.
 3. Choose **Select save ZIP** and select your intact `guardian-tales-save-import-*.zip`. Wait for the game files and account checks to finish.
 4. Start a dedicated Android 12 instance in MuMu Player 12. Leave it on the Android home screen, choose **Refresh MuMu** in the launcher, select the instance and click **Play**. For packs without APKs, use **Install / update APKs** first.
@@ -33,11 +25,17 @@ Keep `Player data` next to `Application`. The same launcher reuses your imported
 
 ## macOS launcher quick start
 
-1. Download the [macOS arm64 ZIP (1.3, build 33)](https://github.com/yagoaresarmesto/saveheavenhold/releases/download/launcher-mac-33/Guardian-Tales-Local-Launcher-1.3-macOS-arm64.zip) or check [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) for a newer Mac build. Extract the app to a writable folder and open **Guardian Tales - Local Launcher.app**. The app uses an ad-hoc signature. [Apple’s guide to opening a trusted app](https://support.apple.com/en-us/102445)
+1. Download the latest **macOS arm64** launcher ZIP from [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases). Extract the app to a writable folder and open **Guardian Tales - Local Launcher.app**. The app uses an ad-hoc signature. [Apple’s guide to opening a trusted app](https://support.apple.com/en-us/102445)
 2. Use **Setup → Select game folder** for your extracted dump. Command-click `base.apk` and its matching ARM64 split together, or select a complete `.apks` archive. For a prepared pack, choose **Select manifest**. Use **Select save ZIP** for the intact account backup.
 3. Install MuMuPlayer Pro. In the destination menu, choose **Create new instance…** or select a dedicated Android 12 instance. Click **Play**, confirm any game installation and choose **Login as Guest** if prompted.
 
-For root and disk settings, profile location and updating from the original build, see the [macOS launcher guide](experiments/macos-launcher/README.md).
+For root and disk settings, profile location and update instructions, see the [macOS launcher guide](experiments/macos-launcher/README.md).
+
+## Backups and updates
+
+- **Back up progress.** With the session stopped, use **Setup → Local account → Export save ZIP**. Keep the ZIP outside the launcher folder. Restore it with **Select save ZIP** and supply the game files separately.
+- **Update the launcher.** Stop the session, close the game, emulator and web panel, and stop any separately running services. Leave only the launcher open. Click **Check for updates** in the footer and confirm.
+- **Update the Android game.** Stop the session. In **Setup → Game files → Change game files**, import the new matching files. Select your usual instance, click **Play** and confirm the upgrade. A supported upgrade from 3.57 to 3.58 keeps your local save.
 
 ## Inventory editor
 
@@ -79,7 +77,7 @@ Open **Game modes** in the launcher’s web panel, the standalone dashboard or t
 | **Orbital Lift** | Browse the ascending Tetis shaft (1–1,000) and descending Colony shaft (1,001–1,500). Select a cabin to load its enemy board. Edit formations, enemy levels and eligible elite modifiers, or set the next playable floor. |
 | **Tetis** | Edit cleared floors across the three chapters. Manage Guardian Tactic training and specialties in seasons 2 and 3, along with the spell and artifact loadout. |
 
-**In-game presets on `main`.** The towers share six saved teams. Orbital Lift has its own slots. Solo Expedition lets you rearrange the three parties inside a preset with **Change Order**. [Preset controls](docs/dashboard.md#in-game-presets)
+**In-game presets.** The source build supports six shared teams across all towers. Orbital Lift has its own slots. Solo Expedition lets you rearrange the three parties inside a preset with **Change Order**. [Preset controls](docs/dashboard.md#in-game-presets)
 
 Season and enemy-table settings live alongside the reference data. Orbital Lift progression and Tetis account edits use the working save. Each tab gives the reload steps for its changes. [Practice controls, CLI commands and mode guides](docs/dashboard.md#game-modes)
 
