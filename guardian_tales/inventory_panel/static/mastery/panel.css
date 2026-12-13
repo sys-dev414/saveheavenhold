@@ -13,7 +13,7 @@
 .planner { padding: 10px 12px; background: var(--heading); border-radius: 6px; gap: clamp(12px, 3vw, 54px); }
 .budget, .summary, .plan-guide, .class-total, #setups small { color: var(--muted); font-size: .79rem; }
 .budget > span { display: flex; gap: 5px; margin-top: 4px; }
-#budget, #setup-name, #focus {
+#budget, #setup-name {
   min-width: 0; border: 1px solid #53657c; border-radius: 5px; padding: 6px 9px;
   background: var(--field); color: white; font-size: .86rem;
 }
@@ -112,7 +112,7 @@
   .plan-guide { flex-wrap: wrap; column-gap: 6px; row-gap: 2px; }
   .planner { flex-wrap: wrap; }
   .planner .actions { width: 100%; }
-  #focus { flex: 1; }
+  .planner .actions button { flex: 1; }
 }
 @media (max-width: 560px) {
   .mastery-grid { grid-template-columns: minmax(0, 1fr); }
@@ -124,7 +124,6 @@
   .mastery-footer { padding: 10px; }
   .actions { width: 100%; } .actions button { flex-grow: 1; }
   .planner { padding: 9px; }
-  #focus { flex-basis: 100%; }
   .plan-guide { font-size: .72rem; }
   #limit { flex: 0 1 auto; }
   #level-range { display: none; }

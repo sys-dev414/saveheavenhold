@@ -99,7 +99,6 @@ function stepButton(label, step, input, name) {
 function renderSkills() {
   fields.clear(); groups.clear();
   $("classes").replaceChildren();
-  $("focus").options.length = 1;
   for (const skill of state.skills) {
     if (!groups.has(skill.group)) addClass(skill);
     const group = groups.get(skill.group);
@@ -133,7 +132,6 @@ function renderSkills() {
   const stats = groups.values().next().value.skills.map(skill => skill.name);
   const shared = new Set(stats).size === stats.length && [...groups.values()].every(group =>
     group.skills.length === stats.length && stats.every(name => group.skills.some(s => s.name === name)));
-  if (shared) for (const name of stats) $("focus").add(new Option(name + " focus", name));
   for (const group of groups.values()) {
     group.copy.hidden = !shared;
     group.copy.onclick = () => {
@@ -190,24 +188,21 @@ function setDraft(levelFor) {
 }
 
 function generate() {
-  const focus = $("focus").value;
   const budget = requestedBudget();
   if (budget === null) return;
   let remaining = Math.min(budget, available);
   const levels = Object.fromEntries(state.skills.map(s => [s.id, 0]));
   const totals = new Map([...groups.keys()].map(id => [id, 0]));
   // Prefer inexpensive upgrades, breaking ties in favour of the lowest class.
-  // A focused stat gets triple weight for selection, but always pays full cost.
   while (remaining > 0) {
     const cap = classCap(totals);
-    let best, priority = Infinity;
+    let best, lowestCost = Infinity;
     for (const skill of state.skills) {
       const cost = state.levelCosts[levels[skill.id]];
       if (cost == null || cost > remaining || totals.get(skill.group) >= cap) continue;
-      const score = skill.name === focus ? cost : cost * 3;
-      if (score < priority || (score === priority && totals.get(skill.group) < totals.get(best.group))) {
+      if (cost < lowestCost || (cost === lowestCost && totals.get(skill.group) < totals.get(best.group))) {
         best = skill;
-        priority = score;
+        lowestCost = cost;
       }
     }
     if (!best) break;

@@ -2,7 +2,7 @@
     <header class="mastery-heading">
       <h1>Guardian Mastery</h1>
       <details class="rules"><summary>Mastery rules</summary>
-        <div><p>Every 10 levels in your lowest class unlocks the next 10 in each class. Type any target levels in any order. Only the final distribution needs to meet this rule.</p><p>The budget covers the whole plan, including points already invested. Leave it empty to use all available points. Generate replaces the draft within the budget and available points. Focus gives the selected stat triple priority. Copy to all repeats one class’s levels across the others.</p><p id="ceiling"></p></div>
+        <div><p>Every 10 levels in your lowest class unlocks the next 10 in each class. Type any target levels in any order. Only the final distribution needs to meet this rule.</p><p>The budget covers the whole plan, including points already invested. Leave it empty to use all available points. Generate creates a balanced draft within the budget and available points. Copy to all repeats one class’s levels across the others.</p><p id="ceiling"></p></div>
       </details>
     </header>
     <img class="training-scene" src="/mastery-training.png" width="1103" height="176" alt="">
@@ -11,15 +11,14 @@
     <form id="allocation" hidden>
       <section class="planner" aria-label="Plan your allocation">
         <div class="budget"><label for="budget">Total budget</label>
-          <span><input id="budget" type="text" autocomplete="off" placeholder="All points" maxlength="24" aria-label="Total budget" title="Enter points or use K or M, e.g. 150M">
-          <button type="button" id="quick-budget" title="Set a 150 million point budget">150M</button></span>
+          <span><input id="budget" type="text" autocomplete="off" placeholder="All points" maxlength="24" aria-label="Total budget">
+          <button type="button" id="quick-budget">150M</button></span>
         </div>
         <div class="summary">
           <div><span>Invested <strong id="invested"></strong></span><span><span id="left-label">Left</span> <strong id="left"></strong></span></div>
           <progress id="meter" aria-label="Budget used"></progress>
         </div>
         <div class="actions">
-          <select id="focus" aria-label="Generation priority"><option value="">Balanced</option></select>
           <button type="button" id="generate" title="Replace draft levels using the total budget">Generate</button>
           <button type="button" id="presets">Presets</button>
         </div>
