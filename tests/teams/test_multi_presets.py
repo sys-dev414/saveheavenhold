@@ -5,6 +5,7 @@ import copy
 import json
 import sqlite3
 import unittest
+from itertools import permutations
 
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes.expedition.expedition import TRIAL
@@ -178,6 +179,52 @@ class MultiPresetTests(VillageFixture, unittest.TestCase):
         self.assertEqual(updated["Metadata"], "keep")
         self.assertEqual(updated["Parties"][0]["Metadata"], "keep-1")
         self.assertEqual(self.group()["Presets"][0], self.initial["Presets"][0])
+
+    def test_change_order_preserves_each_party_and_reopens_in_saved_order(self):
+        profile = self.store.account.profile()
+        original = self.initial["Presets"][0]["Parties"]
+        for sequence, order in enumerate(permutations((1, 2, 3)), 4100):
+            with self.subTest(order=order):
+                body = self.body(selected=True)
+                preset = body["MultiPartyPreset"]
+                by_id = {p["Id"]: p for p in preset["Parties"]}
+                preset["Parties"] = [by_id[i] for i in order]
+                result = self.call(body, SAVE, sequence)["UserMultiPartyPreset"]
+                self.assertEqual(result["Presets"][0]["Parties"], [original[i - 1] for i in order])
+                self.assertEqual(result["Presets"][1:], self.initial["Presets"][1:])
+                self.assertEqual(self.call(body, SAVE, sequence)["UserMultiPartyPreset"], result)
+        self.assertEqual(self.store.account.profile(), profile)
+        self.db.close()
+        self.db = sqlite3.connect(self.state / "server.sqlite3")
+        self.open_session(reconnect=True)
+        self.assertEqual(self.call({}, "/preset/get-presets")["UserMultiPartyPreset"], result)
+
+    def test_change_order_with_explicit_positions_checks_the_new_leader(self):
+        body = self.body(selected=True)
+        parties = body["MultiPartyPreset"]["Parties"]
+        for party, position in zip(parties, (2, 0, 1)):
+            party["Order"] = position
+        parties[1]["Characters"] = []
+        self.reject(body, SAVE)
+        parties[1]["Characters"] = [member(2, 12)]
+        parties[0]["Characters"] = []
+        saved = self.call(body, SAVE)["UserMultiPartyPreset"]["Presets"][0]
+        self.assertEqual([p["Id"] for p in saved["Parties"]], [2, 3, 1])
+        self.assertEqual([p["Order"] for p in saved["Parties"]], [0, 1, 2])
+        self.call({"PresetId": 900}, "/preset/set-selected-preset", 4002)
+
+    def test_change_order_rejects_bad_positions_and_empty_new_leader_without_writes(self):
+        body = self.body(selected=True)
+        parties = body["MultiPartyPreset"]["Parties"]
+        for positions in ((0, 1, 1), (0, 1, 3), (0, True, 2), (0, -1, 2)):
+            for party, position in zip(parties, positions):
+                party["Order"] = position
+            self.reject(body, SAVE)
+        body = self.body(selected=True)
+        parties = body["MultiPartyPreset"]["Parties"]
+        parties.reverse()
+        parties[0]["Characters"] = []
+        self.reject(body, SAVE)
 
     def test_saved_copy_can_be_selected_through_the_existing_selection_route(self):
         self.call(self.body(target=903), SAVE)

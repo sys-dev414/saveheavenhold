@@ -284,8 +284,13 @@ its 20 slots have IDs `[900,920)` and each definition holds three parties.
 
 - `/preset/set-multi-party-preset` accepts exactly `MultiPartyPreset` and Boolean
   `SetSelected`. The definition contains `Id`, `Name`, `Order` and `Parties`.
-  Each of the three ordered parties has `Id` 1/2/3, `Name`, unchanged `Order`
-  and `Characters`; member fields use the existing owned hero/gear contract.
+  The three parties have distinct IDs 1, 2 and 3. **Change Order** can move
+  whole parties within the preset. When all three `Order` values are zero,
+  the submitted list determines the order. The server also accepts a permutation
+  of positions 0, 1 and 2. Saved metadata follows the party ID. The first party
+  in the resulting order must have a leader when applying the preset.
+  Each party retains its `Name` and `Characters` fields and the existing owned
+  hero and gear checks.
   Characters can be moved within or between parties, with no duplicate hero
   within the three teams. Missing nullable gear fields explicitly clear slots.
 - Creating/copying into an unused slot requires native `Order=999`; the backend

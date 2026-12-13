@@ -139,31 +139,36 @@ def delete(account, body, operation_id):
     return response(group, user)
 
 
+def valid_party_ids(rows):
+    return (
+        isinstance(rows, list)
+        and len(rows) == 3
+        and all(isinstance(row, dict) and type(row.get("Id")) is int for row in rows)
+        and {row["Id"] for row in rows} == {1, 2, 3}
+    )
+
+
 def canonical_parties(profile, incoming, original, selected):
-    if (
-        not isinstance(incoming, list)
-        or len(incoming) != 3
-        or any(
-            not isinstance(row, dict) or set(row) != {"Id", "Name", "Order", "Characters"}
-            for row in incoming
-        )
-        or [row["Id"] for row in incoming] != [1, 2, 3]
-        or any(type(row["Id"]) is not int for row in incoming)
+    if not valid_party_ids(incoming) or any(
+        set(row) != {"Id", "Name", "Order", "Characters"} or not integer(row["Order"])
+        for row in incoming
     ):
-        raise ValueError("Save three ordered Expedition parties with IDs 1, 2 and 3")
+        raise ValueError("Save exactly one Expedition party for each ID 1, 2 and 3")
+    # All-zero orders use the submitted list order. Explicit positions must
+    # describe a complete permutation before we check the leading party.
+    positions = [row["Order"] for row in incoming]
+    if any(positions):
+        if sorted(positions) != [0, 1, 2]:
+            raise ValueError("Invalid Expedition party positions")
+        incoming = sorted(incoming, key=lambda row: row["Order"])
     old = original.get("Parties") if original else None
-    if old is not None and (
-        not isinstance(old, list) or len(old) != 3 or any(not isinstance(row, dict) for row in old)
-    ):
+    if old is not None and not valid_party_ids(old):
         raise ValueError("Invalid saved Expedition party slots")
+    previous = {row["Id"]: row for row in old or []}
     parties, heroes = [], set()
     for index, party in enumerate(incoming):
         if (
             not valid_name(party["Name"], nullable=True)
-            or not integer(party["Order"])
-            or party["Order"] != (old[index].get("Order") if old else 0)
-            or old
-            and old[index].get("Id") != party["Id"]
             or not isinstance(party["Characters"], list)
             or len(party["Characters"]) > 4
         ):
@@ -182,7 +187,7 @@ def canonical_parties(profile, incoming, original, selected):
         if heroes & ids:
             raise ValueError("An Expedition hero may occupy only one party slot")
         heroes.update(ids)
-        parties.append(dict(old[index] if old else {}, **{**party, "Characters": characters}))
+        parties.append({**previous.get(party["Id"], {}), **party, "Characters": characters})
     return parties
 
 
