@@ -56,7 +56,7 @@ Browse while playing. Before saving, close Guardian Tales and choose **Services 
 | **[Relics](docs/dashboard.md#equipment-and-relics)** | Add 1★–5★ relics or create a custom 5★ Scripture, Grail, Candelabrum or Bell. Custom basic options allow up to 100% in the effect’s native steps. Sub-options keep their usual limits. |
 | **Merch** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |
 | **Consumables** | Find an owned stack and change its quantity within the item limit. |
-| **Mastery** | Allocate Guardian Mastery points by class, preview the resulting bonuses and save the allocation. |
+| **Mastery** | Plan all four classes together, generate levels within a point budget, save browser presets and apply valid allocations. |
 | **Account** | Edit player identity, wallet and materials. Pick a hero for Evolution or Myth Stones, or a world for Purple Coins. Review pending balances before applying them together. |
 
 **Add hero** lists the collectible heroes missing from the save, including collaborations. Each recruit starts at level 1 in its original form. Evolved, Ascended and Myth forms count as owned. The two Knights share one story choice, as do Fei and Mei. Saving checks ownership again, including when two tabs try to recruit the same hero. [Inventory controls and bulk actions](docs/dashboard.md#inventory)

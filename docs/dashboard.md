@@ -72,7 +72,14 @@ Use **Select items** to mark individual merch copies across pages and filters, o
 - **Materials** can be searched by material, hero, world or season, including rows in collapsed groups. **Hero Evolution Stones** lists stones used by playable heroes. **Hero Myth Stones** has its own hero selector, and **Purple Coins** has a world selector. Choose the corresponding “All” option to scroll the full group. Pending edits are kept as you switch filters.
 - **Summoning and material limits** apply per balance. Mileage Ticket, Summon Controller and Selectable Summon Controller can each be set up to 100,000. Experience and Jewel Powder accept up to 1,000,000,000. Other editable material totals accept up to 100,000, subject to a lower catalog limit.
 - **Consumables** changes the quantity on an individual owned stack. Select the item to see its allowed range.
-- **Mastery** shows Guardian Mastery skills by class. Review skill costs, bonuses and projected points as you redistribute. The panel enforces camp requirements and class limits. A reset of a fully maxed allocation shows any excess refund before you apply it.
+- **Mastery** lets you plan all four classes together. Type target levels in any order. Press **Enter** to move to the next skill or **Shift+Enter** to go back. **Copy to all** repeats one class’s skill levels across all four classes.
+
+#### Planning a Mastery allocation
+
+1. Set **Total budget** to a maximum investment such as `150M` or `150000000`. This includes points already invested. Leave it blank to use your current balance plus invested points.
+2. Choose **Balanced** or focus on a stat and click **Generate** to replace the draft. The planner picks low-cost upgrades, giving a focused stat triple priority. Unspent points remain when the next eligible upgrade would exceed the budget or available points.
+3. Adjust levels and check the bonuses and remaining budget. Every ten levels in the lowest class unlock another ten for each class. The panel highlights classes that need more levels. **Presets** saves named drafts and budgets in this browser. Loading one only changes the draft.
+4. Review the projected balance and any refund above the credit ceiling. **Apply** requires an upgraded camp, a changed allocation within the budget, successful server validation and an unlocked save. Close the game and stop the backend before applying.
 
 ## Game modes
 

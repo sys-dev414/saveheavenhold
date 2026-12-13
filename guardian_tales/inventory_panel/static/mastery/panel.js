@@ -3,7 +3,7 @@ import { $, el } from "/inventory-dom.js";
 const api = "/api/game/mastery";
 const number = new Intl.NumberFormat("en-GB");
 const fields = new Map(), groups = new Map();
-let activeGroup;
+let costs, available;
 let state, writable = false, busy = false, stale = false;
 let previewBody, timer, generation = 0, statusRequest = 0;
 
@@ -62,19 +62,9 @@ function problem(error) {
 const classArt = {Warrior: "warrior", Ranged: "ranged", Tank: "tank", Support: "support"};
 const skillIcons = {ATK: "⚔", HP: "♥", DEF: "⛨", "Skill damage": "✦"};
 
-function selectClass(id) {
-  activeGroup = id;
-  for (const [key, group] of groups) {
-    group.panel.hidden = key !== id;
-    group.button.setAttribute("aria-pressed", String(key === id));
-  }
-  $("skills-heading").textContent = groups.get(id).name + " skills";
-}
-
 function addClass(skill) {
-  const name = skill.className, button = el("button", "class-button");
-  button.type = "button";
-  const icon = el("span", "class-icon", name.slice(0, 1));
+  const name = skill.className, panel = el("section", "class-skills");
+  const header = el("header"), icon = el("span", "class-icon", name.slice(0, 1));
   icon.setAttribute("aria-hidden", "true");
   if (classArt[name]) {
     const sprite = el("img");
@@ -82,16 +72,16 @@ function addClass(skill) {
     sprite.onload = () => icon.replaceChildren(sprite);
     sprite.src = "/type-icon/" + classArt[name] + ".png";
   }
-  const text = el("span", "class-name", name), total = el("span", "class-total");
-  text.append(total);
-  button.append(icon, text);
-  const panel = el("div", "class-skills");
-  panel.id = "class-" + skill.group;
-  button.setAttribute("aria-controls", panel.id);
-  button.onclick = () => selectClass(skill.group);
-  $("classes").append(button);
-  $("skills").append(panel);
-  groups.set(skill.group, {name, button, panel, total, count: 0});
+  const text = el("div"), total = el("span", "class-total");
+  text.append(el("h2", "", name), total);
+  const copy = el("button", "copy", "Copy to all");
+  copy.type = "button";
+  copy.title = "Copy " + name + " skill levels to every class";
+  copy.setAttribute("aria-label", copy.title);
+  header.append(icon, text, copy);
+  panel.append(header);
+  $("classes").append(panel);
+  groups.set(skill.group, {name, panel, total, copy, skills: []});
 }
 
 function stepButton(label, step, input, name) {
@@ -108,15 +98,16 @@ function stepButton(label, step, input, name) {
 
 function renderSkills() {
   fields.clear(); groups.clear();
-  $("classes").replaceChildren(); $("skills").replaceChildren();
+  $("classes").replaceChildren();
+  $("focus").options.length = 1;
   for (const skill of state.skills) {
     if (!groups.has(skill.group)) addClass(skill);
     const group = groups.get(skill.group);
-    group.count++;
+    group.skills.push(skill);
     const row = el("div", "skill-row");
     const text = el("div", "skill-copy"), icon = el("span", "skill-icon", skillIcons[skill.name] || "◆");
     icon.setAttribute("aria-hidden", "true");
-    const title = el("h3", "", skill.name + (skillIcons[skill.name] ? " Increase" : ""));
+    const title = el("h3", "", skill.name);
     const bonus = el("span"), change = el("span", "bonus-change");
     const description = el("p"); description.append(bonus, change);
     text.append(title, description);
@@ -127,108 +118,175 @@ function renderSkills() {
     const input = el("input");
     input.type = "number"; input.required = true; input.min = 0; input.max = state.maxLevel; input.step = 1;
     input.inputMode = "numeric"; input.value = skill.level; input.setAttribute("aria-label", name);
+    input.onfocus = () => input.select();
+    input.oninput = () => { show("message"); edit(); };
     const down = stepButton("−", -1, input, name), up = stepButton("+", 1, input, name);
     const controls = el("div", "level-control");
     const stepper = el("div", "stepper"); stepper.append(down, input, up);
-    const range = el("span", "level-label");
-    controls.append(range, stepper);
-    row.append(icon, text, cost, controls);
+    controls.append(stepper, cost);
+    row.append(icon, text, controls);
     group.panel.append(row);
-    const field = {input, range, level: skill.level, bonus, change, down, up, cost, costText};
-    fields.set(skill.id, field);
-    input.oninput = () => {
-      if (input.validity.valid) field.level = input.valueAsNumber;
-      show("message"); edit();
-    };
-    function finishTyping() {
-      if (input.validity.valid) return;
-      const typed = input.valueAsNumber;
-      field.level = Number.isFinite(typed)
-        ? Math.max(Number(input.min), Math.min(Number(input.max), Math.round(typed)))
-        : field.level;
-      input.value = field.level;
-      edit();
-    }
-    input.onblur = finishTyping;
-    input.onkeydown = event => {
-      if (event.key === "Enter" && !input.validity.valid) {
-        event.preventDefault();
-        finishTyping();
-      }
+    fields.set(skill.id, {input, bonus, change, down, up, cost, costText});
+  }
+
+  // Match by stat, never by row position if a catalog orders skills differently.
+  const stats = groups.values().next().value.skills.map(skill => skill.name);
+  const shared = new Set(stats).size === stats.length && [...groups.values()].every(group =>
+    group.skills.length === stats.length && stats.every(name => group.skills.some(s => s.name === name)));
+  if (shared) for (const name of stats) $("focus").add(new Option(name + " focus", name));
+  for (const group of groups.values()) {
+    group.copy.hidden = !shared;
+    group.copy.onclick = () => {
+      const byName = new Map(group.skills.map(s => [s.name, fields.get(s.id).input.valueAsNumber]));
+      setDraft(s => byName.get(s.name));
     };
   }
-  if (groups.size) selectClass(groups.has(activeGroup) ? activeGroup : groups.keys().next().value);
 }
 
-function displayLevel(skill, field, total, bounds) {
-  const {input, level} = field;
-  const siblings = total - level;
-  // Keep corrective steps available when a legacy allocation is already out of balance.
-  const min = Math.max(0, Math.min(level, bounds.min - siblings));
-  const max = Math.min(state.maxLevel, Math.max(level, bounds.max - siblings));
-  input.min = min; input.max = max;
-  field.range.textContent = "Level · " + (min === max ? min : min + "–" + max);
-  field.down.disabled = level <= min;
-  field.up.disabled = level >= max;
-  const value = field.input.valueAsNumber, valid = field.input.validity.valid;
+function displayLevel(skill, field) {
+  const {input} = field;
+  const value = input.valueAsNumber, valid = input.validity.valid;
+  input.classList.toggle("modified", value !== skill.level);
+  input.setAttribute("aria-invalid", String(!valid));
+  input.title = "Saved level " + skill.level + " · Level 0–" + state.maxLevel;
+  field.down.disabled = value <= 0;
+  field.up.disabled = value >= state.maxLevel;
   const saved = skill.bonuses?.[skill.level], projected = skill.bonuses?.[value];
   field.bonus.textContent = valid && projected != null
-    ? skill.className + " heroes’ " + skill.name + " +" + number.format(projected) + "%"
-    : "Saved level " + skill.level;
+    ? "+" + number.format(projected) + "%"
+    : "Saved Lv. " + skill.level;
   const difference = valid && projected != null && saved != null ? projected - saved : 0;
   field.change.textContent = difference ? " (" + (difference > 0 ? "+" : "") + number.format(difference) + "%)" : "";
   field.change.classList.toggle("decrease", difference < 0);
-  const cost = valid ? state.levelCosts?.[value] : null;
-  field.costText.textContent = cost != null ? number.format(cost) : "—";
+  const cost = valid ? state.levelCosts[value] : null;
+  field.costText.textContent = cost != null ? number.format(cost) : (value === state.maxLevel ? "Max" : "—");
   field.cost.title = cost != null ? "Next level: " + number.format(cost) + " mastery points" : (value === state.maxLevel ? "Maximum level" : "Next level cost unavailable");
   field.cost.setAttribute("aria-label", field.cost.title);
 }
 
-function classBounds(totals, id) {
-  const peers = [...totals.keys()].filter(key => key !== id).map(key => totals.get(key));
-  // As in mastery.class_limits, the lowest total unlocks the next ten-level tier.
-  const tier = 10;
-  return {
-    min: (Math.ceil(Math.max(...peers) / tier) - 1) * tier,
-    max: (Math.floor(Math.min(...peers) / tier) + 1) * tier,
-  };
+function requestedBudget() {
+  let text = $("budget").value.trim();
+  if (!text) return available;
+  if (/^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(text)) text = text.replace(/[.,]/g, "");
+  const match = /^(\d+)(?:[.,](\d+))?\s*([km]?)$/i.exec(text);
+  if (!match) return null;
+  const places = {k: 3, m: 6, "": 0}[match[3].toLowerCase()];
+  const fraction = match[2] || "";
+  if (fraction.length > places) return null;
+  const points = Number(match[1] + fraction.padEnd(places, "0"));
+  return Number.isSafeInteger(points) ? points : null;
+}
+
+function classCap(totals) {
+  // Same shared ten-level gate as settlement.mastery.class_limits.
+  const maximum = Math.max(...[...groups.values()].map(g => g.skills.length)) * state.maxLevel;
+  return Math.min(maximum, (Math.floor(Math.min(...totals.values()) / 10) + 1) * 10);
+}
+
+function setDraft(levelFor) {
+  for (const skill of state.skills) fields.get(skill.id).input.value = levelFor(skill);
+  show("message");
+  edit();
+}
+
+function generate() {
+  const focus = $("focus").value;
+  const budget = requestedBudget();
+  if (budget === null) return;
+  let remaining = Math.min(budget, available);
+  const levels = Object.fromEntries(state.skills.map(s => [s.id, 0]));
+  const totals = new Map([...groups.keys()].map(id => [id, 0]));
+  // Prefer inexpensive upgrades, breaking ties in favour of the lowest class.
+  // A focused stat gets triple weight for selection, but always pays full cost.
+  while (remaining > 0) {
+    const cap = classCap(totals);
+    let best, priority = Infinity;
+    for (const skill of state.skills) {
+      const cost = state.levelCosts[levels[skill.id]];
+      if (cost == null || cost > remaining || totals.get(skill.group) >= cap) continue;
+      const score = skill.name === focus ? cost : cost * 3;
+      if (score < priority || (score === priority && totals.get(skill.group) < totals.get(best.group))) {
+        best = skill;
+        priority = score;
+      }
+    }
+    if (!best) break;
+    remaining -= state.levelCosts[levels[best.id]];
+    levels[best.id]++;
+    totals.set(best.group, totals.get(best.group) + 1);
+  }
+  setDraft(skill => levels[skill.id]);
 }
 
 function edit() {
   clearTimeout(timer);
   const request = ++generation;
   previewBody = null;
-  const levels = {}, totals = new Map(), bounds = new Map();
-  for (const skill of state.skills) {
-    const level = fields.get(skill.id).level;
-    levels[skill.id] = level;
-    totals.set(skill.group, (totals.get(skill.group) ?? 0) + level);
-  }
+  const levels = {}, totals = new Map();
+  const budget = requestedBudget();
+  const limit = budget === null ? null : Math.min(budget, available);
+  let dirty = false, valid = true, invested = 0;
   for (const [id, group] of groups) {
-    bounds.set(id, classBounds(totals, id));
-    group.total.textContent = totals.get(id) + " / " + group.count * state.maxLevel;
+    let total = 0;
+    for (const skill of group.skills) {
+      const field = fields.get(skill.id);
+      displayLevel(skill, field);
+      const value = field.input.valueAsNumber;
+      dirty ||= value !== skill.level;
+      if (!field.input.validity.valid) {
+        total = NaN;
+        valid = false;
+        continue;
+      }
+      levels[skill.id] = value;
+      total += value;
+      invested += costs[value];
+    }
+    group.copy.disabled = !Number.isFinite(total);
+    totals.set(id, total);
+    group.total.textContent = (Number.isFinite(total) ? total : "—") + " / " + group.skills.length * state.maxLevel;
   }
-  let dirty = false, valid = true, anyLevel = false;
-  for (const skill of state.skills) {
-    const field = fields.get(skill.id), input = field.input, value = input.valueAsNumber;
-    displayLevel(skill, field, totals.get(skill.group), bounds.get(skill.group));
-    const changed = value !== skill.level;
-    input.classList.toggle("modified", changed);
-    dirty ||= changed;
-    valid &&= input.validity.valid;
-    anyLevel ||= value > 0;
+  const cap = classCap(totals);
+  const highest = Math.max(...totals.values());
+  const minimum = (Math.ceil(highest / 10) - 1) * 10;
+  const low = [];
+  for (const [id, group] of groups) {
+    const behind = totals.get(id) < minimum;
+    group.panel.classList.toggle("behind", behind);
+    if (behind) low.push(group.name + " (+" + (minimum - totals.get(id)) + ")");
   }
+  $("limit").textContent = valid ? "Current class limit · " + cap : "";
+  const left = valid && limit !== null ? limit - invested : null;
+  $("invested").textContent = valid ? number.format(invested) : "—";
+  $("left-label").textContent = left < 0 ? "Over by" : budget > available ? "Left of available points" : "Left";
+  $("left").textContent = left === null ? "—" : number.format(Math.abs(left));
+  $("meter").max = limit || 1;
+  $("meter").value = left === null ? 0 : invested;
+  $("meter").parentElement.classList.toggle("over", left < 0);
+  $("budget").setAttribute("aria-invalid", String(limit === null));
+  $("generate").disabled = limit === null;
+  let warning = "";
+  if (limit === null) warning = "Enter a whole point budget, e.g. 150M or 150000000.";
+  else if (!valid) warning = "Enter a whole level from 0 to " + state.maxLevel + " in every skill.";
+  else if (low.length) warning = "Raise " + low.join(", ") + " to " + minimum + " total levels or lower the highest classes to " + cap + ".";
+  else if (left < 0) warning = invested > available
+    ? "This plan costs more than your balance and invested points combined."
+    : "Over budget. Reduce levels or generate a new plan within the budget.";
+  show("warning", warning);
+  $("level-range").hidden = !!warning;
+  $("compact-left").textContent = warning ? "" : number.format(left) + " left";
   $("review").hidden = !dirty && !stale;
-  $("reset").disabled = !anyLevel && valid;
-  $("max").disabled = [...fields.values()].every(({input}) => input.valueAsNumber === state.maxLevel);
-  $("undo").disabled = !dirty;
+  $("reset").disabled = valid && invested === 0;
+  $("max").disabled = valid && invested === state.maxInvestment;
+  $("undo").disabled = !dirty && !$("budget").value;
+  $("save").disabled = stale || !!warning;
   $("delta-label").textContent = "Point change";
   $("delta").textContent = dirty ? "—" : "0";
   $("after").textContent = dirty ? "—" : number.format(state.balance);
   show("excess");
   if (!stale) show("issue");
   buttons();
-  if (stale || !dirty || !valid) return;
+  if (stale || !dirty || warning) return;
   const body = JSON.stringify({version: state.version, levels});
   timer = setTimeout(async () => {
     try {
@@ -252,6 +310,9 @@ async function load() {
   show("loading", "Loading mastery…");
   try {
     state = await json(api);
+    costs = [0];
+    for (const cost of state.levelCosts) costs.push(costs.at(-1) + cost);
+    updateAvailable();
     renderSkills();
     $("level-range").textContent = "Level 0–" + state.maxLevel;
     $("balance").textContent = number.format(state.balance);
@@ -264,16 +325,110 @@ async function load() {
   } catch (error) { show("loading", error.message); }
 }
 
-for (const id of ["reset", "max", "undo"]) {
-  $(id).onclick = () => {
-    for (const skill of state.skills) {
-      const targets = {reset: 0, max: state.maxLevel, undo: skill.level};
-      const field = fields.get(skill.id);
-      field.level = targets[id]; field.input.value = field.level;
-    }
-    show("message"); edit();
-  };
+function updateAvailable() {
+  available = state.balance + state.skills.reduce((sum, skill) => sum + costs[skill.level], 0);
+  $("budget").title = "Up to " + number.format(available) + " points including invested levels. Leave blank for all.";
 }
+
+$("budget").oninput = () => { show("message"); edit(); };
+$("quick-budget").onclick = () => {
+  $("budget").value = "150M";
+  $("budget").oninput();
+};
+$("generate").onclick = generate;
+$("reset").onclick = () => setDraft(() => 0);
+$("max").onclick = () => setDraft(() => state.maxLevel);
+$("undo").onclick = () => {
+  $("budget").value = "";
+  setDraft(skill => skill.level);
+};
+
+// Presets contain only target levels and a budget. Revalidate each loaded draft
+// against the current account and catalog before it can be applied.
+const storageKey = "guardian-mastery.presets.v1";
+
+function readPresets() {
+  const presets = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+  if (!Array.isArray(presets)) throw new Error();
+  return presets;
+}
+
+function renderPresets() {
+  const list = $("saved");
+  list.replaceChildren();
+  try {
+    const presets = readPresets();
+    if (!presets.length) list.append(el("p", "", "No presets saved yet."));
+    for (const preset of presets) {
+      const row = el("div", "preset"), text = el("div");
+      const compatible = preset.levels && Object.keys(preset.levels).length === fields.size &&
+        state.skills.every(s => {
+          const level = preset.levels[s.id];
+          return Number.isInteger(level) && level >= 0 && level <= state.maxLevel;
+        });
+      const amount = compatible ? Object.values(preset.levels).reduce((sum, level) => sum + costs[level], 0) : 0;
+      text.append(el("strong", "", preset.name), el("small", "", compatible
+        ? number.format(amount) + " points" + (preset.budget ? " · Budget " + preset.budget : "")
+        : "Incompatible skill catalog"));
+      const load = el("button", "", "Load"), remove = el("button", "delete-copy-button", "Delete");
+      load.disabled = !compatible;
+      load.onclick = () => {
+        $("budget").value = preset.budget || "";
+        setDraft(skill => preset.levels[skill.id]);
+        $("setups").close();
+      };
+      remove.onclick = () => {
+        if (confirm("Delete preset “" + preset.name + "”?")) updatePresets(preset.name);
+      };
+      row.append(text, load, remove);
+      list.append(row);
+    }
+  } catch {
+    show("setup-status", "Cannot read presets. Check browser storage.");
+  }
+}
+
+function updatePresets(name, preset) {
+  try {
+    const presets = readPresets();
+    const others = presets.filter(item => item.name !== name);
+    if (preset) {
+      if (others.length !== presets.length && !confirm("Replace preset “" + name + "”?")) return;
+      others.unshift(preset);
+    }
+    localStorage.setItem(storageKey, JSON.stringify(others));
+    $("setup-name").value = "";
+    show("setup-status", preset ? "Preset saved." : "Preset deleted.");
+    renderPresets();
+  } catch {
+    show("setup-status", "Cannot update presets. Check browser storage.");
+  }
+}
+
+$("presets").onclick = () => {
+  show("setup-status", $("save").disabled ? "Resolve the plan warnings before saving a preset." : "");
+  renderPresets();
+  $("setups").showModal();
+};
+$("close").onclick = () => $("setups").close();
+$("save-setup").onsubmit = event => {
+  event.preventDefault();
+  const name = $("setup-name").value.trim();
+  if ($("save").disabled) return;
+  if (!name) return show("setup-status", "Enter a preset name.");
+  const levels = Object.fromEntries([...fields].map(([id, field]) => [id, field.input.valueAsNumber]));
+  updatePresets(name, {name, levels, budget: $("budget").value.trim()});
+};
+
+// Enter while typing a target should never write to the game save.
+$("allocation").onkeydown = event => {
+  if (event.key === "Enter" && event.target.tagName === "INPUT") {
+    event.preventDefault();
+    const inputs = [$("budget"), ...Array.from(fields.values(), field => field.input)];
+    const next = inputs.indexOf(event.target) + (event.shiftKey ? -1 : 1);
+    (inputs[next] ?? event.target).focus();
+  }
+};
 $("reload").onclick = load;
 $("allocation").onsubmit = async event => {
   event.preventDefault();
@@ -288,6 +443,7 @@ $("allocation").onsubmit = async event => {
     state.version = result.version;
     for (const skill of state.skills) skill.level = levels[skill.id];
     $("balance").textContent = number.format(state.balance);
+    updateAvailable();
     edit();
     show("message", "Mastery allocation saved.");
   } catch (error) {
