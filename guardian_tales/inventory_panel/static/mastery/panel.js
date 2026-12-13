@@ -261,7 +261,7 @@ function edit() {
   $("budget").setAttribute("aria-invalid", String(limit === null));
   $("generate").disabled = limit === null;
   let warning = "";
-  if (limit === null) warning = "Enter a whole point budget, e.g. 150M or 150000000.";
+  if (limit === null) warning = "Enter a whole number of points. You can also use K or M.";
   else if (!valid) warning = "Enter a whole level from 0 to " + state.maxLevel + " in every skill.";
   else if (low.length) warning = "Raise " + low.join(", ") + " to " + minimum + " total levels or lower the highest classes to " + cap + ".";
   else if (left < 0) warning = invested > available
@@ -326,10 +326,6 @@ function updateAvailable() {
 }
 
 $("budget").oninput = () => { show("message"); edit(); };
-$("quick-budget").onclick = () => {
-  $("budget").value = "150M";
-  $("budget").oninput();
-};
 $("generate").onclick = generate;
 $("reset").onclick = () => setDraft(() => 0);
 $("max").onclick = () => setDraft(() => state.maxLevel);

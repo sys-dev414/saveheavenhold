@@ -10,10 +10,9 @@
     <p id="loading" role="status">Loading mastery…</p>
     <form id="allocation" hidden>
       <section class="planner" aria-label="Plan your allocation">
-        <div class="budget"><label for="budget">Total budget</label>
-          <span><input id="budget" type="text" autocomplete="off" placeholder="All points" maxlength="24" aria-label="Total budget">
-          <button type="button" id="quick-budget">150M</button></span>
-        </div>
+        <label class="budget">Total budget
+          <input id="budget" type="text" autocomplete="off" placeholder="All points" maxlength="24">
+        </label>
         <div class="summary">
           <div><span>Invested <strong id="invested"></strong></span><span><span id="left-label">Left</span> <strong id="left"></strong></span></div>
           <progress id="meter" aria-label="Budget used"></progress>
