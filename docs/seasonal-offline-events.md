@@ -19,9 +19,13 @@ or use Claim All, then spend earned coins in the Arena Exchange. Prices,
 purchase limits and item quantities come from the selected season. Repeated
 delivery of the same battle, claim or purchase packet applies it once.
 
-The DKA selector also offers three practice variants outside their dates. The
-practice selector keeps its own dated comments and battle receipts. Arena
-coins and milestone rewards belong to the stock scheduled event.
+The [DKA selector](dashboard.md#raid-and-dungeon-kingdom-arena) offers three
+practice rotations. Between seasons, the default is Variant 1, Day 1 with
+matching practice data. Practice records your highest damage, HP-bar score
+and team for the selected slime. Abandoning a battle leaves that record intact.
+Changing the rotation or slime resets it. Practice has separate local rankings,
+dated comments and battle receipts. Coins and milestone rewards belong to the
+scheduled event.
 
 ## Unexplored Expedition
 

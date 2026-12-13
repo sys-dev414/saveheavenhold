@@ -2627,10 +2627,19 @@ unrelated cached currencies. DKA uses the shared party preset editor. The pinned
 `PresetCountS3[12]` defines seven slots (1300–1306). Apply can save and select
 an edited or new team in one request. Selection, reordering and deletion use
 the same routes as Raid with DKA's own `GuildPunchKing` pointer. Start requires the chosen catalog boss
-and an existing nonempty owned team. Start/end store only local practice-session
-and epoch/sequence receipts, commit atomically and fence variant/day changes.
-Replays do not clear a later active battle. Unknown preserved arena progress is
-guarded. The stock calendar also supports dated battles, daily scores and coins,
+and an existing nonempty owned team. Practice captures the team at battle start. A completed attempt replaces the
+best only on higher damage, using the same HP-bar scoring as scheduled battles.
+The local record, active battle and request receipt commit together. Replays
+do not count twice or clear a later battle. The practice record supplies the
+current day's status and local rankings without writing the scheduled event's
+currency or reward progress.
+
+The optional `practice_revision` in the saved rotation changes when a different
+variant or day is applied. Existing selections and automatic Day 1 start at zero.
+Changing away and back starts fresh, even before a battle. A UTC date refresh,
+a Raid calendar change or applying the same choice preserves the record.
+
+The server protects unrecognized imported Arena progress. The stock calendar also supports dated battles, daily scores and coins,
 point rewards, and the Arena Exchange. See [offline seasonal events](seasonal-offline-events.md)
 for the normal schedule and the separate Unexplored Expedition event.
 

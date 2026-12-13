@@ -208,10 +208,12 @@ class PunchkingTests(unittest.TestCase):
         self.reject(START, {"MonsterId": 102})
         self.assertEqual(self.call(START, {"MonsterId": 101}, 31), {"Messages": []})
         result = self.call(END, {"Damage": 320, "Abandoned": False}, 32)
-        self.assertFalse(result["IsRenew"])
-        self.assertEqual(result["GuildRaid"]["PunchKingPoints"], 0)
-        self.assertEqual(self.store.account.profile(), self.profile)
+        self.assertTrue(result["IsRenew"])
+        self.assertEqual(result["GuildRaid"]["PunchKingPoints"], 3)
         self.assertIsNone(load_selection(self.refs))
+        select(self.refs, 1, 1)
+        self.assertEqual(self.call(ENTRY, {"IsPartial": False})["GuildRaid"]["PunchKingPoints"], 3)
+        self.assertEqual(self.store.account.profile(), self.profile)
         self.assertEqual(self.source.read_bytes(), self.original)
 
     def test_default_tracks_raid_and_utc_date_then_yields_to_manual_selection(self):
@@ -291,6 +293,80 @@ class PunchkingTests(unittest.TestCase):
         )
         self.assertEqual(self.call(RANKINGS[1])["Rankings"][0]["Value"], 4)
 
+    def practice_finish(self, damage, seq, *, abandoned=False, monster=101):
+        self.call(START, {"MonsterId": monster}, seq)
+        return self.call(END, {"Damage": damage, "Abandoned": abandoned}, seq + 1)
+
+    def test_practice_best_survives_reopen_retries_lower_scores_and_abandonment(self):
+        hit = self.practice_finish(320, 100)
+        self.assertTrue(hit["IsRenew"])
+        self.assertEqual(hit["GuildRaid"]["PunchKingPoints"], 3)
+        first = hit["GuildRaid"]["PunchKingStatus"][0]["UserStatus"]["9400"]
+        self.assertEqual(
+            first["Characters"], [self.profile["User"]["Characters"][0]["CharacterId"]]
+        )
+        self.assertEqual(first["PlayCount"], 1)
+        self.session = BootstrapSession(GuestStore(self.db, self.root))
+        self.session.signed_in = True
+        self.session.request_epoch = "arena-tests"
+        for partial in (True, False):
+            self.assertEqual(
+                self.call(ENTRY, {"IsPartial": partial})["GuildRaid"], hit["GuildRaid"]
+            )
+        self.assertEqual(self.call(END, {"Damage": 320, "Abandoned": False}, 101), hit)
+        for seq, damage, abandoned in ((102, 319, False), (104, 320, False), (106, 900, True)):
+            reply = self.practice_finish(damage, seq, abandoned=abandoned)
+            self.assertFalse(reply["IsRenew"])
+            self.assertEqual(
+                reply["GuildRaid"]["PunchKingStatus"][0]["UserStatus"]["9400"]["Damage"], 320
+            )
+        self.assertEqual(self.call(RANKINGS[0])["MyScore"], 3)
+        self.assertEqual(self.call(RANKINGS[1])["Rankings"][0]["Value"], 3)
+        self.assertEqual(self.call(RANKINGS[2])["MyScore"], 3)
+        improved = self.practice_finish(430, 108)
+        self.assertTrue(improved["IsRenew"])
+        self.assertEqual(improved["GuildRaid"]["PunchKingPoints"], 4)
+        self.assertEqual(
+            improved["GuildRaid"]["PunchKingStatus"][0]["UserStatus"]["9400"]["PlayCount"], 4
+        )
+        self.call(START, {"MonsterId": 101}, 110)
+        before = list(self.db.iterdump())
+        replay = self.call(END, {"Damage": 320, "Abandoned": False}, 101)
+        self.assertEqual(replay["GuildRaid"], improved["GuildRaid"])
+        self.assertFalse(replay["IsRenew"])
+        self.assertEqual(list(self.db.iterdump()), before)
+        self.call(END, {"Damage": 1, "Abandoned": False}, 111)
+        self.assertEqual(self.call(punchking.ALL, {"RewardSetId": 101}, 112)["AddedItems"], [])
+        self.reject(punchking.CLAIM, {"RewardSetId": 101, "Step": 1}, 113)
+        self.assertEqual(self.store.account.profile(), self.profile)
+
+    def test_only_a_rotation_or_slime_change_resets_practice_best(self):
+        choice = load_selection(self.refs)
+        choice.pop("practice_revision")
+        (self.root / SELECTION).write_text(json.dumps(choice))
+        self.practice_finish(320, 100)
+        select(self.refs, 1, 1)
+        select_season(self.refs, 1)
+        tomorrow = self.now + timedelta(days=1)
+        with (
+            patch("guardian_tales.modes.guild.punchking_static.utc_now", return_value=tomorrow),
+            patch.object(punchking, "utc_now", return_value=tomorrow),
+        ):
+            bootstrap_override(self.refs, "static_data_get.bin", None)
+            self.assertEqual(self.call(RANKINGS[2])["MyScore"], 3)
+            raid = self.call(ENTRY, {"IsPartial": False})["GuildRaid"]
+            self.assertEqual(
+                datetime.fromisoformat(raid["PunchKingStatus"][0]["Date"]), tomorrow.replace(hour=0)
+            )
+            select(self.refs, 1, 2)
+            self.assertEqual(self.call(RANKINGS[2])["MyScore"], 0)
+            select(self.refs, 1, 1)
+            self.assertEqual(self.call(RANKINGS[2])["MyScore"], 0)
+            self.assertTrue(self.practice_finish(210, 102)["IsRenew"])
+            select(self.refs, 2, 1)
+            select(self.refs, 1, 1)
+            self.assertEqual(self.call(RANKINGS[2])["MyScore"], 0)
+
     def test_practice_comment_is_local_to_day_and_has_no_spendable_coins(self):
         start = {"MonsterId": 101}
         message = dict(start, Message="Go!")
@@ -336,7 +412,9 @@ class PunchkingTests(unittest.TestCase):
                     )
                     reply = self.call(END, {"Damage": 42, "Abandoned": False}, variant * 1000 + day)
                     self.assertEqual(reply["GuildRaid"]["PunchKingSeasonId"], variant)
-                    self.assertFalse(reply["IsRenew"])
+                    self.assertTrue(reply["IsRenew"])
+                    status = reply["GuildRaid"]["PunchKingStatus"]
+                    self.assertEqual(status[day - 1]["UserStatus"]["9400"]["Damage"], 42)
                     self.assertEqual(load_selection(self.refs), selection)
         self.assertEqual(self.source.read_bytes(), self.original)
         self.assertEqual(self.store.account.profile(), self.profile)

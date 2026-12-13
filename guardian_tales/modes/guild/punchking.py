@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.modes import solo_dungeons as dungeons
-from guardian_tales.teams.presets import DKA_PRESET_COUNT, owned_party_preset
 
 from .guild_menu import own_guild
 
@@ -24,6 +23,7 @@ ACTIONS = (START, END, MESSAGE, CLAIM, ALL, BUY)
 ROUTES = (ENTRY, *ACTIONS, *RANKINGS)
 CATALOG = "guild_punchking_catalog.json"
 SELECTION = "guild_punchking_selection.json"
+PRACTICE = "punchking-practice"
 
 
 def integer(value, minimum=0, maximum=0x7FFFFFFF):
@@ -107,7 +107,7 @@ def selected(references, value):
         references
     ):
         raise ValueError("Restart the game to refresh Dungeon Kingdom Arena static data")
-    return value, variant
+    return variant
 
 
 def context(account, selection):
@@ -116,7 +116,7 @@ def context(account, selection):
     guild = own_guild(account, None)["Guild"]
     if guild is None:
         raise ValueError("Dungeon Kingdom Arena requires owned guild membership")
-    selection, variant = selected(account.references, selection)
+    variant = selected(account.references, selection)
     profile = account.profile()
     saved = profile.get("UserRaid")
     previous_season = saved.get("PunchKingSeasonId", 0) if isinstance(saved, dict) else 0
@@ -127,30 +127,34 @@ def context(account, selection):
         raise ValueError(
             "Preserved Dungeon Kingdom Arena progress needs its own validated contract"
         )
-    start = datetime.fromisoformat(selection["period"]["from"])
-    # Native status is a list of dated rows, each with a dictionary of user status.
-    status = [
-        {
-            "Id": i,
-            "Date": (start + timedelta(days=i)).isoformat(),
-            "UserStatus": {
-                str(profile["User"]["Id"]): {
-                    "Damage": 0,
-                    "Score": 0,
-                    "Characters": [],
-                    "PlayCount": 0,
-                }
-            },
-        }
-        for i in range(7)
+    return variant, profile, guild
+
+
+def practice_state(db, selection, variant, guild):
+    from .punchking_season import empty_record
+
+    monster = variant["days"][selection["day"] - 1]["id"]
+    key = [
+        guild["Id"],
+        variant["season_id"],
+        selection["variant"],
+        selection["day"],
+        selection.get("practice_revision", 0),
     ]
-    view = {
-        "GuildId": guild["Id"],
-        "PunchKingSeasonId": variant["season_id"],
-        "PunchKingPoints": 0,
-        "PunchKingStatus": status,
-    }
-    return selection, variant, profile, view
+    state = dungeons.active(db, PRACTICE, monster)
+    if not state or state["key"] != key:
+        state = {"key": key, "record": empty_record()}
+    return monster, state
+
+
+def practice_view(selection, variant, profile, guild, state):
+    from . import punchking_season
+
+    member = str(profile["User"]["Id"])
+    start = datetime.fromisoformat(selection["period"]["from"])
+    status = punchking_season.daily_status(start, member)
+    status[selection["day"] - 1]["UserStatus"][member] = state["record"]
+    return punchking_season.view(variant["season_id"], guild, status)
 
 
 def handle(account, route, body, operation_id):
@@ -201,7 +205,10 @@ def handle(account, route, body, operation_id):
     selection, _ = punchking_static.effective_selection(account.references)
     if selection is None:
         return punchking_season.handle(account, route, body, operation_id)
-    selection, variant, profile, view = context(account, selection)
+    variant, profile, guild = context(account, selection)
+    monster, state = practice_state(account.db, selection, variant, guild)
+    if route not in (START, END):
+        view = practice_view(selection, variant, profile, guild, state)
     if route in (MESSAGE, CLAIM, ALL, BUY):
         return punchking_season.practice_action(
             account, route, body, operation_id, selection, variant, view
@@ -215,11 +222,7 @@ def handle(account, route, body, operation_id):
             "GuildRaid": view,
         }
     if route in RANKINGS:
-        return (
-            {"Rankings": []}
-            if route == RANKINGS[1]
-            else {"Rankings": [], "MyRank": None, "MyScore": 0}
-        )
+        return punchking_season.rankings(route, guild, profile, view)
     if not isinstance(operation_id, str) or not 1 <= len(operation_id) <= 200:
         raise ValueError("Arena stage requests require an operation identity")
     encoded = json.dumps({"route": route, "body": body}, sort_keys=True, separators=(",", ":"))
@@ -234,14 +237,11 @@ def handle(account, route, body, operation_id):
             )
     else:
         if route == START:
-            if body["MonsterId"] != variant["days"][selection["day"] - 1]["id"]:
+            if body["MonsterId"] != monster:
                 raise ValueError(
                     "Arena boss differs from the selected variant/day; restart the game"
                 )
-            preset_id = profile["User"]["SelectedPresetId"].get("GuildPunchKing")
-            if not integer(preset_id, 1300, 1300 + DKA_PRESET_COUNT - 1):
-                raise ValueError("Choose an existing Dungeon Kingdom Arena team first")
-            owned_party_preset(account.db, profile, preset_id)
+            state["party"] = punchking_season.party_characters(account, profile)
         elif account.db.execute("SELECT token FROM punchking_active WHERE id=1").fetchone() != (
             token,
         ):
@@ -254,15 +254,27 @@ def handle(account, route, body, operation_id):
                 )
             else:
                 account.db.execute("DELETE FROM punchking_active WHERE id=1")
+                party = state.pop("party", [])
+                if punchking_season.record_result(
+                    state["record"],
+                    punchking_season.rules(account.references),
+                    monster,
+                    body,
+                    party,
+                ):
+                    state["best_operation"] = operation_id
+            dungeons.save_run(account.db, PRACTICE, monster, state)
             account.db.execute(
                 "INSERT INTO punchking_requests VALUES(?,?,?)", (operation_id, encoded, token)
             )
-    # Practice has no currency, reward, attempt, personal-best or official ranking writes.
-    return (
-        {"Messages": punchking_season.practice_messages(account, selection, variant)}
-        if route == START
-        else {"GuildRaid": view, "Abandoned": body["Abandoned"], "IsRenew": False}
-    )
+    if route == START:
+        return {"Messages": punchking_season.practice_messages(account, selection, variant)}
+    # Replayed finishes show the current best without consuming a newer battle.
+    return {
+        "GuildRaid": practice_view(selection, variant, profile, guild, state),
+        "Abandoned": body["Abandoned"],
+        "IsRenew": state.get("best_operation") == operation_id,
+    }
 
 
 def main(argv=None):

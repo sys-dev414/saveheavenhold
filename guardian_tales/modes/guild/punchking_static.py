@@ -58,11 +58,12 @@ def load_selection(references):
     value = references.json(SELECTION)
     if (
         not isinstance(value, dict)
-        or set(value)
+        or set(value) - {"practice_revision"}
         != {"client", "variant", "day", "content_date", "period", "raid_sha256"} | MANIFEST_KEYS
         or value["client"] != references.client
         or not integer(value["variant"], 1, 3)
         or not integer(value["day"], 1, 7)
+        or not integer(value.get("practice_revision", 0))
     ):
         raise ValueError("Invalid arena selection")
     try:
@@ -210,6 +211,14 @@ def prepare_selection(references, variant_id, day, now, minimum_revision):
 def publish_selection(references, variant_id, day, now, previous):
     minimum = max(int(time.time()), (previous or {}).get("static_data_revision", 0) + 1)
     value, body = prepare_selection(references, variant_id, day, now, minimum)
+    # Calendar refreshes and reapplying a choice keep the same record. Even
+    # switching away and back without entering the arena starts a fresh one.
+    prior = previous or {"variant": 1, "day": 1}
+    value["practice_revision"] = (
+        prior.get("practice_revision", 0)
+        if (variant_id, day) == (prior["variant"], prior["day"])
+        else value["static_data_revision"]
+    )
     sha256 = value["static_data_sha256"]
     atomic_write(references.directory / f"guild_punchking_static_{sha256}.bin", body)
     atomic_write(

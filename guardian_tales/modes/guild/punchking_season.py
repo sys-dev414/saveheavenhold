@@ -100,6 +100,33 @@ def personal(profile, season):
     }
 
 
+def empty_record():
+    return {"Damage": 0, "Score": 0, "Characters": [], "PlayCount": 0}
+
+
+def daily_status(start, member):
+    return [
+        {
+            "Id": day,
+            "Date": (start + timedelta(days=day)).isoformat(),
+            "UserStatus": {member: empty_record()},
+        }
+        for day in range(7)
+    ]
+
+
+def record_result(record, data, monster, body, party):
+    if body["Abandoned"]:
+        return False
+    record["PlayCount"] += 1
+    if body["Damage"] <= record["Damage"]:
+        return False
+    record.update(
+        Score=hp_score(data, monster, body["Damage"]), Damage=body["Damage"], Characters=party
+    )
+    return True
+
+
 def season_state(account, profile, spec, start, guild):
     ident = spec["Id"]
     mode = f"punchking-{ident}-{guild['Id']}"
@@ -113,14 +140,7 @@ def season_state(account, profile, spec, start, guild):
         if not isinstance(status, list) or len(status) != 7:
             raise ValueError("Invalid preserved Arena daily record")
     else:
-        status = [
-            {
-                "Id": day,
-                "Date": (start + timedelta(days=day)).isoformat(),
-                "UserStatus": {member: {"Damage": 0, "Score": 0, "Characters": [], "PlayCount": 0}},
-            }
-            for day in range(7)
-        ]
+        status = daily_status(start, member)
     return mode, {"status": status, "messages": {}, "personal": personal(profile, ident)}
 
 
@@ -132,13 +152,52 @@ def totals(status):
     return scores
 
 
-def view(spec, guild, state):
+def view(season_id, guild, status):
     return {
         "GuildId": guild["Id"],
-        "PunchKingSeasonId": spec["Id"],
-        "PunchKingPoints": sum(totals(state["status"]).values()),
-        "PunchKingStatus": state["status"],
+        "PunchKingSeasonId": season_id,
+        "PunchKingPoints": sum(totals(status).values()),
+        "PunchKingStatus": status,
     }
+
+
+def rankings(route, guild, profile, raid):
+    user = profile["User"]
+    scores = totals(raid["PunchKingStatus"])
+    score = scores.get(str(user["Id"]), 0)
+    rank = 1 + sum(s > score for s in scores.values())
+    if route == arena.RANKINGS[0]:
+        score = raid["PunchKingPoints"]
+        rank = 1
+        record = {
+            "GuildId": guild["Id"],
+            "GuildName": guild["Name"],
+            "Emblem": guild["Emblem"],
+            "Ranking": 1,
+            "GuildPunchKingPoints": score,
+        }
+    else:
+        record = {
+            "UserId": user["Id"],
+            "UserName": user["Name"],
+            "GuildName": guild["Name"],
+            "Avatar": profile["GuildMember"].get("Avatar"),
+            "Ranking": rank,
+            "Value": score,
+        }
+    result = {"Rankings": [record] if score > 0 else []}
+    if route != arena.RANKINGS[1]:
+        result.update(MyRank=rank if score > 0 else None, MyScore=score)
+    return result
+
+
+def party_characters(account, profile):
+    preset = profile["User"]["SelectedPresetId"].get("GuildPunchKing")
+    if not arena.integer(preset, 1300, 1300 + DKA_PRESET_COUNT - 1):
+        raise ValueError("Select an owned Arena team")
+    party = owned_party_preset(account.db, profile, preset)
+    chars = {r["Id"]: r["CharacterId"] for r in profile["User"]["Characters"]}
+    return [chars[r["Id"]] for r in party["Characters"] if r["Id"]]
 
 
 def handle(account, route, body, operation_id):
@@ -159,42 +218,18 @@ def handle(account, route, body, operation_id):
     profile = account.profile()
     if route in (*arena.RANKINGS, arena.ENTRY):
         _, state = season_state(account, profile, spec, start, guild)
-        raid = view(spec, guild, state)
+        raid = view(spec["Id"], guild, state["status"])
         if route == arena.ENTRY:
             return {"GuildRaid": raid, "UserRaid": state["personal"]}
-        user = profile["User"]
-        scores = totals(state["status"])
-        score = scores.get(str(user["Id"]), 0)
-        rank = 1 + sum(s > score for s in scores.values())
-        if route == arena.RANKINGS[0]:
-            score = raid["PunchKingPoints"]
-            rank = 1
-            record = {
-                "GuildId": guild["Id"],
-                "GuildName": guild["Name"],
-                "Emblem": guild["Emblem"],
-                "Ranking": 1,
-                "GuildPunchKingPoints": score,
-            }
-        else:
-            record = {
-                "UserId": user["Id"],
-                "UserName": user["Name"],
-                "GuildName": guild["Name"],
-                "Avatar": profile["GuildMember"].get("Avatar"),
-                "Ranking": rank,
-                "Value": score,
-            }
-        result = {"Rankings": [record] if score > 0 else []}
-        if route != arena.RANKINGS[1]:
-            result.update(MyRank=rank if score > 0 else None, MyScore=score)
-        return result
+        return rankings(route, guild, profile, raid)
     result = dungeons.transact(
         account, route, body, operation_id, action, (data, spec, start, day, guild)
     )
     if route != arena.START:
         _, state = season_state(account, account.profile(), spec, start, guild)
-        result.update(UserRaid=state["personal"], GuildRaid=view(spec, guild, state))
+        result.update(
+            UserRaid=state["personal"], GuildRaid=view(spec["Id"], guild, state["status"])
+        )
     return result
 
 
@@ -202,15 +237,7 @@ def action(account, profile, route, body, ctx):
     data, spec, start, day, guild = ctx
     mode, state = season_state(account, profile, spec, start, guild)
     member = str(profile["User"]["Id"])
-    record = state["status"][day]["UserStatus"].setdefault(
-        member,
-        {
-            "Damage": 0,
-            "Score": 0,
-            "PlayCount": 0,
-            "Characters": [],
-        },
-    )
+    record = state["status"][day]["UserStatus"].setdefault(member, empty_record())
     saved = state["personal"]
     monster = spec["Monsters"][day]
     message_key = str(monster)
@@ -219,15 +246,7 @@ def action(account, profile, route, body, ctx):
     if route == arena.START:
         if body["MonsterId"] != monster:
             raise ValueError("Select today's scheduled Arena monster")
-        preset = profile["User"]["SelectedPresetId"].get("GuildPunchKing")
-        if not arena.integer(preset, 1300, 1300 + DKA_PRESET_COUNT - 1):
-            raise ValueError("Select an owned Arena team")
-        party = owned_party_preset(account.db, profile, preset)
-        chars = {r["Id"]: r["CharacterId"] for r in profile["User"]["Characters"]}
-        state["battle"] = {
-            "day": day,
-            "party": [chars[r["Id"]] for r in party["Characters"] if r["Id"]],
-        }
+        state["battle"] = {"day": day, "party": party_characters(account, profile)}
         reply["Messages"] = (
             [state["messages"][message_key]] if message_key in state["messages"] else []
         )
@@ -235,17 +254,9 @@ def action(account, profile, route, body, ctx):
         run = state.pop("battle", {})
         if run.get("day") != day:
             raise ValueError("Start a battle against today's Arena monster first")
-        renew = not body["Abandoned"] and body["Damage"] > record["Damage"]
-        if not body["Abandoned"]:
-            if record["PlayCount"] < ruleset["Constants"]["PlayCount"]:
-                saved["PunchKingCoins"] += ruleset["Constants"]["DailyReward"]
-            record["PlayCount"] += 1
-            if renew:
-                record.update(
-                    Score=hp_score(data, monster, body["Damage"]),
-                    Damage=body["Damage"],
-                    Characters=run["party"],
-                )
+        if not body["Abandoned"] and record["PlayCount"] < ruleset["Constants"]["PlayCount"]:
+            saved["PunchKingCoins"] += ruleset["Constants"]["DailyReward"]
+        renew = record_result(record, data, monster, body, run["party"])
         reply.update(Abandoned=body["Abandoned"], IsRenew=renew)
     elif route == arena.MESSAGE:
         if body["MonsterId"] != monster or record["Damage"] <= 0:
@@ -296,7 +307,10 @@ def action(account, profile, route, body, ctx):
         for tier in eligible:
             saved["PunchKingCoins"] += tier["CoinAmount"]
             saved["PunchKingRewardStep"] = tier["Step"]
-    for key, changes in (("UserRaid", saved), ("GuildRaid", view(spec, guild, state))):
+    for key, changes in (
+        ("UserRaid", saved),
+        ("GuildRaid", view(spec["Id"], guild, state["status"])),
+    ):
         if key not in profile:
             continue
         old = profile.get(key) or {}
