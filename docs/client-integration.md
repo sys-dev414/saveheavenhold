@@ -1,18 +1,12 @@
 # Connecting a test client
 
-The source-only quick start validates a backend. Connecting the original APK is
-a separate integration task. This repository does not include an emulator image,
-APK installer, extracted metadata, SDK cache, private CA, rootfs or
-machine-specific routing scripts. Matching preserved game data is available
-separately through the [offline content release and import guide](offline-content.md).
-An experimental [MuMu Android 12 bridge](mumu-client.md) now supplies reproducible
-hostname/trust/routing setup for a host backend whose TLS connection already
-passes verification. Its new APK path is still being tested separately from the
-earlier private laboratory observations below.
+For routine play use the [Windows](windows-launcher-preview.md) or [macOS](../experiments/macos-launcher/README.md) launcher. Supply your own game files and a dedicated Android instance. For a Windows source checkout, [import matching content](offline-content.md) and follow the [MuMu bridge guide](mumu-client.md).
+
+This page explains client compatibility and preserves observations from the original test environment. See the [verification log](status.md) for subsequent checks.
 
 ## Local lobby notice
 
-The game mode summary is enabled by default with the supported 3.57.0 content
+The game mode summary is enabled by default with the matching content
 pack. For an existing setup, update the project, restart the local backend and
 CDN processes, then fully reopen the game and enter the local lobby. The existing
 content pack and save are sufficient. On login, the backend reads the applied
@@ -57,46 +51,27 @@ The notice has no rewards.
 
 ## Client version and content compatibility
 
-The **APK is the client**: its platform and game requests must reach the local
-server, which returns the implemented responses. The APK continues to render the
-game and run its client-side logic. Starting the Python server alone does not
-attach to an installed app or redirect its requests.
+The Android app renders the game and sends platform and game requests. Starting the Python server alone leaves the app’s network configuration unchanged.
 
-| Component | Current baseline |
-|---|---|
-| Client | Guardian Tales **3.57.0 for Android** |
-| Distribution | **Google Play, European service**, package `com.kakaogames.gdts` |
-| Platform configuration | `Version=v3.57.0`, `Market=googleplay`, `AppId=422316` |
-| Game handshake | Exact ASCII `3.57.0`, padded to 16 bytes |
-| External inputs | Compatible bootstrap bodies and preserved resources from the matching client/content snapshot |
-| Original-client test | The prepared MuMu clone with the preserved EN/ES content and Japanese voice supplement |
+| Global Google Play EU client | Android build | Platform version | Windows bridge option |
+| --- | ---: | --- | --- |
+| 3.57.0 | 431 | `v3.57.0` | `--client-version 3.57.0` (default) |
+| 3.58.0 | 433 | `v3.58.0` | `--client-version 3.58.0` |
 
-The version requirement is enforced in code. A different game handshake is
-rejected, and the platform route checks the version, market and application ID.
-Other regional distributions, APK variants, platforms and versions have not been
-validated, even if their displayed version looks similar.
+Both use `com.kakaogames.gdts`, `Market=googleplay` and `AppId=422316`.
+The game handshake carries the version without the leading `v`, padded to
+16 bytes. Match the base APK, required splits, bootstrap tables and resources.
+Downloadable data can have its own revision even within a client version.
+The [3.57.0 packet notes](protocol.md) describe the original observations.
 
-Keep the client and content snapshot together. The APK version alone is not
-enough: downloadable data can have its own revision, and the bootstrap catalog
-must agree with the resources available locally. Install the matching base APK
-and required splits when the preserved client uses a split installation. The
-Japanese voice supplement is part of the tested content set, not a requirement
-to select Japanese voice playback.
-
-For now, reproduce the pinned baseline rather than updating the APK or content
-independently. Supporting a newer client means reviewing its protocol, response
-contracts and content assumptions, then testing that version explicitly; changing
-a version string does not establish compatibility.
-
-The source ZIP supplies the server and synthetic tests. Each client setup must
-supply its own compatible APK installation; matching content can be imported
-from the separate Release attachments. Neither the APK nor those attachments
-are embedded in the source ZIP.
+Use **Change game files** in the launcher to switch builds. For a prepared pack,
+keep `content-manifest.json` alongside the imported `reference/` and `resources/`
+directories. Older unversioned content directories default to 3.57.0. Other
+regional builds and distribution channels remain unverified.
 
 ## Requirements for an APK experiment
 
-Use a disposable test instance with the compatible 3.57.0 client and its preserved
-resources. It needs all of the following:
+Use a dedicated instance with one of the supported clients and matching resources. Check each requirement before connecting.
 
 1. Platform HTTPS requests reach the local platform service on port 10500.
 2. Binary game requests reach port 10100.
@@ -111,10 +86,8 @@ such as an explicitly configured ADB reverse mapping or an Android-local service
 is needed for host services. ADB forwarding alone does not establish TLS trust or
 change the hostnames used by the client.
 
-The certificate generated by the quick start covers **localhost and 127.0.0.1**.
-It is for the synthetic probes. It does not cover the original game hostnames.
-An APK integration requires a separately provisioned lab certificate/trust setup
-for those names. The project does not disable TLS verification.
+The [synthetic demo](setup.md#run-the-synthetic-demo) certificate covers
+`localhost` and `127.0.0.1`. Generate [client certificates](mumu-client.md#2-generate-the-apk-certificate) for the actual game hostnames when using MuMu.
 
 ## Prepared Windows/MuMu test
 
@@ -131,19 +104,18 @@ not changed. The disposable clone's original hosts, trust listing, SDK cache,
 preferences and network rules were verified on restoration; root was disabled
 and the clone shut down. The normal emulator instance was not used.
 
-Those machine-specific helpers remain outside the public repository. The
-workspace's separate local launcher needs the original prepared environment;
-copying this repository to another computer does not recreate it.
+The public [Windows bridge](mumu-client.md) runs the backend on the host. The private rootfs described above is unnecessary for that setup.
 
 ## Expected behavior and current stopping point
+
+These observations document the earlier **3.57.0** test. For later features and their verification status, see [current scope](../README.md#current-scope).
 
 A newly installed client also requests `/static-data/device-specific-settings`
 before sign-in. The local response provides no hardware-specific audio override,
 so the native client uses its built-in DSP fallback. This needs no external
 catalog and does not create gameplay progress.
 
-Clean installation is a separate work in progress. The earlier prepared client
-already had its static tables and downloaded content. A captured checksum-only
+The earlier prepared client already had its static tables and downloaded content. A captured checksum-only
 `/static-data/get` response does not supply those tables to a new client. Fresh
 setups need a complete matching initial table response in addition to the CDN
 resources; copying only that earlier response is insufficient. See the
@@ -152,9 +124,7 @@ resources; copying only that earlier response is insufficient. See the
 With the complete matching external inputs supplied, the separate clean-client
 experiment has now passed local guest access, initial resource download and
 extraction, and user-confirmed prologue completion with one saved character.
-This establishes that path in the prepared clean laboratory. The matching data
-is now packaged in the project's separate content release. The repository does
-not yet recreate the laboratory's machine-specific routing/trust setup.
+This establishes that path in the prepared clean laboratory. The [archived pack](offline-content.md#what-this-release-preserves) documents the data used in that check.
 
 With the compatible private inputs and routing, the observed sequence is local
 guest access, prologue, saved character, lobby, and world map. On a new account,

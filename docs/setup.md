@@ -1,12 +1,14 @@
 # Setup and usage
 
+For a packaged installation, use the [Windows](windows-launcher-preview.md) or [macOS](../experiments/macos-launcher/README.md) guide. For a source checkout with an existing account, start with [save restoration and client setup](../README.md#set-up-an-imported-account). The synthetic demo below uses temporary test inputs.
+
 ## Requirements
 
 - Python 3.11 or newer, including its standard `ssl` and `sqlite3` modules.
 - An OpenSSL executable to generate development certificates once.
 - Docker only if you want the optional isolated tests.
 - A matching APK and compatible resource set for APK integration; the
-  [offline content guide](offline-content.md) covers the project's data release.
+  [offline content guide](offline-content.md) explains prepared packs.
 
 Commands below run from the repository root. On Windows, `py -3.11` can replace
 `python`. No virtual environment or `pip install` is needed to run from source.
@@ -63,6 +65,7 @@ python -m guardian_tales serve --data-dir local/my-save --cert-dir local/tls --r
 | `--api-port` | `10100` | Binary game TLS listener |
 | `--auth-port` | `10500` | Platform HTTPS listener |
 | `--status-port` | `17657` | Plain HTTP health listener |
+| `--raid-panel-port` | `17658` | Integrated [dashboard](dashboard.md) for Game modes and Inventory |
 | `--run-seconds` | `0` | Stop automatically after this many seconds; zero waits for Ctrl+C |
 
 `GT_CERT_DIR` and `GT_REFERENCE_DIR` can set the corresponding default directories.
@@ -81,11 +84,11 @@ and stopping the backend. [Local administration](administration.md)
 
 ## Serve preserved resources
 
-After importing the project's content release, start the backend with
+After importing a matching content pack, start the backend with
 `--reference-dir local/client-data/reference` and the CDN in a second terminal:
 
 ```sh
-python -m guardian_tales assets --resource-root local/client-data/resources/files
+python -m guardian_tales assets --resource-root local/client-data/resources/files --reference-dir local/client-data/reference
 ```
 
 See the [download and import steps](offline-content.md) for exact file placement.
@@ -105,8 +108,8 @@ your own copies; these files are not in the repository. See the exact
 The CDN listens on `127.0.0.1:18080`. Use `--port`, `--run-seconds`, and optionally
 `--journal local/assets.jsonl`. A journal records URL paths and response status,
 not request headers, cookies, or query strings. Stop the CDN separately with Ctrl+C.
-The backend's platform response advertises port 18080, so keep that port for the
-current original-client configuration.
+Android uses port 18080. If the host CDN uses `--port 18081`, pass
+`--cdn-port 18081` to the [Windows bridge](mumu-client.md#4-run-a-short-routing-check-then-the-play-session).
 
 ## Build on-demand resource archives
 

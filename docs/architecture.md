@@ -67,7 +67,7 @@ same subcommands.
 | [summons](../guardian_tales/summons/) | Hero and weapon draws, wishlists, selection and payments |
 | [settlement](../guardian_tales/settlement/) | Village activities, basecamp harvest and guardian mastery |
 | [lobby_ui](../guardian_tales/lobby_ui/) | Lobby reads, notices, artwork and the active configuration report |
-| [modes](../guardian_tales/modes/) | Classic Co-op and Colosseum, plus dedicated packages for [guild modes](../guardian_tales/modes/guild/) (Raid, DKA and Guild War), [Expedition](../guardian_tales/modes/expedition/), [Kama-ZONE](../guardian_tales/modes/kamazone/), [Orbital Lift](../guardian_tales/modes/orbital/) and [Tetis](../guardian_tales/modes/tetis/) |
+| [modes](../guardian_tales/modes/) | [Tower levels](../guardian_tales/modes/tower_levels.py), Classic Co-op and Colosseum, plus dedicated packages for [guild modes](../guardian_tales/modes/guild/) (Raid, DKA and Guild War), [Expedition](../guardian_tales/modes/expedition/), [Kama-ZONE](../guardian_tales/modes/kamazone/), [Orbital Lift](../guardian_tales/modes/orbital/) and [Tetis](../guardian_tales/modes/tetis/) |
 
 The web dashboard uses [web_panel](../guardian_tales/web_panel/) for game modes,
 [inventory_panel](../guardian_tales/inventory_panel/) for the inventory editor
@@ -318,18 +318,17 @@ Saving, editing, applying, reordering and deleting teams preserve the separate
 `InfiniteTower` selection for Orbital Lift. The packet tests cover these operations
 and reloading the saved group after reconnecting.
 
-<<<<<<< Updated upstream
-The native DKA preset type is 13 with seven slots (1300–1306) and an independent
-`GuildPunchKing` selection. Apply uses the shared party preset save transaction
-for both existing and new teams. The native seven-entry order array addresses
-these slots by ID. Deleting the selected team clears the DKA pointer.
-=======
-The native DKA preset type is 13, using `[1300,1400)` and the
-`GuildPunchKing` selected-mode field. Selection now also supports existing owned
-teams in this block.
->>>>>>> Stashed changes
+DKA uses type 13 with seven slots (1300–1306) and an independent
+`GuildPunchKing` selection. Apply uses the shared party preset save transaction.
+Deleting the selected team clears only the DKA pointer.
 
-All preset mutations and their receipt replays now return a compact `User`
+Expedition stores three parties per preset in `UserMultiPartyPreset`. **Change
+Order** inside a preset saves the parties through `/preset/set-multi-party-preset`.
+The server matches metadata by party ID and checks the leader after ordering.
+Reordering complete slots uses `/preset/reorder-preset` with type 9.
+[Expedition request and persistence rules](reference-data.md#expedition-multi-party-presets)
+
+Preset saves, deletes and selections return a compact `User`
 resource containing only `Id`, `Cas` and the complete `SelectedPresetId` map.
 Native `NetResMediator.HasMyResource` requires the owner ID. `User.Apply` retains
 absent scalar fields and guards hero/inventory parsing on property presence;
@@ -372,7 +371,7 @@ selection and `preset_edit_requests` receipt commit together. Retries return
 current state and cannot restore an earlier definition. The APK save succeeded;
 its receipt matched the saved definition and selection with unrelated state intact.
 
-`/preset/delete-preset` accepts one existing Orbital `PresetId`. It removes only
+For Orbital Lift, `/preset/delete-preset` accepts one saved `PresetId`. It removes only
 that definition and increments the group revision. If selected, the local policy
 clears the Orbital pointer to zero and increments `User.Cas`, leaving replacement
 selection to the client. The group, optional profile update and
@@ -386,20 +385,14 @@ unchanged.
 
 The Apply button also sends `/preset/set-presets` with `SetSelected=true`. An
 observed pending request targeted an unsaved ID with `Order=999`, matching the
-<<<<<<< Updated upstream
-native empty-slot builder. The backend serves a 15-slot Orbital limit through
-`PresetCountS3[3]` in the matching static data. Creation and reordering use the
-same count. A derived `orbital_preset_catalog.json` still supplies a count for
-older installations. New teams are appended after the highest saved Orbital
-order. Creation, optional selection and the edit receipt commit together.
-=======
-native empty-slot builder. A missing Orbital definition requires a matching external
-`orbital_preset_catalog.json` and a valid unused slot within its count. Native
-`PresetCountS3` gives five Orbital slots and 30 Raid/Conquest slots in the
-pinned EU client. New Raid teams use IDs 700–729. The server appends each new
-team after the highest saved order in its mode. Applying a Raid team updates
-`GuildRaidAndConquest`. Creation, optional selection and the edit receipt commit together.
->>>>>>> Stashed changes
+native empty-slot builder. For matching static data, the backend raises the
+Orbital limit from five to 15 through `PresetCountS3[3]`. Creation and
+reordering use that count. Older installations can supply a count through
+`orbital_preset_catalog.json`. Raid and Guild War share IDs 700–729 and
+the `GuildRaidAndConquest` selection. New teams follow the highest saved
+order in their mode. Creation, optional selection and the edit receipt
+commit together. [Slot counts and ordering](reference-data.md#preset-slots-and-ordering)
+
 Old save retries cannot resurrect a deleted team; old delete retries cannot remove
 a recreated team. The APK subsequently persisted two creations and two deletions;
 their history reproduced the current group, selection and revisions with unrelated

@@ -1,5 +1,7 @@
 # Offline gameplay audit for Android 3.57.0
 
+**Historical report.** These figures describe the December 2 audit. For updated registration counts and instructions to check a different revision, see the [route audit](route-coverage.md). Later play tests are recorded in the [verification log](../status.md#december-2026-update).
+
 The starting checkout handled 256 of the 733 game requests identified in the installed
 Global Android client. The previous packet logs alone would have missed most of the
 work. The audit combined native send methods and their callers, decoded game scripts,

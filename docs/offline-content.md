@@ -1,17 +1,8 @@
-# Offline content: download, file placement and startup
+# Offline content for a source checkout
 
-Use this guide to prepare the server and its local content without contacting
-the official game services. Get the matching 3.57.0 EU content pack from the
-Drive folder supplied with your setup files. GitHub hosts the source and launcher.
+Use this guide if you have a **prepared pack** with a manifest and ZIP parts. If you have an extracted Android game folder and APKs, the [Windows](windows-launcher-preview.md) and [macOS](../experiments/macos-launcher/README.md) launchers can prepare the resources directly with **Select game folder**.
 
-The required game installation is **Guardian Tales 3.57.0 for Android, Google
-Play, European service**, package `com.kakaogames.gdts`. Supply your own matching
-base APK and required splits. No APK or existing player's account is included.
-Other versions and regional clients have not been validated.
-
-This prepares the data and backend. Connecting an unmodified APK still requires
-Android hostname routing and TLS trust in a dedicated test environment, as
-explained in step 5. An automatic emulator installer is not supplied.
+Use matching Global Google Play files for Europe, package `com.kakaogames.gdts`. Supported Android versions are **3.57.0 (431)** and **3.58.0 (433)**. Supply your own APKs and content. The launcher ZIP and source checkout exclude game files and accounts. The example below documents the archived **3.57.0** pack.
 
 ## 1. Get the source and tools
 
@@ -29,11 +20,12 @@ Run all following commands from this repository folder. On Windows, use
 automatically. Keep at least **20 GB free on the computer** for the downloads,
 imported data and working space, plus separate emulator storage.
 
-## 2. Download all four content files
+## 2. Put the manifest and all parts together
 
-Download the manifest and all its ZIP parts from Drive. If Drive wrapped them
-in `drive-download-*.zip` files, extract the outer archives. The example below
-shows a three-part pack in the [`local/downloads/` folder](../local/downloads/README.md).
+Place `content-manifest.json` and every ZIP listed by that manifest in
+[`local/downloads/`](../local/downloads/README.md). If Drive wrapped them in
+`drive-download-*.zip` files, extract the outer archives. Keep the inner ZIPs
+intact with their original names. Here is the three-part 3.57.0 example.
 
 ```text
 saveheavenhold/
@@ -48,14 +40,10 @@ saveheavenhold/
       gt357-eu-20261116-part03.zip
 ```
 
-The three ZIPs total **5,049,412,576 bytes** (about 5.05 GB). Download all three;
-they are separate containers read by the importer. Keep their original names.
-Do not join them or manually extract them. The optional `SHA256SUMS.txt` and
-`CONTENT-NOTICE.txt` attachments document checksums and content provenance.
-
-For a computer that will never have Internet access, transfer the source, these
-four files, Python/OpenSSL and the matching APK from another machine first.
-Importing and serving the content require no GitHub or official-server access.
+In this example the three ZIPs total **5,049,412,576 bytes**. Other packs may
+use different names, sizes and part counts. Never combine parts from different
+packs. For offline use, transfer the source, complete pack, Python, OpenSSL and
+matching APKs first.
 
 ## 3. Import the files
 
@@ -63,16 +51,14 @@ Importing and serving the content require no GitHub or official-server access.
 python -m guardian_tales content import --manifest local/downloads/content-manifest.json --output local/client-data
 ```
 
-The importer verifies every release part's SHA-256, expands the initial and
-on-demand archives, verifies the resulting files, and writes the CDN allowlist.
-Expect several minutes and disk activity. Successful output includes
-`"result": "PASS"`, `"resource_files": 15915` and `"reference_files": 19`.
-
-The result is approximately **9.94 GB** and has this layout:
+The importer needs a new or empty destination. It verifies the SHA-256 of
+each part, expands the archives, verifies the result and writes the CDN
+allowlist. Wait for `"result": "PASS"`. The 3.57.0 example occupies about
+9.94 GB and has the following layout.
 
 ```text
 local/
-  downloads/                       Downloaded release attachments
+  downloads/                       Original manifest and ZIP parts
   client-data/
     content-manifest.json           Content hashes and compatibility metadata
     import-report.json              Import verification result
@@ -109,12 +95,17 @@ To check an existing import later:
 python -m guardian_tales content check --data-dir local/client-data
 ```
 
-This verifies the imported data, not APK routing or gameplay. Once the import
-passes, `downloads/` is not needed at runtime; keep a copy elsewhere for recovery.
+A passing check covers the manifest’s files. Optional gameplay catalogs can
+vary between packs. [Diagnose a missing feature](pycharm.md#when-the-launcher-works-but-pycharm-does-not).
+The original downloads can now be kept elsewhere for recovery.
 
 ## 4. Start the backend and resource server
 
-Generate development TLS files once:
+**Restoring an existing save?** [Restore it before starting the backend](../README.md#2-restore-the-account-before-the-first-backend-start).
+An empty `local/state/` initializes a fresh account.
+
+For an Android session, continue directly to the [MuMu certificate and service setup](mumu-client.md#2-generate-the-apk-certificate).
+For a host-only check, generate localhost development certificates once.
 
 ```sh
 python scripts/generate_dev_cert.py
@@ -130,7 +121,7 @@ python -m guardian_tales serve --data-dir local/state --cert-dir local/tls --ref
 In a second terminal, from the same repository folder, start the resource CDN:
 
 ```sh
-python -m guardian_tales assets --resource-root local/client-data/resources/files
+python -m guardian_tales assets --resource-root local/client-data/resources/files --reference-dir local/client-data/reference
 ```
 
 Both processes must remain running. They wait until **Ctrl+C** by default; there
@@ -140,7 +131,7 @@ downloads. Restarting with the same `--data-dir local/state` keeps your account.
 The backend health endpoint is
 [http://127.0.0.1:17657/health](http://127.0.0.1:17657/health).
 This resource URL should be downloadable from the same computer:
-[http://127.0.0.1:18080/master-global-v3.57.0/Android.index](http://127.0.0.1:18080/master-global-v3.57.0/Android.index).
+[http://127.0.0.1:18080/Android.index](http://127.0.0.1:18080/Android.index).
 Use a browser or `curl`; a working health endpoint alone does not test the CDN.
 
 | Service | Computer's loopback address |
@@ -148,6 +139,7 @@ Use a browser or `curl`; a working health endpoint alone does not test the CDN.
 | Binary game protocol over TLS | `127.0.0.1:10100` |
 | Platform and local guest HTTPS | `127.0.0.1:10500` |
 | Backend health | `127.0.0.1:17657` |
+| Backend dashboard | `127.0.0.1:17658` |
 | Resource CDN over HTTP | `127.0.0.1:18080` |
 
 These listeners serve a local experiment. They are not configured for public
@@ -172,16 +164,10 @@ The certificate from step 4 covers only `localhost` and `127.0.0.1` for backend
 probes. It does not establish the game's hostname trust. ADB reverse mappings
 alone do not solve hostname routing or trust either. Follow the separate
 [client integration requirements and tested MuMu arrangement](client-integration.md#requirements-for-an-apk-experiment).
-The earlier prepared laboratory's launcher remains machine-specific. The new
-public bridge is a separate experimental implementation; its documented scope
-and verification do not imply that every Android environment is supported.
-
-Once that integration is configured, choose **Login as Guest**. The backend
-creates a new local guest, not a copy of the developer's account. The game can
-request its initial download/tutorial and later additional files from the local
-CDN. For a verified offline test, block external traffic in that test environment
-while keeping its management channel and local services available. Do not use
-your normal online account for the experiment.
+Stop the host-only services before starting the Android configuration on the
+same ports. After **BRIDGE READY**, open the game and choose **Login as Guest**.
+The backend serves the account in its current state directory. If you expected
+an existing roster and see the tutorial, close the game and check the save path.
 
 ## What this release preserves
 
@@ -215,7 +201,7 @@ rights and is not relicensed by this project. See [content notice](content-notic
 
 | Problem | Action |
 |---|---|
-| A release part is missing | Put all three ZIP parts next to `content-manifest.json`, with unchanged names |
+| A release part is missing | Put every listed ZIP part next to `content-manifest.json`, with unchanged names |
 | SHA-256 verification fails | Re-download the named release part from the same release; do not edit the manifest |
 | Output directory is not empty | Choose a new content output folder; retain your separate state folder |
 | Download dialog fails or CDN returns 404 | Check both processes, the resource root and import result; the health URL tests only the backend |
@@ -223,7 +209,7 @@ rights and is not relicensed by this project. See [content notice](content-notic
 | Clean client cannot load static tables | Use `--reference-dir local/client-data/reference`; the source-only default is not this content directory |
 | APK cannot connect but health works | Check the Android bridge, game hostname routing, received TLS certificate and trust |
 | Another APK/region requests missing files | Return to the pinned compatible baseline; this pack is not a universal version converter |
-| A later game action disconnects | Check the implementation status; available files do not imply an implemented route |
+| A later game action disconnects | Check the [catalog paths](pycharm.md#when-the-launcher-works-but-pycharm-does-not) and [route coverage](reference/route-coverage.md) |
 
 ## Maintainers: build a new content pack
 

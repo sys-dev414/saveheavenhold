@@ -13,7 +13,7 @@ The Apple Silicon app includes the backend, content server, Android bridge and P
 
 ## Updating the macOS launcher
 
-Open the app in a writable folder such as `~/Applications`. Stop any running session, click **Check for updates** in the footer and confirm the download. The launcher checks the published package and reopens the updated app. The public version and internal build number identify the release. Version 1.0 build 6 and later can update to 1.2 this way. The save, imported resources and MuMu settings use the same Application Support profile after the update.
+Open the app in a writable folder such as `~/Applications`. Close the game, stop the session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Click **Check for updates** in the footer and confirm the download. The launcher checks the published package and reopens the updated app. The public version and internal build number identify the release. Version 1.0 build 6 and later can receive new published macOS builds this way. The save, imported resources and MuMu settings use the same Application Support profile after the update.
 
 The original 1.0 (build 3) needs one manual update. Quit the old app and replace it with the newer app from the macOS release. Subsequent updates are available from the footer.
 
@@ -25,7 +25,7 @@ On Apple Silicon, **Play** in the relocated app generated certificates, verified
 
 The launcher looks for MuMu in `/Applications` and `~/Applications`. It recognizes MuMuPlayer Pro installations that bundle ADB inside `Contents/MacOS/MuMu Android Device.app/Contents/MacOS/tools/adb`. For an installation elsewhere, select the outer `MuMuPlayer Pro.app` in **Setup → Locate MuMu**.
 
-Version 1.2 reuses the existing `~/Library/Application Support/SaveHeavenhold Mac Preview/` profile from 0.7, 1.0 and 1.1. **Open data folder** in the footer opens the profile and its logs. **Export save ZIP** exports the current account while the session is stopped. Updating the app preserves the imported account, game files and MuMu selection. The new dump import and retained-APK flow have automated host/UI checks; a new MuMu playthrough of version 1.1 is separate from the version 1.0 observation above.
+The app keeps the existing `~/Library/Application Support/SaveHeavenhold Mac Preview/` profile across launcher upgrades. **Open data folder** opens the profile and logs. With the session stopped, use **Export save ZIP** to back up the account outside the profile. A save ZIP excludes the game files. [Release and source differences](../../docs/status.md#december-2026-update)
 
 ## Build and verification
 

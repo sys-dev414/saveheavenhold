@@ -122,6 +122,13 @@ git push -u origin describe-your-change
 
 Use a fork as your remote if you do not have write access to the repository.
 
+## Launcher releases
+
+A push updates the source. Dashboard and backend fixes reach installed launchers when a maintainer packages that revision for the target platform. Check [recent changes](status.md#december-2026-update) against the release tag before describing a fix as available through **Check for updates**.
+
+- [Windows workflow](windows-launcher-preview.md#building-and-publishing) publishes on a manual run. Use the same-version checkbox only when replacing a build without increasing the public version.
+- [macOS workflow](../experiments/macos-launcher/README.md#build-and-verification) builds and tests first. Publish the tested artifact in a second run with the same version and commit.
+
 ## CI
 
 The workflow runs the regression suite and demo on Linux with Python 3.11 and

@@ -1,54 +1,61 @@
 # Guardian Tales Local Server
 
-Run a private Guardian Tales save on your PC, open it in the Android client, and use a browser dashboard to manage your roster or set up a practice battle. The launcher accepts EU Google Play **3.57.0 (431)** and **3.58.0 (433)**. The 3.58 import and backend startup have been verified on the host. Existing in-game checks cover 3.57. Each backend serves one local account.
+Play a local Guardian Tales save in the Android client. The launcher runs a private server on your computer and opens a web dashboard for editing inventory, configuring practice battles and adjusting enemy levels. Each backend serves one local account.
 
-- **Playing on Windows?** Start with the [Windows launcher quick start](#windows-launcher-quick-start).
-- **Playing on an Apple Silicon Mac?** Start with the [macOS launcher 1.0 quick start](#macos-launcher-quick-start).
-- **Running from source?** Follow the [imported-account setup](#set-up-an-imported-account).
-- **Already playing locally?** Jump to the [inventory editor](#inventory-editor) or the [seven game-mode tabs](#game-modes).
-- **Checking whether something works in-game?** See [current scope](#current-scope) for the difference between Android observations and host tests.
+| Start here | What you need |
+| --- | --- |
+| [Windows x64](#windows-launcher-quick-start) | The portable launcher and MuMu Player 12 |
+| [macOS on Apple Silicon](#macos-launcher-quick-start) | macOS 13 or later and MuMuPlayer Pro |
+| [Run from source](#set-up-an-imported-account) | Python 3.11+, Git and OpenSSL |
+| [Dashboard only](docs/dashboard.md) | Choose **Server only → Start local session → Open web panel** in the launcher. No emulator required. |
+
+**Bring your own game files and save.** The supported Global Google Play builds for Europe are **3.57.0 (431)** and **3.58.0 (433)**. Match the APKs and resources to the same build. Keep your original save ZIP somewhere safe. The game, game data and player accounts are distributed separately from the launcher.
+
+[Inventory editor](#inventory-editor) · [Game modes](#game-modes) · [What works](#current-scope) · [Documentation](docs/README.md)
+
+## Updates
+
+**Launcher 1.3** for Windows and macOS shipped on December 12, 2026. Both builds include the Towers editor, Card and Costume tabs, custom 5★ relics, the Meteor Excavation season browser and offline guild profile fixes. The [Tower preset and Expedition Change Order fixes](docs/dashboard.md#in-game-presets) landed on `main` after those builds. [What's included and how it was tested](docs/status.md#december-2026-update)
+
+- **Update the launcher.** Stop the session, close the game, emulator and web panel, and stop any separately running services. Leave only the launcher open. Click **Check for updates** in the footer and confirm. This installs a published build for your platform. A source commit alone does not trigger a launcher update.
+- **Update the Android game.** Stop the session. In **Setup → Game files → Change game files**, import the new matching files. Select your usual instance, click **Play** and confirm the upgrade. A supported upgrade from 3.57 to 3.58 keeps your local save.
+- **Back up progress.** With the session stopped, use **Setup → Local account → Export save ZIP**. Keep the ZIP outside the launcher folder. Restore it with **Select save ZIP** and supply the game files separately.
 
 ## Windows launcher quick start
 
-The portable launcher includes Python, the local server and the web dashboard. To play, you also need MuMu Player 12 on Windows x64, matching game files and a local account backup. You can supply your own matching Global dump and APKs, or use the prepared Drive pack.
+1. Download the [Windows x64 ZIP (1.3)](https://github.com/yagoaresarmesto/saveheavenhold/releases/download/launcher-win-19/Guardian-Tales-Launcher-Windows-x64.zip) or check [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) for a newer Windows build. Extract the entire ZIP into a writable folder and run `Launcher.exe`.
+2. In **Setup → Select game folder**, choose your extracted game dump. Select `base.apk` and its matching ARM64 split together, or one complete `.apks` archive. For a prepared pack, use **Select manifest** with the original ZIP parts beside it.
+3. Choose **Select save ZIP** and select your intact `guardian-tales-save-import-*.zip`. Wait for the game files and account checks to finish.
+4. Start a dedicated Android 12 instance in MuMu Player 12. Leave it on the Android home screen, choose **Refresh MuMu** in the launcher, select the instance and click **Play**. For packs without APKs, use **Install / update APKs** first.
+5. Choose **Login as Guest** if prompted. Check that the lobby shows your expected roster.
 
-1. **Download the launcher.** Download [Guardian-Tales-Launcher-Windows-x64.zip from the latest release](https://github.com/yagoaresarmesto/saveheavenhold/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip). Extract the whole ZIP to a folder you can write to, then double-click `Launcher.exe`.
-2. **Provide the game files.** In **Setup → Select game folder**, choose your raw device dump, then select **base.apk and its ARM64 split together** (or one complete `.apks` archive). The launcher prepares the server data and offline download archives automatically. Choose matching files for **Global 3.57.0 (431)** or **Global 3.58.0 (433)**. The launcher reports any missing optional content. Alternatively, download the manifest and original ZIP parts and use **Select manifest** or **Choose Drive folder**.
-3. **Import your account.** Choose **Setup → Select save ZIP** and select your `guardian-tales-save-import-*.zip` backup. The launcher opens **Play** when content and account are ready. Keep the save ZIP intact.
-4. **Choose MuMu.** Start your dedicated Android 12 instance in MuMu Player 12 and leave it on the Android home screen. In the launcher, click **Refresh MuMu** and select that instance.
-5. **Enter the lobby.** Click **Play**. The launcher uses the APKs you selected during dump import. It installs the game on an empty instance or asks before updating an older supported Global build in place. Confirm the update to keep the app data and continue into the game. If the matching build is already installed, **Play** opens it directly. For a prepared pack without APKs, use **Install / update APKs** to supply the matching base APK and splits. Choose **Login as Guest** in the game to load the imported account.
-
-For later sessions, open the same `Launcher.exe`. To update the launcher and bundled backend to the latest published version from `main`, stop the session and click **Check for updates**. Your save, resources and emulator selection stay in `Player data`. [Full launcher guide](docs/windows-launcher-preview.md)
-
-To switch from 3.57 to 3.58, stop the session and open **Setup → Game files → Change game files**. Choose **Game folder and APKs**, select the 3.58 dump and its matching APKs, then click **Play** on your usual instance and confirm the update. Your local save carries over.
-
-To keep a portable copy of your progress, stop the session and choose **Setup → Local account → Export save ZIP**. Save it outside the launcher folder. In a fresh installation, restore it with **Setup → Select save ZIP** and supply the game files separately.
+Keep `Player data` next to `Application`. The same launcher reuses your imported files and account on the next start. [Windows guide and troubleshooting](docs/windows-launcher-preview.md)
 
 ## macOS launcher quick start
 
-**Guardian Tales - Local Launcher** runs on Apple Silicon Macs with macOS 13 or later. The app includes Python, the local backend and the dashboard. Choose the latest **macOS launcher** on the [releases page](https://github.com/yagoaresarmesto/saveheavenhold/releases).
+1. Download the [macOS arm64 ZIP (1.3, build 33)](https://github.com/yagoaresarmesto/saveheavenhold/releases/download/launcher-mac-33/Guardian-Tales-Local-Launcher-1.3-macOS-arm64.zip) or check [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) for a newer Mac build. Extract the app to a writable folder and open **Guardian Tales - Local Launcher.app**. The app uses an ad-hoc signature. [Apple’s guide to opening a trusted app](https://support.apple.com/en-us/102445)
+2. Use **Setup → Select game folder** for your extracted dump. Command-click `base.apk` and its matching ARM64 split together, or select a complete `.apks` archive. For a prepared pack, choose **Select manifest**. Use **Select save ZIP** for the intact account backup.
+3. Install MuMuPlayer Pro. In the destination menu, choose **Create new instance…** or select a dedicated Android 12 instance. Click **Play**, confirm any game installation and choose **Login as Guest** if prompted.
 
-1. Extract the ZIP and open **Guardian Tales - Local Launcher.app**. This build uses an ad-hoc signature. [Apple’s guide to opening a trusted app](https://support.apple.com/en-us/102445)
-2. In **Setup → Select game folder**, choose your extracted Global 3.57.0 (431) or 3.58.0 (433) dump, then Command-click **base.apk and its ARM64 split together** (or select one complete `.apks` archive). Import your account with **Select save ZIP**. For a prepared pack, use **Select manifest** with its original ZIP parts alongside it. If the dump and APKs arrive as RARs, extract them first and keep the save ZIP intact.
-3. To play, install MuMuPlayer Pro and choose **Create new instance…** from the destination menu, or select an existing dedicated Android 12 instance. **Play** or **Prepare instance** installs matching APKs on an empty instance and asks before updating an older supported game in place. To switch versions, stop the session and use **Setup → Game files → Change game files**. Choose **Login as Guest** if prompted to load your imported account.
-
-To update from the original macOS 1.0 (build 3), quit the launcher and replace the app once with the download above. From build 6, stop the session and click **Check for updates** to install newer builds. The launcher reuses your save, content and selected instance, including profiles from the 0.7 preview. [Full macOS launcher guide](experiments/macos-launcher/README.md)
+For root and disk settings, profile location and updating from the original build, see the [macOS launcher guide](experiments/macos-launcher/README.md).
 
 ## Inventory editor
 
-Use the standalone dashboard for save edits. Run this from the repository root after restoring your save and importing the matching content.
+With the launcher, choose **Open web panel** and go to **Inventory**. From source, run the standalone dashboard from the repository root after restoring your save and importing the matching content.
 
 ```powershell
 .\.venv\Scripts\python.exe -m guardian_tales inventory-panel --open
 ```
 
-You can browse while playing. To save changes, close Guardian Tales, choose **Services → Game backend → Stop** in the standalone dashboard, and confirm the edit. Choose **Restart** for the game backend and reopen the game when finished. The editor writes to your working SQLite database. Keep a separate backup before making changes you may want to undo. [Open the standalone dashboard](http://127.0.0.1:17661/)
+Browse while playing. Before saving, close Guardian Tales and choose **Services → Game backend → Stop** in the panel. Keep the panel open. Review and confirm the edit, then **Restart** the game backend and reopen the game. Changes go to your working SQLite save. [Standalone dashboard on the default port](http://127.0.0.1:17661/)
 
 | Inventory tab | What you can do |
 | --- | --- |
 | **Heroes** | Browse owned heroes by sprite, form and stars. Level, evolve, awaken or bless a hero for free. **Max hero** applies all eligible upgrades, including Ascension or Myth where supported. **Hero Reset** previews a return to level 1. |
 | **Equipment** | Browse standard weapons, shields and accessories by type or stars (1★–6★), including a dedicated collaboration weapon filter. Add an exact variant, raise its level, limit break it or engrave an eligible exclusive weapon. |
-| **Relics** | Choose a family and rarity (1★–5★), add a relic, or edit the basic options and sub-options on an owned copy. Both equipment and relics support **Max selected** within each slot’s catalog limits, plus individual or bulk lock, unlock and deletion. |
+| **[Card](docs/dashboard.md#card)** | Search by name, equipped hero or ID. Filter by bonus or ownership. Add one missing card or all missing cards. |
+| **[Costume](docs/dashboard.md#costume)** | Browse Hero, Equipment and Illustration Costumes. Check compatibility and wearers. Add one outfit or all missing outfits in the selected category. |
+| **[Relics](docs/dashboard.md#equipment-and-relics)** | Add 1★–5★ relics or create a custom 5★ Scripture, Grail, Candelabrum or Bell. Custom basic options allow up to 100% in the effect’s native steps. Sub-options keep their usual limits. |
 | **Merch** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |
 | **Consumables** | Find an owned stack and change its quantity within the item limit. |
 | **Mastery** | Allocate Guardian Mastery points by class, preview the resulting bonuses and save the allocation. |
@@ -58,23 +65,27 @@ You can browse while playing. To save changes, close Guardian Tales, choose **Se
 
 ## Game modes
 
-Open **Game modes** in the standalone dashboard, or use the dashboard served by the running backend. [Open the backend dashboard](http://127.0.0.1:17658/)
+Open **Game modes** in the launcher’s web panel, the standalone dashboard or the [backend dashboard on the default port](http://127.0.0.1:17658/).
 
 | Tab | What you can set up |
 | --- | --- |
 | **Raid** | Inspect four bosses on the encounter map. Select an original season or build a custom rotation with a boss and element per slot and a shared HP-per-bar setting. |
 | **DKA** | Preview the slime and its weakness for any day in the three seven-day Dungeon Kingdom Arena rotations. |
 | **Guild Wars** | Preview cooperative attack, cooperative defense, fortress siege and castle defense. Use the siege and Castle 21 presets for practice. |
+| **[Meteor Excavation](docs/dashboard.md#meteor-excavation)** | Browse seasons by year, inspect daily missions and pickaxe rewards, activate a seven-day window or restore the original calendar. |
 | **Kama-ZONE** | Choose an event season or switch to **Old Kamazone** for one of the 40 preserved permanent rotations in the matching pack. |
 | **Expedition** | Enable Solo Expedition practice from the tab header. Pan and zoom the ten-district map, then select a stage to edit its enemy level or apply one level to every stage. |
+| **[Towers](docs/dashboard.md#towers)** | Browse Normal, Heavenhold, all six Towers of Horizon and Hero Towers. Preview rewards and set or restore enemy levels for one floor or an entire tower (1–180). |
 | **Orbital Lift** | Browse the ascending Tetis shaft (1–1,000) and descending Colony shaft (1,001–1,500). Select a cabin to load its enemy board. Edit formations, enemy levels and eligible elite modifiers, or set the next playable floor. |
 | **Tetis** | Edit cleared floors across the three chapters. Manage Guardian Tactic training and specialties in seasons 2 and 3, along with the spell and artifact loadout. |
+
+**In-game presets on `main`.** The towers share six saved teams. Orbital Lift has its own slots. Solo Expedition lets you rearrange the three parties inside a preset with **Change Order**. [Preset controls](docs/dashboard.md#in-game-presets)
 
 Season and enemy-table settings live alongside the reference data. Orbital Lift progression and Tetis account edits use the working save. Each tab gives the reload steps for its changes. [Practice controls, CLI commands and mode guides](docs/dashboard.md#game-modes)
 
 ## Set up an imported account
 
-The documented setup uses Windows, Python 3.11+, Git, OpenSSL and a dedicated MuMu Player 12 instance running Android 12. The source checkout contains the server and dashboard. Supply the matching APK and splits, common content pack, and your own private save separately. The backend uses the Python standard library. The standalone dashboard installs its optional artwork and name readers on first use when needed. [Windows and PyCharm setup](docs/pycharm.md)
+The documented setup uses Windows, Python 3.11+, Git, OpenSSL and a dedicated MuMu Player 12 instance running Android 12. The source checkout contains the server and dashboard. Supply the matching APK and splits, a prepared content pack, and your own private save separately. The backend uses the Python standard library. The standalone dashboard installs its optional artwork and name readers on first use when needed. [Windows and PyCharm setup](docs/pycharm.md)
 
 ### 1. Prepare the checkout and content
 
@@ -93,7 +104,7 @@ Place `content-manifest.json` and all ZIP parts from the same pack in `local/dow
 .\.venv\Scripts\python.exe -m guardian_tales content check --data-dir local/client-data
 ```
 
-The 3.57.0 EU content pack is supplied separately through Drive. Additional languages, artwork and practice catalogs depend on the pack you import. [File placement and verification](docs/offline-content.md)
+Use a pack that matches the game build. The number of files depends on the pack. A successful integrity check covers the files listed in its manifest. Some packs omit optional gameplay catalogs. [File placement and verification](docs/offline-content.md)
 
 ### 2. Restore the account before the first backend start
 
@@ -139,7 +150,7 @@ The backend reuses prepared game data across restarts. The first load builds the
 .\.venv\Scripts\python.exe -m guardian_tales assets --resource-root local/client-data/resources/files --reference-dir local/client-data/reference --port 18081 --journal local/cdn-requests.jsonl
 ```
 
-Check the [backend health response](http://127.0.0.1:17657/health) and the [CDN resource index](http://127.0.0.1:18081/master-global-v3.57.0/Android.index). In a third terminal, follow the MuMu guide’s short routing check and play-session command using your dedicated instance’s index and name. Wait for **BRIDGE READY**, open Guardian Tales, and choose **Login as Guest** to load the restored account. Verify that the lobby shows the roster you expected. [MuMu play-session guide](docs/mumu-client.md#4-run-a-short-routing-check-then-the-play-session)
+Check the [backend health response](http://127.0.0.1:17657/health) and the [CDN resource index](http://127.0.0.1:18081/Android.index). In a third terminal, follow the MuMu guide’s routing check and play-session commands with your instance’s index and name. **Append `--cdn-port 18081` to both commands** for the CDN above. For 3.58, also pass `--client-version 3.58.0` to both. Wait for **BRIDGE READY**, open Guardian Tales, and choose **Login as Guest** to load the restored account. Verify that the lobby shows the roster you expected. [MuMu play-session guide](docs/mumu-client.md#4-run-a-short-routing-check-then-the-play-session)
 
 To finish, stop the bridge first with **Ctrl+C** and wait for **BRIDGE INACTIVE**. Then stop the other services. Stop the backend before making a plain file copy of `local/state/server.sqlite3`. [Shutdown and restoration](docs/mumu-client.md#5-stop-and-restore)
 
@@ -149,87 +160,21 @@ On Apple Silicon, the [Guardian Tales - Local Launcher for macOS](experiments/ma
 
 ## Current scope
 
-<<<<<<< Updated upstream
-| Evidence | What it covers |
+| Area | Evidence and limits |
 | --- | --- |
-| **Observed in the Android client** | A clean client loaded a restored account and displayed its heroes and equipment. Resource download and file checks completed. Tests also exercised hero summons, Raid and DKA combat, selected Guild War practice paths, and a battle in Old Kamazone rotation 40. |
-| **Campaign** | Host checks covered 39 chapter variants and entry and return for all 412 stages. A simulated guest completed 463 campaign quests. Android observations include the Inn clear and entering and leaving a stage on a completed Normal World 22 save. A full fresh Android playthrough remains unverified. |
-| **Standalone stories** | Signed backend checks covered all 95 stages across Side Stories, Bridge Story, Short Stories, Memorials and Side Story challenges. The Android episode menus and playthroughs still need verification. [Standalone story setup](docs/reference-data.md#standalone-stories) |
-| **Backend and save tools** | Supported operations include hero and equipment progression, free merch upgrades using mixed materials, presets, eligible hero costumes and weapon skins, and free equipment inventory expansion through the installed catalog’s steps. [Merch forge rules](docs/reference-data.md#free-merch-enhancement) |
-| **Practice and online services** | Raid, DKA, Guild War and Solo Expedition practice grant no battle rewards. Orbital Lift defeat and return were observed on Android. Its optional victory path saves progress without rewards and has host coverage. Some social and event screens show empty local data. Real multiplayer, purchases and official competitive settlement remain outside the local server. |
-=======
-| Component | State |
-|---|---|
-| TLS handshake, framing, checksum, LZ4, Ping/Pong | Implemented; protocol regression fixtures included |
-| Platform configuration and local guest credentials | Implemented for one local guest |
-| New account, prologue name/avatar/weapon selection | Persistent in SQLite; repeated completion is idempotent |
-| Lobby, collection, inbox and catalog reads | Initial empty responses; no social or purchase functionality |
-| World map and stage entry | Catalog prerequisites, one-time stamina and free reentry; prepared catalog covers Inn, the first passage, the second main phase and one discovered side stage |
-| Daily attendance | Fresh accounts: catalog asset rewards; imported accounts: explicit no-reward mock, once per UTC day |
-| Resource delivery | Read-only manifest allowlist; ETags, HEAD and single byte ranges |
-| Quest registration | Known chapter quests can be registered in Inn with an external catalog; early main-quest checkpoints persist; other progression pending |
-| Side-stage map discovery | Verified map targets persist as discovered; configured entry can require finding the map; side-stage gameplay remains pending |
-| First-phase collectibles | Purple coins, star pieces, three named items and glove-chest receipts persist without duplicate grants; mixed currency batches are atomic |
-| Monster reports | Inn handles plus external stage catalogs; atomic rewards once per stage/handle, provisional local rates, no battle validation |
-| Inn clear exit and first grade reward | Persistent completion, 50 free gems once, completion tutorial acknowledgment |
-| Configured later clear exits | External exit/encounter prerequisites, saved completion and earned openings; additional clear rewards pending |
-| Local currency administration | Edit free and paid gem balances in the Inventory panel |
-| Gem stamina purchases | Fresh/imported accounts: external price tiers, atomic free-gem costs and stored stamina, UTC quota and retry receipts |
-| Knight leveling | External catalog supplies level targets and story caps; single/multiple-level spending and reconnect receipts; limit breaks/blessings pending |
-| Imported hero leveling | Opt-in free experience for owned catalog heroes, including limit breaks, blessings and myth caps; atomic save/retry checks passed; APK retry pending |
-| Mission book | Inn, knight level 2, stamina and configured hero-draw milestones; atomic batches and persistent reward receipts; other missions pending |
-| Hero collection/draw challenges | Configured thresholds, next-step or all-earned-step batches, atomic asset rewards and persistent step/request receipts |
-| Imported achievements | Saved official steps form a nonpaying baseline; 15 verified progress rules, 13 available groups/1,190 catalog steps, atomic new rewards and retries; APK claim pending |
-| Hero collection knowledge | Fresh guests retain initial acquisition claims; imported accounts calculate all eight native hero-book objective types from saved progression, with official baselines and atomic retry receipts; imported APK verification pending |
-| Ad inbox initialization | Returns saved local ad state; ad playback and reward claims remain pending |
-| Summons screen entry | Optional local hero candidate catalog with matching checksums; empty fallback without external data |
-| Hero wishlist | Up to five distinct catalog heroes persist without spending currency or granting inventory |
-| Local hero draws | One/ten draws with configured probabilities, free gems or either controller type; new heroes, duplicate crystals, mileage and persistent retry receipts |
-| Pickup-ticket exchange check | Preserves imported event-coupon counters without conversion; empty fresh guests supported; redemption/expiration pending |
-| Play-menu prerequisites | Read-only cooperative placeholder with captured presets and saved rift settings; both APK reads succeeded after reconnect; mode gameplay unfinished |
-| Infinite-tower entry | Returns the saved floor and formation without changing progress; APK entry observed; battles and rewards unfinished |
-| Infinite-tower rankings | Empty local leaderboard list; APK query succeeded; no official rank or player entries inferred |
-| Orbital phase loading trial | APK loading and defeat return observed; guarded known-floor loading preserves saved state |
-| Orbital stage closing | Non-clear exits preserve all state; opt-in victories save highest floor without rewards; actual APK victory pending |
-| Orbital/Raid preset selection | Orbital verified in APK; saved Raid/Conquest selection host-tested with atomic choice and retry receipts |
-| Normal-party members | Ordered one-to-four owned heroes, leader changes and trailing-slot removal persist with compact responses and retry receipts; equipment and mode presets retained; APK save check pending |
-| Dungeon Kingdom Arena practice | Three rotations and days 1–7 selectable by command; entry/start/end and saved arena teams host-tested; no rewards or saved scores; APK combat pending |
-| Guild meteor entry | Fresh local meteor menu loads in the APK; native empty progress lists/maps, automatic season selection and no rewards; excavation actions pending |
-| Guild War season trial | Reversible phase/round/castle commands; cooperative and marked-target siege/selected-castle defense entry/result/return verified; unmarked-castle attack and selected-castle defense Prep Round practice work in APK; empty rankings/exchange; no saved battle progression or rewards |
-| Orbital preset editing | Existing team save verified in APK; captured seeds, heroes and inventory retained |
-| Raid/Conquest preset saving | Existing Raid saves verified from the Android client. Local tests cover new slots, Apply and retries. |
-| Orbital preset deletion | APK deletion verified; other teams and owned inventory retained |
-| Own profile card | Card request completed; empty friend prerequisite added; uncaptured decorations/social fields empty; APK rendering pending |
-| Friend menu reads | Empty friend/recommendation views; saved social settings, counts and gifts retained; social writes unavailable |
-| Orbital preset creation/application | Two APK creations persisted; current state matches save/delete history and selections |
-| Preset response performance | Compact selection resources avoid resending heroes/inventory; cloned-account responses shrink by 97–99.9%; APK latency check pending |
-| Village resource collection | APK gold collection verified; full soul points retained; saved clocks and retry receipts |
-| Guardian base-camp debug collection | Opt-in fixed mastery-point reward; four APK collections credited 100 million points each |
-| Princess gift | No-reward mock; one APK acknowledgment saved its timer/revision with other village fields preserved |
-| Regenerating village obstacle | Explicit no-reward/no-payment mock restarts the configured machine's regeneration; APK retry pending |
-| Free equipment enhancement | Opt-in experience from owned hammers; three APK upgrades saved with all hammer stacks retained; validated engraving bonus supported |
-| Source-preserving jewel decomposition | Catalog powder rewards for all 20 prepared jewel grades, with owned stacks retained and atomic retry receipts; APK result/retention check pending |
-| Guaranteed free jewel upgrades | Owned loose or relic-socket jewels advance one catalog grade with guaranteed success, retained gold/powder and atomic retry receipts; APK result check pending |
-| Free equipment limit breaks | Two APK operations reached 5 breaks with gold, hammers, experience and other profile fields retained |
-| Free equipment option values | Seven APK rolls and one accepted proposal saved with resources retained; existing identities/locks preserved |
-| Free first equipment engraving | One APK engraving saved; gold, hammers, experience and limit breaks retained; matching public attribute tier |
-| Free equipment option locks | Three APK locks saved with selected values retained through later rolls and resources intact |
-| Free relic option changes | Two APK rolls/discards observed with material inventory retained; acceptance tested in memory; public slot pools |
-| Guardian mastery skill upgrades | Catalog-backed spending and class limits; 34 APK upgrades matched saved skills and costs |
-| Guardian mastery reset | Refund, configured free-gem payment and cooldown saved atomically; one APK reset verified |
-| Natural stamina recharge | APK recharge verified against saved ticks and adjusted cap; reserve/gems intact |
-| Tutorial acknowledgments | Built-in help plus optional known-ID catalog; other UI markers require Inn cleared; no gameplay actions or rewards |
-| Guardian Pass | Entry returns saved state; season 58's free level-1 reward grants 30 reserve stamina once; other progression and claims pending |
-| Festival Pass | Initial free points, local shop availability and configured asset/stackable/individual item redemptions; sticker packs and other progression pending |
-| Temporal-event entry | Reads preserved `UserEvent` without season initialization or rewards; 14 catalog families reviewed; APK entry and individual event actions pending |
-| Guild menu | Saved own membership in a named local placeholder; inactive notices, empty no-reward attendance mock, no-op raid preparation and opt-in local season selection; raid combat and peer roster pending |
-| Later phase gameplay and remaining rewards | Unfinished; entry support alone does not implement a phase's interactions or clear rules |
-| Multiplayer, guild systems and purchases | Not implemented |
->>>>>>> Stashed changes
+| Android client | Players have reached the local lobby with restored accounts. In-game checks include summons, Raid and DKA combat, selected Guild War practice paths and a battle in Old Kamazone rotation 40. [Verification notes](docs/status.md) |
+| Campaign | Host checks cover 39 chapter variants and entry and return for all 412 stages. Android checks include the Inn clear and a stage on a completed Normal World 22 save. A full fresh Android playthrough remains unverified. |
+| Standalone stories | Backend checks cover 95 stages across Side Stories, Bridge Story, Short Stories, Memorials and challenges. Android playthroughs remain unverified. [Setup](docs/reference-data.md#standalone-stories) |
+| Hero and equipment changes | The backend supports [hero evolution](docs/reference-data.md#hero-evolution), [awakening](docs/reference-data.md#hero-awakening), [equipment changes](docs/reference-data.md#hero-equipment-changes) and [relic jewel sockets](docs/reference-data.md#opening-a-relic-jewel-socket) with matching data. Combat effects above the normal range for custom relics still need in-game verification. |
+| Guild | Imported members can open Guild Information. A read-only **Local master** fills the missing master role in partial rosters. It gives no extra permissions. |
+| Co-op Expedition | [Private rooms](docs/coop-expedition-private-room.md) support role and preset changes. An opt-in trial lets the host practice solo. This mode has separate teams from normal Expedition. |
+| Practice and online services | Raid, DKA, Guild Wars and Solo Expedition practice grant no battle rewards. Some social and event screens show empty local data. Official multiplayer, purchases and competitive settlement remain outside the local server. |
 
 For repeatable campaign testing, `campaign preview` shows the changes in memory and `campaign complete` backs up and prepares a local test save. Use a separate empty state directory for a fresh guest. [Campaign coverage and commands](docs/reference-data.md#main-story-and-completed-campaign-testing) · [Clean-client observations](docs/official-save-experiment.md#restore-an-existing-local-account-into-a-clean-client) · [Verification log](docs/status.md)
 
 ## Further reading
+
+Start with the [documentation index](docs/README.md) to find a task, troubleshoot a setup or check what has been verified.
 
 - **Playing and administration** — [Dashboard guide](docs/dashboard.md), [server options](docs/setup.md), [reference data and game mechanics](docs/reference-data.md), [local administration](docs/administration.md).
 - **Optional experiments** — [Classic Co-op Defense](docs/reference-data.md#classic-co-op-defense-trial), [Head Hunter](docs/head-hunter.md), [fixed-stat test items](docs/test-items.md).

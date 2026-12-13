@@ -1,8 +1,8 @@
 # Preserved content notice
 
 The project's original source code and documentation are licensed under
-[Apache 2.0](../LICENSE). The separate `content-3.57.0-eu-20261117` release assets
-contain original Guardian Tales resources and prepared bootstrap data. Those
+[Apache 2.0](../LICENSE). The archived `content-3.57.0-eu-20261117` pack
+contains original Guardian Tales resources and prepared bootstrap data. Those
 game materials are **not covered by the project's Apache license**, and this
 project grants no ownership or additional license to them. Guardian Tales and
 its content belong to their respective rights holders.

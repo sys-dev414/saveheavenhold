@@ -7,13 +7,15 @@ the backend running on the computer. It supplies temporary hostname routing,
 Android certificate trust, ADB reverse mappings and instance network isolation.
 It does not modify the APK or copy an existing account into Android.
 
-Use the pinned **3.57.0 Google Play European APK**, including required splits,
-and first follow the [content download/import guide](offline-content.md).
+Use **Global Google Play Europe 3.57.0 (431) or 3.58.0 (433)** with the required splits
+and [matching content](offline-content.md). The [Windows launcher](windows-launcher-preview.md)
+handles the bridge automatically. Follow the steps below when running from source.
+
 Other emulators, Android versions and regions are not supported by this helper.
 The bounded setup/cleanup test passed with independent restoration checks.
 A fresh APK installation then signed in as a new local guest, downloaded and
 extracted the initial content, and completed the prologue through this bridge
-using the public Release pack. The selected additional-resource download also
+using the archived 3.57.0 pack. The selected additional-resource download also
 completed after restarting the CDN; its 1,753 installed on-demand files matched
 the pack's SHA-256 hashes. Those early transfer cuts were not diagnosed in that
 run. A later clean-import reproduction and the CDN adjustment are described below;
@@ -88,7 +90,7 @@ python -m guardian_tales serve --data-dir local/state --cert-dir local/client-tl
 Second terminal: **CDN**.
 
 ```sh
-python -m guardian_tales assets --resource-root local/client-data/resources/files --port 18080 --journal local/cdn-requests.jsonl
+python -m guardian_tales assets --resource-root local/client-data/resources/files --reference-dir local/client-data/reference --port 18080 --journal local/cdn-requests.jsonl
 ```
 
 Keep both running. Check [backend health](http://127.0.0.1:17657/health).
@@ -127,13 +129,15 @@ download. The backend and bridge can remain active while an idle CDN is reloaded
 
 ## 4. Run a short routing check, then the play session
 
-In a third terminal (**bridge**), first run a thirty-second session:
+Use your actual instance index and name in **both** commands. These examples use 3.57.0 and host port 18080. For **3.58.0**, append `--client-version 3.58.0` to both. If the CDN uses host port 18081, also append `--cdn-port 18081` to both.
+
+In a third terminal, run a thirty-second check with the game closed.
 
 ```sh
 python -m guardian_tales android-bridge run --index 1 --name GT357-Install-Test --minutes 0.5
 ```
 
-For a CDN on 18081, append `--cdn-port 18081`. Expect `BRIDGE READY`, followed
+Expect `BRIDGE READY`, followed
 by `BRIDGE INACTIVE` after the limit and restoration. This first check tests
 setup/cleanup; keep the game closed during it. The local session report is
 `local/android-bridge/session.json`. A successful cleanup records `active: false`

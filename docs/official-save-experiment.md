@@ -13,6 +13,8 @@ Unlocked systems are not automatically implemented by import.
 
 ## Response-only Andras Myth prototype
 
+**Historical experiment.** The [prototype has been retired](reference-data.md#experimental-andras-myth-view). The observations here and in the [English title experiment](#experimental-andras-english-leader-title) describe the earlier trial.
+
 The original five-star Andras uses hero spec 490 and origin 488, without a Myth
 link in the matching pack. The opt-in trial clones her spec as 20488, reusing
 her class, options, base stats, portrait, voice, spine references and origin's
@@ -84,7 +86,7 @@ Integrity and zero diagnostic source writes pass. The full growth checkpoint
 passes 1,098 tests; all 34 targeted regressions additionally pass after cost/UI
 refinements. Read-only live inspection finds original development, awakening,
 currencies, counters and XP state intact, with no new API errors. Exact numerical
-combat balance was not benchmarked. See the [tuning table](reference-data.md#activated-experimental-growth).
+combat balance was not benchmarked.
 
 ## Reversible Expedition enemy levels
 
@@ -137,6 +139,8 @@ existing practice policy; it does not add progression, records or rewards.
 No save or content reimport is required.
 
 ## Expedition three-party preset management
+
+For the subsequent fix to **Change Order** within one preset, see the [current save contract](reference-data.md#expedition-multi-party-presets). The observations below concern the original implementation.
 
 The Expedition preset deletion failed at unsupported
 `/preset/delete-multi-party-preset`, with exactly an integer `PresetId`. Related
@@ -1257,14 +1261,13 @@ unchanged. The following error was the separate base-camp collection request.
 
 ## Administrative gem grants
 
-The separate [administrative gem command](administration.md#add-one-million-gems)
-also supports a validated imported account without creating a local prologue row.
-Run it while the backend is stopped against its existing state directory. It adds
-only free-gem asset 70003 and increments `User.Cas`, with an atomic audit receipt;
-import metadata, startup seeds and current preset/village state are preserved.
-This command is an offline administrative action, separate from the network
-mutation allowlist. Imported CLI persistence/replay has synthetic coverage;
-the current imported account has not received a grant during implementation.
+The gem command used during this experiment has been retired. Use
+[Inventory → Account](administration.md) to edit the working balance. Existing
+grant receipts stay in the database.
+
+The original command added free-gem asset 70003 and incremented `User.Cas`
+alongside an audit receipt. Synthetic tests covered persistence and replay on
+imported accounts. The implementation check left the live balance untouched.
 
 ## Guardian base camp collection
 
@@ -3182,5 +3185,4 @@ Read-only inspection finds the exact generated encrypted resource and decoded
 resource still matches its manifest. Saved original hero development/awakening,
 currencies, counters and the separate trial XP remain intact; SQLite integrity
 passes, with no diagnostic source writes or new API errors. This is a title/UI
-check; numerical combat benchmarking remains separate. See the
-[optional input and restoration instructions](reference-data.md#optional-english-leader-title).
+check. Numerical combat benchmarking remained separate. The [Andras trial](reference-data.md#experimental-andras-myth-view) has since been retired.

@@ -1,7 +1,6 @@
 # Fresh installation in PyCharm on Windows
 
-This walkthrough uses a new clone and the public Release attachments. Keep the
-server's existing implementation limits in mind; this is a setup test.
+Use this setup for a Windows source checkout with a prepared [offline content pack](offline-content.md). The launcher and PyCharm normally use separate accounts and data directories. A Git pull updates the code only.
 
 1. Clone the repository into a new folder under your `PycharmProjects` directory.
    Open that folder in PyCharm. If Git reports an issuer-certificate error on a
@@ -27,26 +26,31 @@ server's existing implementation limits in mind; this is a setup test.
    `<project>\.venv\Scripts\python.exe`. Apply the setting. The executable is
    an existing interpreter, not a directory in which to generate another one.
 
-4. Download the manifest and all three parts from the content Release into the
-   included `local/downloads/` folder, following the
-   [exact filenames and import command](offline-content.md#2-download-all-four-content-files).
-   Use `.\.venv\Scripts\python.exe` for commands if terminal activation is unclear.
-   A successful import reports 15,915 resource files and 19 reference files.
-
-5. For a backend-only check, generate the quick-start certificate and start the
-   server/CDN as described in the [content guide](offline-content.md#4-start-the-backend-and-resource-server).
-   The health page checks plain HTTP; also run the verified TLS probe:
+4. Put the manifest and all matching ZIP parts in [`local/downloads/`](../local/downloads/README.md). Import into a new or empty directory. If you have already imported the matching pack, run just the second command.
 
    ```powershell
-   .\.venv\Scripts\python.exe -m guardian_tales probe
+   .\.venv\Scripts\python.exe -m guardian_tales content import --manifest local/downloads/content-manifest.json --output local/client-data
+   .\.venv\Scripts\python.exe -m guardian_tales content check --data-dir local/client-data
    ```
 
-6. To connect the matching APK, follow the [dedicated MuMu client guide](mumu-client.md).
-   That step generates a certificate for the game hostnames, restarts the backend
-   with it and starts a reversible Android bridge in a third terminal.
+5. [Restore the account](../README.md#2-restore-the-account-before-the-first-backend-start) before starting the backend. Keep the original ZIP as a backup. A new empty state directory starts a guest.
+6. For a [host-only check](offline-content.md#4-start-the-backend-and-resource-server), use the localhost certificate and services from that guide. To play on MuMu, generate the [Android client certificates](mumu-client.md#2-generate-the-apk-certificate) and use the configurations below.
 
-The backend saves the account in `local/state/`, imported content lives in
-`local/client-data/`, and IDE settings/environment stay in `.idea/` and `.venv/`.
-These local runtime files are ignored by Git. No `requirements.txt` installation
-is needed for the server: it uses the standard library. Optional development
-tools are declared separately in `pyproject.toml`.
+## Run configurations for MuMu
+
+For each **Python** configuration choose **Module name** `guardian_tales`, the project’s `.venv` interpreter and the repository root as the working directory. Put only the arguments below in **Parameters**. Start the backend and CDN separately.
+
+| Configuration | Parameters |
+| --- | --- |
+| Game backend | `serve --data-dir local/state --cert-dir local/client-tls --reference-dir local/client-data/reference` |
+| Resource CDN | `assets --resource-root local/client-data/resources/files --reference-dir local/client-data/reference --port 18080 --journal local/cdn-requests.jsonl` |
+| Standalone dashboard (optional) | `inventory-panel --data-dir local/state --reference-dir local/client-data/reference --open` |
+
+Check [backend health](http://127.0.0.1:17657/health) and [the resource index](http://127.0.0.1:18080/Android.index). Run the [short bridge check and play session](mumu-client.md#4-run-a-short-routing-check-then-the-play-session) in PyCharm’s terminal so you can stop the bridge with Ctrl+C and wait for cleanup. For 3.58.0 add `--client-version 3.58.0` to both commands. If you change the host CDN to 18081, also pass `--cdn-port 18081` to both.
+
+## When the launcher works but PyCharm does not
+
+1. **Check the active process.** Stop the launcher session before testing PyCharm. Check the working directory and interpreter in each configuration. Confirm the expected roster in the [dashboard](dashboard.md) before editing.
+2. **Check the content paths.** The backend and dashboard should read the same `reference/`. The CDN should serve the matching `resources/files/`. A bare `serve` can load `local/reference` instead. Compare the client build and import reports for the two installations.
+3. **If sign-in works but one mode fails**, run `content check` as above and compare the files in the two `reference/` folders. An older prepared pack can pass its own checks and still lack a catalog the launcher generated from a newer dump. Keep the original import. Prepare a complete matching set separately and point the services at it together. Keep `local/state/` separate.
+4. **Restart and retest.** Restart the affected services and fully reopen the game. If the same action still fails, record the action and rejected route, then check [known limitations](status.md) and [route coverage](reference/route-coverage.md). Keep save files, credentials and keys out of reports.

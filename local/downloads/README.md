@@ -1,7 +1,7 @@
 # Put the offline content downloads here
 
-Download the 3.57.0 EU content manifest and all its ZIP parts from your Drive
-setup folder. Keep their original names and place them together as in this example.
+Place the prepared pack's manifest and all listed ZIP parts here. Match the pack
+to your Android build. The archived 3.57.0 EU pack uses these filenames.
 
 ```text
 local/downloads/
@@ -12,7 +12,7 @@ local/downloads/
   gt357-eu-20261116-part03.zip
 ```
 
-Download all three ZIP parts. Do not join or extract them manually.
+Keep the parts intact with their original names. Use an empty output directory.
 From the repository root, run:
 
 ```sh

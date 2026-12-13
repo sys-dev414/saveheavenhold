@@ -1,7 +1,13 @@
 # Auditing local server calls
 
-The [offline gameplay report](offline-gameplay-status.md) lists the newly handled
-requests, outstanding paths, test results and limits for each mode.
+On December 13, 2026 the audit found **582 registered game routes out of 733**
+in the 3.57.0 request catalog, with **151 remaining**. Four HTTPS routes are
+counted separately. These counts measure dispatch coverage. A mode can still
+require an optional catalog, saved progress or an enabled practice setting.
+
+The [offline gameplay report](offline-gameplay-status.md) records earlier
+implementation and test results. See [recent checks](../status.md#december-2026-update)
+for newer changes. Rerun the audit for the checkout you are testing.
 
 Run these commands from the repository root. The first prints current counts per game system, and
 the second adds local observations and exports each exact path, transport, native method,

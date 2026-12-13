@@ -1,10 +1,14 @@
 # External reference data and resources
 
-For the matching preserved snapshot, follow the
-[offline content download/import guide](offline-content.md). It supplies a
-versioned Release pack and creates `local/client-data/reference` plus a CDN
-resource root. This document describes individual input contracts and other
-preservation layouts.
+Import a matching Global Google Play build for Europe, either **3.57.0 (431)**
+or **3.58.0 (433)**. The [content guide](offline-content.md) explains the
+difference between launcher imports from a dump and prepared manifest packs.
+The examples below include historical 3.57.0 measurements. Apply the version,
+build code and region of your installed content when checking a catalog.
+
+For player instructions, see the [dashboard guide](dashboard.md). For server
+contracts, jump to [presets](#preset-slots-and-ordering), [Expedition](#expedition-multi-party-presets),
+[Towers](#tower-enemy-levels) or [campaign testing](#main-story-and-completed-campaign-testing).
 
 ## Experimental Andras Myth view
 
@@ -991,65 +995,52 @@ gear references. Current definitions are kept in SQLite separately from the
 captured startup seed and are used by subsequent preserved reads and entry.
 It requires no additional public catalog and does not modify owned inventory.
 
-<<<<<<< Updated upstream
-`/preset/delete-preset` accepts exactly integer `PresetId` for an existing,
-unambiguous Orbital `[400,500)` or shared Raid/Conquest `[700,800)` definition.
-No additional catalog or save import is required. It removes only that definition,
-retains the order and data of every other team and increments `UserPartyPreset2.Cas`.
-Deleting the selected team resets only its mode's pointer to zero and increments
-`User.Cas`; choosing another team remains an explicit client action. Other mode
-pointers, owned heroes, equipment, currencies and progress remain unchanged.
-The current group, optional selection change and epoch/sequence receipt commit
-together. Replays return current state, preserving later edits, selections and
-explicitly recreated slots. Other preset modes remain outside deletion support.
-After updating this backend behavior, close the game, restart the backend and
-reopen the game; CDN and bridge can remain running.
+### Preset slots and ordering
 
-`/preset/reorder-preset` uses the same handler for Orbital Lift (`PresetType=4`),
-Raid/Conquest (`PresetType=7`) and Guild War (`PresetType=18`). Guild War shares
-the existing `[700,730)` Raid slots and their order; it has no separate 1800-ID
-definitions. Native `GetBasePresetId` returns 700 for type 18, and `PresetCount`
-reads the Raid count, 30, instead of the zero at `PresetCountS3[17]`.
-The native request contains exactly `PresetType` and `Order`: integer arrays of
-15 entries for Orbital with the matching static data, or 30 for Raid/Guild War.
-**The array contains positions,
-not preset IDs**:
-`Order[PresetId % 100]` gives the saved team's new zero-based position. Saved
-teams must occupy distinct positions `0..N-1`; unsaved slots remain zero.
-Unknown modes, invalid lengths/positions, ambiguous saved IDs and stale slot
-references reject without writes. No additional catalog is required.
+The game uses distinct preset types. The following limits apply to matching
+Global data on `main`. The dashboard's enemy-level settings are independent
+of these teams.
 
-Only existing teams' `Order` fields and `UserPartyPreset2.Cas` change. Team IDs,
-names, members, equipment, the physical definition-array order, other modes and
-the complete account profile/selection map are preserved. The response contains
-the full current `UserPartyPreset2`, retaining all other teams during the native
-dictionary replacement. Order changes and an epoch/sequence receipt commit
-together. Unchanged order records only a receipt; a repeated receipt makes no
-writes and returns the latest group after later moves, deletion or recreation.
-Selecting, editing and deleting teams continues to use their original IDs in
-both modes. Fully close the game and restart the backend after this update;
-CDN and bridge can remain running.
+| Mode | Type | Saved IDs | Positions in `Order` | Resource |
+| --- | ---: | --- | ---: | --- |
+| Orbital Lift | 4 | 400–414 | 15 | `UserPartyPreset2` |
+| Normal, Heavenhold, Horizon and Hero Towers | 5 | 500–505 | 6 | `UserPartyPreset2` |
+| Raid and Guild War | 7 and 18 | 700–729 | 30 | `UserPartyPreset2` |
+| Single Raid | 8 | 800–809 | 10 | `UserPartyPreset2` |
+| Solo Expedition | 9 | 900–919 | 20 | `UserMultiPartyPreset` |
+| Dungeon Kingdom Arena | 13 | 1300–1306 | 7 | `UserPartyPreset2` |
+| Tetis | 17 | 1700–1714 | 15 | `UserCharacterListPreset` |
 
-The client reads the Orbital slot count from `PresetCountS3[3]`. With the
-matching 3.57.0 static data, the local backend serves 15 slots (IDs 400–414) and
-uses the same count for creation and reordering. Reopen the game after updating
-the backend so the client refreshes the constants. The existing APK and
-resource pack supply the rest of the data.
+**Single-party slots.** Use `/preset/set-presets` for an existing definition
+or an unused slot with `Order=999`. Apply can save and select a populated team
+in one request. Tower teams share `User.SelectedPresetId.Tower`. Orbital Lift
+uses `InfiniteTower`. A change to one leaves the other intact.
 
-Installations with only a derived catalog can still create slots using
-`orbital_preset_catalog.json` with the pinned `client` object and integer
-`count` in `[1,100]`. The file is limited to 4 KiB. The native list builds
-empty IDs within the configured range and assigns `Order=999`. A populated
-empty slot can be saved and selected together by the Apply button.
-=======
-Creating a missing Orbital definition through `/preset/set-presets` additionally requires
-`orbital_preset_catalog.json` with the same pinned `client` object and integer
-`count` in `[1,100]`. The file is limited to 4 KiB. The inspected `PresetCount`
-helper indexes `PresetCountS3` by mode minus one; the matching constants give
-Orbital five slots, IDs `[400,405)`. The native list builds missing IDs within
-that range and `CreateEmptyPartyPreset` assigns `Order=999`. A populated empty
-slot can be saved and selected together by the Apply button.
->>>>>>> Stashed changes
+`/preset/delete-preset` accepts an integer `PresetId` for one unambiguous
+saved party. It removes only that definition and increments `UserPartyPreset2.Cas`.
+Deleting the selected team clears its mode's pointer and increments `User.Cas`.
+The user chooses a replacement. The group, any selection change and the retry
+receipt commit together. Expedition and Tetis use separate save and delete routes.
+
+**Reordering entire presets.** `/preset/reorder-preset` takes `PresetType` and
+`Order`. Each entry is a position. For a saved team, `Order[PresetId % 100]`
+gives its new zero-based position. With N saved teams, use every position from
+0 through N−1 exactly once and leave all unused slots at zero. Guild War type 18
+uses the same 30 slots as Raid type 7. The server rejects ambiguous IDs, wrong
+array lengths and invalid position maps before writing.
+
+The response carries the current group, including unaffected modes. Physical
+array order, team IDs, members, gear and selected IDs are preserved. Only changed
+positions advance the group revision. Retries return current state, even after
+a later edit or deletion. For moving parties *inside* one Expedition preset,
+see [Expedition multi-party presets](#expedition-multi-party-presets).
+
+**Orbital compatibility.** The server reads `PresetCountS3[3]` from the matching
+static data and serves 15 slots when the source has five or 15. Restart the
+backend and fully reopen the game to load the new constants. Installations
+with only a derived catalog can supply `orbital_preset_catalog.json` with the
+matching `client` object and an integer `count` from 1 to 100. The limit is
+4 KiB. Empty slots start with `Order=999`.
 
 The handler accepts that native empty order for a new ID and appends its saved
 order after the highest existing Orbital order, preserving all other definitions.
@@ -1061,6 +1052,8 @@ and recreation. Existing edits and receipt replays work with older setups.
 Raid/Conquest saves use the same request and response. The pinned EU client's
 `PresetCountS3[6]` gives 30 Raid slots, numbered 700–729. The server uses this
 count directly and assigns the next order within the Raid group.
+
+### Stamina and village catalogs
 
 The optional `stamina_regen_catalog.json` contains `client` with the same pinned
 version/code/region object, `base_max` and `interval_minutes`. The prepared

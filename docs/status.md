@@ -1,8 +1,16 @@
 # Verification and remaining work
 
-Status recorded on **2026-11-23**. The public source tree reorganizes the working
-prototype; preserved game data is distributed separately as versioned Release
-attachments. Test results and original-client observations have different scopes.
+## December 2026 update
+
+Reviewed on **December 13, 2026**. The launcher bundles a specific revision of the server and dashboard. **Check for updates** installs a published launcher for the platform. For changes after a release, use a [source checkout](../README.md#set-up-an-imported-account) or wait for a build containing those commits.
+
+| Available in | Changes and checks |
+| --- | --- |
+| **1.3** on December 12 · [Windows build 19](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-win-19) · [macOS build 33](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-mac-33) | [Dashboard](dashboard.md) additions include the Towers map, Card and Costume collections, custom 5★ relics and the Meteor Excavation season browser. Imported guilds can display an offline master and open its profile. |
+| [Tower presets](https://github.com/yagoaresarmesto/saveheavenhold/commit/0e08954) · after 1.3 | Normal, Heavenhold, Horizon and Hero Towers share six slots. Backend checks covered entry to 505 floors across 14 towers on a test account with prerequisites met. The player confirmed the preset fix in game. Clears and rewards remain unverified across the full set. |
+| [Expedition preset order](https://github.com/yagoaresarmesto/saveheavenhold/commit/ca26e2f) · after 1.3 | The player confirmed **Change Order** in normal Expedition. Protocol checks cover all six permutations of the three parties in a preset, their equipment and persistence across reconnects. |
+
+**How to read the records below.** Each observation applies to its client, data and save at the time of the check. A host test can establish that a request succeeds and persists without demonstrating that Android renders the next screen. Much of the original testing used 3.57.0. See [supported clients](client-integration.md#client-version-and-content-compatibility), [route coverage](reference/route-coverage.md) and [current scope](../README.md#current-scope) for context.
 
 ## Guild Information on imported accounts
 
@@ -22,8 +30,9 @@ appears in online presence. Existing masters keep their own roster entry and
 use a Knight portrait if their saved avatar lacks a character ID.
 
 Protocol tests cover login, reconnect, matching guild identity, roster roles
-and reads with SQLite writes disabled. Opening and dismissing the updated
-popup on Android still needs confirmation.
+and reads with SQLite writes disabled. The player subsequently confirmed that
+opening **Guild Member Status → Local master → Profile** worked in game.
+Other guild entry points have not all been checked on Android.
 
 ## Guild Castle entry
 
@@ -475,8 +484,7 @@ retaining the pool catalog and ATK-buff visual, all 52 source reference files an
 four checked original resources with zero diagnostic source writes. The hit
 prefab still uses Eunha's target-position spawn and controller timing, so this
 does not claim a full Bianca graph transplant. Actual APK hit verification is
-pending. See the
-[presentation and native dispatch contract](reference-data.md#activated-experimental-growth).
+pending. This check concerned the [retired Andras prototype](reference-data.md#experimental-andras-myth-view).
 
 The optional [Head Hunter Myth command](head-hunter.md) adds a separate locked
 level-150 copy with its own four-crystal 25% option, backed-up receipts and
@@ -553,7 +561,7 @@ variant; that and combat checks remain open. Black (198 files), Ruff
 and indexed repository/link checks (256 source files) pass.
 See the [Andras trial](reference-data.md#experimental-andras-myth-view).
 
-A read-only [Myth compatibility review](reference-data.md#myth-compatibility-review)
+A read-only review of the [Andras prototype](official-save-experiment.md#response-only-andras-myth-prototype)
 found a matching existing snowflake Myth layout with 300 nodes versus Andras's
 248: 46 extra statistical nodes and six special centers. Original circle
 coordinates match; the six original connection changes attach the extra branch.
@@ -589,7 +597,7 @@ integrity passes and no new API errors were observed. The numeric hero-name
 correction is implemented without separate owner confirmation. The original
 class's leader-title key remains untranslated; no controlled numerical combat
 benchmark was recorded.
-See the [growth scope and limitations](reference-data.md#activated-experimental-growth).
+See the [historical growth checks](official-save-experiment.md#response-only-andras-myth-prototype).
 
 The custom English title follow-up initially passed static/copy tests but failed
 the owner's APK check: the raw leader key still appeared after reopening.
@@ -618,7 +626,7 @@ original saved hero/awakening, currencies, counters and separate trial XP remain
 intact. SQLite integrity passes with zero diagnostic source writes and no new
 API errors. A fresh read-only client screenshot also confirms the corrected
 Andras name and Cold Death label.
-See the [private inputs and restoration scope](reference-data.md#optional-english-leader-title).
+See the [English title experiment](official-save-experiment.md#experimental-andras-english-leader-title).
 
 The enemy-level CLI now supports `set-level --all`, covering all 44 solo
 Expedition stage definitions in the matching pack, including hidden, boss,

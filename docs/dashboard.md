@@ -1,10 +1,13 @@
 # Using the local dashboard
 
-The dashboard has two sections, **Inventory** and **Game modes**. Both use the same working save and reference catalogs as the backend. On the default ports, the backend dashboard opens on Raid and the standalone dashboard opens on Equipment. The standalone version stays available when you stop the backend to edit the save. [Backend dashboard](http://127.0.0.1:17658/) · [Standalone dashboard](http://127.0.0.1:17661/) · [First-time setup](../README.md#set-up-an-imported-account)
+The dashboard has two sections, **Inventory** and **Game modes**. Both use the working save and reference catalogs configured for that session.
+
+- **Launcher.** Start a local session and click **Open web panel**. Choose **Server only** to work without MuMu. Use the launcher’s link because it selects the session ports.
+- **Source.** By default the [backend dashboard](http://127.0.0.1:17658/) opens on Raid and the [standalone dashboard](http://127.0.0.1:17661/) opens on Equipment. Use the same save and catalog paths for both. [First-time setup](../README.md#set-up-an-imported-account)
 
 ## Inventory
 
-From the repository root, run the following command with your existing working save and matching content installed.
+If you use the launcher, open **Inventory** in its web panel. For a standalone panel from source, run this command from the repository root after setting up the save and content.
 
 ```powershell
 .\.venv\Scripts\python.exe -m guardian_tales inventory-panel --open
@@ -13,7 +16,7 @@ From the repository root, run the following command with your existing working s
 The defaults are `local/state` for the database and `local/client-data/reference` for the catalog. Use `--data-dir` and `--reference-dir` when your backend uses other paths. Running the command again for the same save and port opens the existing dashboard.
 
 1. Browse your roster or inventory and select a hero, item or balance.
-2. Before saving, close Guardian Tales. In the **standalone dashboard**, choose **Services → Game backend → Stop**. Saving becomes available once the backend releases the save.
+2. Before saving, close Guardian Tales. In the dashboard, choose **Services → Game backend → Stop**. Saving becomes available once the backend releases the save.
 3. Review the change and confirm it. Inventory edits write directly to the working database. **Equipment preview** is available for trying item locks on a temporary copy. **End preview** discards that copy.
 4. Choose **Services → Game backend → Restart**, then reopen the game.
 
@@ -107,15 +110,32 @@ keeps your saved enemy levels. Fully reopen the game to load the selected mode.
 
 Use the Solo Expedition district map to select a gate and browse its stages. Drag or swipe to pan, use **+** to zoom and **Fit map** for the overview. Search the directory by stage name or ID to reach unexplored or event stages. **All stages** changes the full catalog even if you have filtered the list. Set a level (1–220 in the matching pack) or restore the original values. Close the game before editing, then restart the backend and reopen it. Practice entry in the game requires the trial and an unlocked stage. [Solo Expedition setup](reference-data.md#solo-expedition-practice) · [Enemy levels](reference-data.md#per-stage-enemy-levels)
 
+### In-game presets
+
+The Tower and Expedition fixes below reached `main` after [launcher 1.3](status.md#december-2026-update). Manage these teams in Guardian Tales. Editing a map in the dashboard leaves the teams unchanged.
+
+- **Towers** share six presets across Normal, Heavenhold, all elements and all heroes. Saving or selecting a team in one tower makes it available in the others. Orbital Lift has its own slots.
+- **Normal Expedition** uses up to 20 presets with three teams each. Select a preset, use **Change Order** to move the three teams, then confirm. Their equipment moves with them. Reordering the list of whole presets is a separate action.
+
+[Preset types, slot counts and save behavior](reference-data.md#preset-slots-and-ordering)
+
 ### Towers
+
+The tested catalog has **505 floors across 14 towers**. Editing enemy levels leaves unlocks, clears and rewards unchanged.
+
+| Tower | Floors |
+| --- | ---: |
+| Normal | 50 |
+| Heavenhold | 90 |
+| Tower of Horizon · Basic, Earth, Fire, Light, Water | 55 each |
+| Tower of Horizon · Dark | 60 |
+| Hero Towers · AA72, Arabelle, Callie, Eunha, J, Kamael | 5 each |
 
 Open **Game modes → Towers**, choose **Normal Tower**, **Heavenhold Tower**, an element under **Tower of Horizon**, or a hero under **Hero Towers**, and click a numbered pedestal on the isometric map to inspect its floor. Use the arrows, swipe across the map, or jump straight to any floor with the dropdown. The chest displays the first reward icon and quantity. Select the floor to see all its rewards. Close the game and use **Edit levels for** to select the current floor or every floor in the selected tower. Enter a level from 1 to 180, then use the **Set** button. The **Restore** button shows the original level for one floor or restores each floor to its own level in the whole-tower view. Reopen Guardian Tales to load the change. [Tower enemy levels](reference-data.md#tower-enemy-levels)
 
 ### Orbital Lift
 
-The in-game preset editor has 15 team slots when the backend serves the matching
-3.57.0 static data. Existing teams keep their IDs. Fully reopen the game after
-updating and restarting the backend to load the new limit.
+Orbital Lift has 15 in-game team slots with the matching static data. Older data can fall back to five. Existing teams keep their IDs. Restart the backend and fully reopen the game after changing the data.
 
 - **Explore the tower.** Scroll the Tetis shaft up from floor 1 to 1,000, or follow the Colony shaft down from 1,001 to 1,500. The arrow keys move one cabin while the tower has focus. **Go to floor** jumps to a number. **Current location** recenters on saved progress.
 - **Open a formation.** Click a cabin or press Enter to load its **Enemy board**. The board has four columns and five rows. Click a cell to choose an enemy by portrait, name, ID or element. Drag to reposition, or use **Move or swap**. The crown identifies bosses.
