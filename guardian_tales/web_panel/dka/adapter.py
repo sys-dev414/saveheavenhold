@@ -41,11 +41,12 @@ def backdrop_jpeg(references):
 
 def state(references):
     catalog = punchking.load_catalog(references)
-    selection = punchking_static.load_selection(references)
+    selection, automatic = punchking_static.effective_selection(references)
     return {
         "variants": sorted(catalog["variants"], key=lambda variant: variant["id"]),
         "active": {"variant": selection["variant"], "day": selection["day"]} if selection else None,
-        "revision": selection["static_data_revision"] if selection else 0,
+        "automatic": automatic is not None,
+        "revision": selection["static_data_revision"] if selection and automatic is None else 0,
         "hasArt": arena_image(references).is_file(),
         "hasBackdrop": arena_backdrop(references).is_file() and find_spec("PIL") is not None,
         "hasElementIcons": UI.available(references),

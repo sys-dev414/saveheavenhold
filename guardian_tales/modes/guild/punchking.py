@@ -99,12 +99,9 @@ def window(day, now=None):
     }
 
 
-def selected(references):
-    from .punchking_static import load_selection, raid_digest
+def selected(references, value):
+    from .punchking_static import raid_digest
 
-    value = load_selection(references)
-    if value is None:
-        raise ValueError("Select a Dungeon Kingdom Arena variant with dka-season set")
     variant = next(v for v in load_catalog(references)["variants"] if v["id"] == value["variant"])
     if value["content_date"] != utc_now().date().isoformat() or value["raid_sha256"] != raid_digest(
         references
@@ -113,13 +110,13 @@ def selected(references):
     return value, variant
 
 
-def context(account):
+def context(account, selection):
     if account.needs_prologue():
         raise ValueError("Complete the prologue before entering Dungeon Kingdom Arena")
     guild = own_guild(account, None)["Guild"]
     if guild is None:
         raise ValueError("Dungeon Kingdom Arena requires owned guild membership")
-    selection, variant = selected(account.references)
+    selection, variant = selected(account.references, selection)
     profile = account.profile()
     saved = profile.get("UserRaid")
     previous_season = saved.get("PunchKingSeasonId", 0) if isinstance(saved, dict) else 0
@@ -157,7 +154,7 @@ def context(account):
 
 
 def handle(account, route, body, operation_id):
-    from . import punchking_season
+    from . import punchking_season, punchking_static
 
     if route == ENTRY:
         if (
@@ -201,9 +198,10 @@ def handle(account, route, body, operation_id):
             raise ValueError("Invalid Dungeon Kingdom Arena exchange or message request")
     else:
         raise ValueError("Unsupported Dungeon Kingdom Arena operation")
-    if not (account.references.directory / SELECTION).exists():
+    selection, _ = punchking_static.effective_selection(account.references)
+    if selection is None:
         return punchking_season.handle(account, route, body, operation_id)
-    selection, variant, profile, view = context(account)
+    selection, variant, profile, view = context(account, selection)
     if route in (MESSAGE, CLAIM, ALL, BUY):
         return punchking_season.practice_action(
             account, route, body, operation_id, selection, variant, view

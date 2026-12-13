@@ -42,7 +42,7 @@ def raid_card(refs):
 
 
 def dka_card(refs):
-    saved = punchking_static.load_selection(refs)
+    saved, _ = punchking_static.effective_selection(refs)
     if not saved:
         return card("No practice rotation")
     variant = next(

@@ -56,12 +56,16 @@ def catalog(path, stamp, size):
     }
 
 
-def rules(account):
-    path = account.references.directory / "static_data_get.bin"
+def rules(references):
+    path = references.directory / "static_data_get.bin"
     if not path.is_file():
         raise ValueError("Dungeon Kingdom Arena requires the matching stock static data")
     stat = path.stat()
     return catalog(path, stat.st_mtime_ns, stat.st_size)
+
+
+def current_period(data, now):
+    return next(((s, e, spec) for s, e, spec in reversed(data["windows"]) if s <= now <= e), None)
 
 
 def hp_score(data, monster, damage):
@@ -141,9 +145,9 @@ def handle(account, route, body, operation_id):
     guild = own_guild(account, None)["Guild"]
     if account.needs_prologue() or not guild:
         raise ValueError("Dungeon Kingdom Arena requires an established guild member")
-    data = rules(account)
+    data = rules(account.references)
     now = arena.utc_now()
-    period = next(((s, e, spec) for s, e, spec in reversed(data["windows"]) if s <= now <= e), None)
+    period = current_period(data, now)
     if not period:
         raise ValueError(
             "No current Dungeon Kingdom Arena season; select a practice variant with dka-season set"
@@ -337,7 +341,7 @@ def practice_messages(account, selection, variant):
 
 
 def practice_action(account, route, body, operation_id, selection, variant, guild):
-    data = rules(account)["rules"]
+    data = rules(account.references)["rules"]
     spec = next(row for row in data["Seasons"] if row["Id"] == variant["season_id"])
     if route == arena.MESSAGE:
         monster = variant["days"][selection["day"] - 1]["id"]

@@ -80,6 +80,8 @@ Use the same reference directory for the backend, dashboard and CLI selectors. A
 
 ### Raid and Dungeon Kingdom Arena
 
+With matching DKA data and no saved rotation, the game follows the original schedule. Between seasons, **Auto** opens Variant 1, Day 1 for practice without rewards. **Apply selection** pins your chosen variant and day across restarts, including during a scheduled season. Fully close and reopen the game after changing the rotation or crossing a season boundary.
+
 Click a Raid map marker or encounter card to inspect the boss and element. Choose an original season, or configure four pairs and HP per bar in **Custom lineup**. Expand **Active lineup** to compare the draft and saved rotation. In DKA, choose a variant and day to preview the slime and its weakness. The Space-element opponent is displayed as **Void Slime**. Apply the selection and fully reopen the game.
 
 ```powershell

@@ -9,12 +9,13 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 
+from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.runtime.packet_reader import MAX_PACKET
 from guardian_tales.runtime.state_lock import StateLock
 
 from .guild_raid import SELECTION_LOCK
 from .guild_raid import load_selection as raid_selection
-from .punchking import SELECTION, integer, load_catalog, utc_now, window
+from .punchking import CATALOG, SELECTION, integer, load_catalog, utc_now, window
 from .raid_static import (
     MANIFEST_KEYS,
     atomic_replace,
@@ -22,6 +23,7 @@ from .raid_static import (
     decode,
     digest,
     records,
+    source_tables,
     validate_manifest,
 )
 from .raid_static import bootstrap_override as raid_override
@@ -108,15 +110,7 @@ def select(references, variant_id, day, now=None, *, expected_revision=None):
         return publish_selection(references, variant_id, day, now or utc_now(), previous)
 
 
-def publish_selection(references, variant_id, day, now, previous):
-    variants = load_catalog(references)["variants"]
-    if not integer(variant_id, 1, 3):
-        raise ValueError("Choose an arena variant from 1 to 3")
-    variant = next(v for v in variants if v["id"] == variant_id)
-    content_date, period = window(day, now)
-    source = raid_override(references, "static_data_get.bin", None)
-    if source is None:
-        source = references.read_bytes("static_data_get.bin")
+def prepare_calendar(source, variant, period, revision):
     lines, items = records(decode(source))
     if not {"guildpunchking", "seasondate", "__checksum__"} <= items.keys():
         raise ValueError("Missing arena, calendar or checksum static table")
@@ -164,11 +158,6 @@ def publish_selection(references, variant_id, day, now, previous):
     if found != arena_dates:
         raise ValueError("Arena calendar rows are missing")
     text = json.dumps(calendar, ensure_ascii=False, separators=(",", ":"))
-    revision = max(
-        int(time.time()),
-        items["seasondate"][2] + 1,
-        (previous or {}).get("static_data_revision", 0) + 1,
-    )
     if revision > 0x7FFFFFFF:
         raise ValueError("Arena static revision overflow")
     checksum = digest(
@@ -186,6 +175,23 @@ def publish_selection(references, variant_id, day, now, previous):
     body = compress(raw)
     if decode(body) != raw:
         raise ValueError("Arena static compression did not round trip")
+    return body, checksum
+
+
+def prepare_selection(references, variant_id, day, now, minimum_revision):
+    variants = load_catalog(references)["variants"]
+    if not integer(variant_id, 1, 3):
+        raise ValueError("Choose an arena variant from 1 to 3")
+    variant = next(v for v in variants if v["id"] == variant_id)
+    content_date, period = window(day, now)
+    source = raid_override(references, "static_data_get.bin", None)
+    if source is None:
+        source = references.read_bytes("static_data_get.bin")
+    tables = source_tables(source)
+    if "seasondate" not in tables:
+        raise ValueError("Missing arena calendar")
+    revision = max(minimum_revision, tables["seasondate"][2] + 1)
+    body, checksum = prepare_static(references, prepare_calendar, source, variant, period, revision)
     sha256 = hashlib.sha256(body).hexdigest()
     value = {
         "client": references.client,
@@ -198,11 +204,39 @@ def publish_selection(references, variant_id, day, now, previous):
         "static_data_checksum": checksum,
         "static_data_revision": revision,
     }
+    return value, body
+
+
+def publish_selection(references, variant_id, day, now, previous):
+    minimum = max(int(time.time()), (previous or {}).get("static_data_revision", 0) + 1)
+    value, body = prepare_selection(references, variant_id, day, now, minimum)
+    sha256 = value["static_data_sha256"]
     atomic_write(references.directory / f"guild_punchking_static_{sha256}.bin", body)
     atomic_write(
         references.directory / SELECTION, json.dumps(value, separators=(",", ":")).encode()
     )
     return value
+
+
+def effective_selection(references):
+    """Return a saved choice, temporary off-season practice, or the stock calendar."""
+    from . import punchking_season
+
+    saved = load_selection(references)
+    catalog = references.directory / CATALOG
+    if saved is not None or not catalog.is_file():
+        return saved, None
+    now = utc_now()
+    try:
+        if punchking_season.current_period(punchking_season.rules(references), now):
+            return None, None
+        # Keep the practice token stable across restarts without saving a choice
+        # that would mask the next stock season.
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return prepare_selection(references, 1, 1, midnight, int(midnight.timestamp()))
+    except (OSError, ValueError, KeyError, TypeError):
+        # An optional practice pack must not prevent login with stock data.
+        return None, None
 
 
 def needs_refresh(references, selection):
@@ -214,7 +248,7 @@ def needs_refresh(references, selection):
 def bootstrap_override(references, filename, request):
     if filename not in ("static_data_get.bin", "static_data_check.bin"):
         return None
-    selection = load_selection(references)
+    selection, automatic_body = effective_selection(references)
     if selection is None:
         return None
     # Keep the requested day fixed on a later login and compose later raid changes.
@@ -236,6 +270,8 @@ def bootstrap_override(references, filename, request):
                 "QuitGameWhenStaticDataUpdateNeeded": False,
             }
         ).encode()
+    if automatic_body is not None:
+        return automatic_body
     path = references.directory / f"guild_punchking_static_{selection['static_data_sha256']}.bin"
     if not path.is_file() or not 5 <= path.stat().st_size <= MAX_PACKET:
         raise ValueError("Prepared arena static tables are missing; run dka-season set again")

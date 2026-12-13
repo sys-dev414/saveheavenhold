@@ -50,6 +50,7 @@ function renderDays(variant, chosenDay) {
     showSlime(card.querySelector(".slime"), day);
     card.querySelector(".day-number").textContent = "Day " + (index + 1);
     card.querySelector(".day-heading").append(elementIcon(card.dataset.element, state.hasElementIcons));
+    card.querySelector(".saved-marker").textContent = state.automatic ? "Auto" : "Saved";
     card.querySelector(".saved-marker").hidden = !(state.active?.variant === variant.id && state.active.day === index + 1);
     card.querySelector("strong").textContent = slimeName(day);
     card.querySelector("small").textContent = "Weak to " + weaknessName(day);
@@ -82,9 +83,9 @@ function display(next) {
   renderDays(variant, active ? active.day : 1);
   if (active) {
     const day = variant.days[active.day - 1];
-    $("saved-status").textContent = "Variant " + active.variant + " · Season " + variant.season_id + " · Day " + active.day + " · " + slimeName(day);
+    $("saved-status").textContent = (state.automatic ? "Auto · " : "") + "Variant " + active.variant + " · Season " + variant.season_id + " · Day " + active.day + " · " + slimeName(day);
   } else {
-    $("saved-status").textContent = "No practice rotation selected yet.";
+    $("saved-status").textContent = "Original calendar · No practice rotation selected.";
   }
 }
 

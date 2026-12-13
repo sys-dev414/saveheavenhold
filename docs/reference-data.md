@@ -2570,8 +2570,15 @@ Each day has `id` (native arena monster row ID), `monster_id` (character spec ID
 `stage_id`, `weak_point` and `element`. Prepare these from matching public
 `guildpunchking.Seasons`/`Monsters`, not a player's score or a guessed boss ID.
 All catalog values are checked against the preserved static tables before a
-selection is published. The local prepared rotations use season rows 36, 37
-and 35; the historical beta rows remain unchanged.
+selection is published. The actual season IDs depend on the imported catalog.
+
+Without a saved selection, an active Global season keeps its original dates,
+scores and shop. Between seasons, a matching practice catalog supplies
+**Variant 1, Day 1** automatically. The client calendar, lobby and Arena
+requests use the same rotation. The temporary calendar composes over Raid
+and follows UTC midnight. It leaves `guild_punchking_selection.json` absent
+so the next scheduled season takes precedence. A manual selection overrides
+both. Missing or incompatible practice data leaves the stock calendar in place.
 
 ```powershell
 .\.venv\Scripts\python.exe -m guardian_tales dka-season list

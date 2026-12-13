@@ -188,11 +188,72 @@ class PunchkingTests(unittest.TestCase):
             self.call(route, body, sequence)
         self.assertEqual(list(self.db.iterdump()), before)
 
+    def test_off_season_default_matches_client_and_does_not_save_a_rotation(self):
+        (self.root / SELECTION).unlink()
+        before = list(self.db.iterdump())
+        raw = bootstrap_override(self.refs, "static_data_get.bin", None)
+        tables = records(decode(raw))[1]
+        dates = json.loads(tables["seasondate"][1])["EventPeriod"]
+        start = next(r for r in dates if r["Id"] == 5300001)["From"]["KakaoGlobal"]
+        self.assertEqual(datetime.fromisoformat(start), self.now.replace(hour=0))
+        check = bootstrap_override(
+            self.refs, "static_data_check.bin", {"Checksum": tables["__checksum__"][1]}
+        )
+        self.assertTrue(json.loads(check)["UpToDate"])
+        for partial in (True, False):
+            reply = self.call(ENTRY, {"IsPartial": partial})
+            self.assertEqual(reply["UserRaid"]["PunchKingSeasonId"], 1)
+            self.assertEqual(reply["GuildRaid"]["PunchKingStatus"][0]["Date"], start)
+        self.assertEqual(list(self.db.iterdump()), before)
+        self.reject(START, {"MonsterId": 102})
+        self.assertEqual(self.call(START, {"MonsterId": 101}, 31), {"Messages": []})
+        result = self.call(END, {"Damage": 320, "Abandoned": False}, 32)
+        self.assertFalse(result["IsRenew"])
+        self.assertEqual(result["GuildRaid"]["PunchKingPoints"], 0)
+        self.assertEqual(self.store.account.profile(), self.profile)
+        self.assertIsNone(load_selection(self.refs))
+        self.assertEqual(self.source.read_bytes(), self.original)
+
+    def test_default_tracks_raid_and_utc_date_then_yields_to_manual_selection(self):
+        (self.root / SELECTION).unlink()
+        day_one = bootstrap_override(self.refs, "static_data_get.bin", None)
+        select_season(self.refs, 1)
+        composed = bootstrap_override(self.refs, "static_data_get.bin", None)
+        self.assertNotEqual(day_one, composed)
+        tomorrow = self.now + timedelta(days=1)
+        with (
+            patch.object(punchking, "utc_now", return_value=tomorrow),
+            patch("guardian_tales.modes.guild.punchking_static.utc_now", return_value=tomorrow),
+        ):
+            updated = bootstrap_override(self.refs, "static_data_get.bin", None)
+            self.assertNotEqual(updated, composed)
+            status = self.call(ENTRY, {"IsPartial": False})["GuildRaid"]["PunchKingStatus"]
+            self.assertEqual(datetime.fromisoformat(status[0]["Date"]), tomorrow.replace(hour=0))
+            self.assertIsNone(load_selection(self.refs))
+            select(self.refs, 2, 5, expected_revision=0)
+            self.assertEqual(
+                self.call(ENTRY, {"IsPartial": True})["UserRaid"]["PunchKingSeasonId"], 2
+            )
+            self.call(START, {"MonsterId": 205})
+
+    def test_missing_or_incompatible_optional_catalog_keeps_stock_bootstrap(self):
+        (self.root / SELECTION).unlink()
+        catalog = self.root / CATALOG
+        catalog.unlink()
+        self.assertIsNone(bootstrap_override(self.refs, "static_data_get.bin", None))
+        self.reject(ENTRY, {"IsPartial": False})
+        self.catalog["variants"][0]["days"][0]["monster_id"] += 1
+        catalog.write_text(json.dumps(self.catalog))
+        self.assertIsNone(bootstrap_override(self.refs, "static_data_get.bin", None))
+        self.reject(ENTRY, {"IsPartial": False})
+
     def test_calendar_bests_daily_coin_message_point_rewards_and_exchange(self):
         (self.root / punchking.SELECTION).unlink()
-        self.reject(ENTRY, {"IsPartial": False})
+        self.assertEqual(self.call(ENTRY, {"IsPartial": False})["UserRaid"]["PunchKingSeasonId"], 1)
         now = self.enterContext(patch.object(punchking, "utc_now"))
         now.return_value = datetime(2020, 1, 1, tzinfo=timezone.utc)
+        self.enterContext(patch("guardian_tales.modes.guild.punchking_static.utc_now", now))
+        self.assertIsNone(bootstrap_override(self.refs, "static_data_get.bin", None))
         start = {"MonsterId": 301}
         message = dict(start, Message="Go!")
         self.assertEqual(self.call(ENTRY, {"IsPartial": False})["UserRaid"]["PunchKingSeasonId"], 3)
@@ -305,7 +366,9 @@ class PunchkingTests(unittest.TestCase):
         code, initial = request("GET")
         self.assertEqual(code, 200)
         self.assertEqual(initial["variants"], self.catalog["variants"])
-        self.assertIsNone(initial["active"])
+        self.assertEqual(initial["active"], {"variant": 1, "day": 1})
+        self.assertTrue(initial["automatic"])
+        self.assertEqual(initial["revision"], 0)
         self.assertFalse((self.root / SELECTION).exists())
         choice = dict(variant=3, day=7, revision=initial["revision"])
         self.assertEqual(request("POST", choice, "https://example.invalid")[0], 403)
@@ -327,6 +390,7 @@ class PunchkingTests(unittest.TestCase):
         saved = load_selection(self.refs)
         self.assertEqual((saved["variant"], saved["day"]), (3, 7))
         self.assertEqual(request("GET")[1]["revision"], saved["static_data_revision"])
+        self.assertFalse(request("GET")[1]["automatic"])
         select(self.refs, 2, 4)
         self.assertEqual(
             request("POST", choice | {"revision": saved["static_data_revision"]})[0], 409
