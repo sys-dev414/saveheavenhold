@@ -5,12 +5,14 @@ import json
 
 from .presets import (
     DKA_PRESET_COUNT,
+    LOCAL_PARTY_BASES,
     MAX_REVISION,
     ORBITAL_PRESET_TYPE,
     RAID_PRESET_COUNT,
     SINGLE_RAID_PRESET_COUNT,
     STOCK_ORBITAL_PRESET_COUNT,
     TETIS_PRESET_COUNT,
+    TOWER_PRESET_COUNT,
     current_group,
     integer,
     orbital_slot_count,
@@ -22,6 +24,7 @@ ROUTE = "/preset/reorder-preset"
 # including its slot count. Tetis has a separate 15-slot character-list roster.
 SLOT_COUNTS = {
     ORBITAL_PRESET_TYPE: STOCK_ORBITAL_PRESET_COUNT,
+    5: TOWER_PRESET_COUNT,
     7: RAID_PRESET_COUNT,
     8: SINGLE_RAID_PRESET_COUNT,
     13: DKA_PRESET_COUNT,
@@ -54,13 +57,13 @@ def reorder(account, body, operation_id):
     ).fetchone()
     character_list = body["PresetType"] == 17
     response_field = "UserCharacterListPreset" if character_list else "UserPartyPreset2"
-    group = current_group(account.db, character_list, allow_fresh=body["PresetType"] == 8)
+    base = 700 if body["PresetType"] == 18 else body["PresetType"] * 100
+    group = current_group(account.db, character_list, allow_fresh=base in LOCAL_PARTY_BASES)
     if previous:
         if previous[0] != encoded:
             raise ValueError("Preset reorder request identity was reused with different data")
         # A delayed retry never changes later ordering, deletes or recreated slots.
         return {response_field: group}
-    base = 700 if body["PresetType"] == 18 else body["PresetType"] * 100
     count = SLOT_COUNTS[body["PresetType"]]
     if body["PresetType"] == ORBITAL_PRESET_TYPE:
         count = orbital_slot_count(account.references, fallback=count)

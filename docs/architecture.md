@@ -312,6 +312,12 @@ its saved receipt, pointer and revision matched, with unrelated state preserved.
 Raid selection was tested through the protocol against an in-memory clone of
 the actual account; its first post-fix APK change remains unverified.
 
+Normal Tower, Heavenhold, the six Towers of Horizon and Hero Towers share
+party preset type 5. The six slots (500–505) use `User.SelectedPresetId.Tower`.
+Saving, editing, applying, reordering and deleting teams preserve the separate
+`InfiniteTower` selection for Orbital Lift. The packet tests cover these operations
+and reloading the saved group after reconnecting.
+
 <<<<<<< Updated upstream
 The native DKA preset type is 13 with seven slots (1300–1306) and an independent
 `GuildPunchKing` selection. Apply uses the shared party preset save transaction

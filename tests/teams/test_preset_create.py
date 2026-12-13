@@ -186,6 +186,62 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
                 self.assertEqual(response["User"]["SelectedPresetId"], selected)
                 self.assertEqual(response["UserPartyPreset2"]["Presets"][-1]["Id"], ident)
 
+    def test_tower_slots_save_select_reorder_reconnect_and_delete_independently(self):
+        self.catalog.unlink()
+        selected = self.store.account.profile()["User"]["SelectedPresetId"].copy()
+        first = self.new_body(500)
+        saved = self.call(first)
+        self.assertEqual(saved["User"]["SelectedPresetId"], dict(selected, Tower=500))
+        for ident in range(501, 506):
+            self.call(self.new_body(ident, selected=False), sequence=ident)
+
+        edit = self.body(505)
+        edit["PartyPreset"]["Name"] = "Tower team"
+        self.call(edit, sequence=40)
+        applied = self.call({"PresetId": 505}, "/preset/set-selected-preset", 41)
+        self.assertEqual(applied["User"]["SelectedPresetId"], dict(selected, Tower=505))
+        order = {"PresetType": 5, "Order": [5, 4, 3, 2, 1, 0]}
+        result = self.call(order, "/preset/reorder-preset", 42)["UserPartyPreset2"]
+        self.assertEqual(result["Presets"][:3], self.initial_group["Presets"])
+        self.assertEqual([p["Order"] for p in result["Presets"][3:]], order["Order"])
+        self.assertEqual(result["Presets"][-1]["Name"], "Tower team")
+        self.assertEqual(self.call(first)["UserPartyPreset2"], result)
+
+        self.db.close()
+        self.db = sqlite3.connect(self.state / "server.sqlite3")
+        self.open_session(True)
+        typed = self.call({"PresetType": 5}, "/preset/get-presets-from-type", 43)
+        self.assertEqual(typed["UserPartyPreset2"], result)
+        for ident, expected in ((500, 505), (505, 0)):
+            deleted = self.call({"PresetId": ident}, "/preset/delete-preset", sequence=ident + 20)
+            self.assertEqual(deleted["User"]["SelectedPresetId"], dict(selected, Tower=expected))
+            self.assertNotIn(ident, [p["Id"] for p in deleted["UserPartyPreset2"]["Presets"]])
+
+    def test_tower_without_imported_presets_can_start_after_the_prologue(self):
+        body = self.new_body(505, selected=False)
+        with self.db:
+            self.db.execute("DELETE FROM imported_account")
+        self.reject_without_writes(body)
+        with self.db:
+            self.db.execute("INSERT INTO prologue_selection VALUES(1, 'Test', '{}')")
+        saved = self.call(body)
+        self.assertEqual([p["Id"] for p in saved["UserPartyPreset2"]["Presets"]], [505])
+        selected = self.call({"PresetId": 505}, "/preset/set-selected-preset", 32)
+        self.assertEqual(selected["User"]["SelectedPresetId"]["Tower"], 505)
+        self.call({"PresetType": 5, "Order": [0] * 6}, "/preset/reorder-preset", 33)
+        deleted = self.call({"PresetId": 505}, "/preset/delete-preset", 34)
+        self.assertEqual(deleted["UserPartyPreset2"]["Presets"], [])
+
+    def test_tower_slot_limits_and_ownership_reject_without_writes(self):
+        self.reject_without_writes(self.new_body(506))
+        invalid = self.new_body(500)
+        invalid["PartyPreset"]["Characters"][0]["Relic"] = 999
+        self.reject_without_writes(invalid)
+        self.call(self.new_body(500), sequence=50)
+        for route in ("/preset/set-selected-preset", "/preset/delete-preset"):
+            self.reject_without_writes({"PresetId": 506}, route)
+        self.reject_without_writes({"PresetType": 5, "Order": [0] * 7}, "/preset/reorder-preset")
+
     def test_catalog_is_needed_only_for_new_slots_and_not_receipt_replays(self):
         body = self.new_body()
         self.catalog.unlink()
