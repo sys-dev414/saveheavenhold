@@ -4,6 +4,7 @@
 import json
 from secrets import randbelow
 
+from guardian_tales.administration.test_item_static import item_definitions
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .weapon_enhance import decimal_id
@@ -89,13 +90,51 @@ def load_catalog(references):
     return value
 
 
+def engraving_spec(references, catalog, item_id):
+    """Resolve a Myth evolution when the free catalog lists only its Epic source."""
+    weapons = catalog["weapons"]
+    spec = weapons.get(str(item_id))
+    if spec or not integer(item_id, minimum=1):
+        return spec
+
+    items = item_definitions(references.read_bytes("static_data_get.bin"))
+    myth = next((row for row in items if row["Id"] == item_id), None)
+    if not myth or myth.get("Type") != "weapon" or myth.get("Rarity") != 5:
+        return None
+
+    sources = []
+    for row in items:
+        links = row.get("EvolveTo")
+        if (
+            row.get("Type") == "weapon"
+            and row.get("Rarity") == 4
+            and isinstance(links, dict)
+            and links.get("KakaoGlobal", links.get("Default")) == item_id
+        ):
+            sources.append(row)
+    if len(sources) != 1:
+        return None
+    source = sources[0]
+    spec = weapons.get(str(source["Id"]))
+    identity = ("NameWithoutRarity", "WeaponType", "ExclusiveCharacterId", "OriginRarity")
+    if (
+        not spec
+        or any(not myth.get(key) or myth[key] != source.get(key) for key in identity)
+        or myth["OriginRarity"] != spec["origin_rarity"]
+        or source.get("EngraveRandomOptions") != spec["options"]
+        or myth.get("EngraveRandomOptions") != spec["options"]
+    ):
+        return None
+    return spec
+
+
 def saved_engrave_bonus(target, references):
     """Validate saved engraving before existing option/experience handlers preserve it."""
     options = target.get("EngraveOptions")
     if options in (None, []):
         return 0
     catalog = load_catalog(references)
-    spec = catalog["weapons"].get(str(target.get("ItemId")))
+    spec = engraving_spec(references, catalog, target.get("ItemId"))
     if (
         not spec
         or not isinstance(options, list)
@@ -139,10 +178,11 @@ def engrave(account, body, operation_id):
     if len(targets) != 1 or len(materials) != 1:
         raise ValueError("First engraving requires one owned target and one owned hammer stack")
     target, material = targets[0], materials[0]
+    origin = engraving_spec(account.references, catalog, target.get("ItemId"))
     if (
         not integer(target.get("Id"), minimum=1)
         or not integer(target.get("ItemId"), minimum=1)
-        or str(target["ItemId"]) not in catalog["weapons"]
+        or not origin
         or not integer(target.get("Amount"), 1, 1)
         or not integer(target.get("Experience"), minimum=catalog["min_experience"])
         or not integer(
@@ -156,7 +196,6 @@ def engrave(account, body, operation_id):
         or not integer(user.get("Cas"), MAX_REVISION - 1)
     ):
         raise ValueError("Unsupported, already engraved or ineligible target equipment/revision")
-    origin = catalog["weapons"][str(target["ItemId"])]
     if (
         not integer(material.get("Id"), minimum=1)
         or not integer(material.get("ItemId"), minimum=1)

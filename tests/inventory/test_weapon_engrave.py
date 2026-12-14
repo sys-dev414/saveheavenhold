@@ -474,6 +474,78 @@ class WeaponEngraveTests(VillageFixture, unittest.TestCase):
         self.assertEqual(self.call(self.request), {"User": expected["User"]})
         self.assertEqual(list(self.db.iterdump()), dump)
 
+    def prepare_myth(self, **overrides):
+        self.write_other_catalogs()
+        for filename, value in (
+            ("weapon_option_mock_catalog.json", {"901": [2, 5]}),
+            ("weapon_enhance_debug_catalog.json", 5),
+        ):
+            path = self.references / filename
+            catalog = json.loads(path.read_text())
+            catalog["weapons"]["701"] = value
+            path.write_text(json.dumps(catalog))
+        epic = dict(
+            Id=101,
+            Name="example_epic",
+            NameWithoutRarity="example",
+            Type="weapon",
+            WeaponType="staff",
+            ExclusiveCharacterId=5,
+            Rarity=4,
+            OriginRarity=4,
+            EngraveRandomOptions=self.engrave_catalog["weapons"]["101"]["options"],
+        )
+        myth = dict(epic, Id=701, Name="example_myth", Rarity=5)
+        myth.update(overrides)
+        epic["EvolveTo"] = {"Default": 701}
+        items = json.dumps([epic, myth])
+        rows = {"items": items, "__checksum__": "base"}
+        (self.references / "static_data_get.bin").write_bytes(
+            compress(
+                "".join(f"{k}\n{v}\n1\n{digest(v.encode())}\n" for k, v in rows.items()).encode()
+            )
+        )
+        profile = self.store.account.profile()
+        self.target(profile)["ItemId"] = 701
+        self.save_profile(profile)
+
+    def test_myth_inherits_engraving_for_unlock_roll_apply_and_enhance(self):
+        self.prepare_myth()
+        self.call(self.request)
+        profile = self.store.account.profile()
+        target = self.target(profile)
+        target["EngraveOptions"][0].update(OptionSource=0, Locked=False)
+        target["Options"][0]["Locked"] = True
+        self.save_profile(profile)
+        self.call(
+            {"ItemId": 1, "OptionIds": [901], "DoLock": False}, "/item/change-lock-options", 162
+        )
+        with patch("guardian_tales.inventory.weapon_options.randbelow", return_value=0):
+            self.call({"ItemId": 1}, CHANGE, 163)
+        self.call({"ItemId": 1, "Apply": True}, APPLY, 164)
+        self.call(
+            {"TargetWeaponId": 1, "SourceItems": {"60": 1}, "discountBuff": False},
+            "/item/enhance-weapon",
+            165,
+        )
+        target["Options"][0].update(Locked=False, Level=2)
+        target["Experience"] += 100
+        profile["User"]["Cas"] += 3
+        self.assertEqual(self.store.account.profile(), profile)
+
+    def test_myth_requires_a_matching_evolution_and_engraving_tiers(self):
+        for mismatch in (
+            {"ExclusiveCharacterId": 6},
+            {"NameWithoutRarity": "unrelated"},
+            {"EngraveRandomOptions": [dict(OptionId=1001, Level=999)]},
+        ):
+            with self.subTest(mismatch=mismatch):
+                self.prepare_myth(**mismatch)
+                before = self.store.account.profile()
+                with self.assertRaises(PacketError):
+                    self.call(self.request)
+                self.assertEqual(self.store.account.profile(), before)
+
     def test_invalid_saved_engraving_rejects_followup_experience_and_option_changes(self):
         self.write_other_catalogs()
         self.call(self.request)

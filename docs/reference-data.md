@@ -1411,6 +1411,15 @@ and the coefficient is in 0..100. The disjoint canonical spec maps contain
 (3 or 4) and `options`, 1..32 distinct positive `OptionId`/`Level` pairs sharing
 one option ID, with levels in 1..1,000. Hammer values are rarity 3 or 4.
 
+Some free catalogs list only the 5-star version of an exclusive weapon. For a
+missing Myth entry, the server checks the installed item table for a unique
+5-star source that evolves to that exact Myth ID. Both forms must match on
+weapon family, type, exclusive hero, origin rarity and engraving tiers. The
+source policy must also match those tiers and origin rarity. This lookup covers
+first engraving, free engraving rerolls and saved engraving validation when
+enhancing or changing ordinary options and locks. It leaves existing saves
+and catalog files unchanged.
+
 The prepared catalog uses matching exclusive weapons with rarity at least 4,
 origin rarity 3 or 4 and nonempty public static/random engraving options. It
 derives the minimum experience from `WeaponLevelToExp`'s public threshold for

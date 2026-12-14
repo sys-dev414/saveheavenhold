@@ -13,8 +13,8 @@ from guardian_tales.settlement.village import GOLD, INT_MAX, MAX_REVISION, integ
 
 from .item_sell import remove_owned_items
 from .jewel_upgrade import owned_inventory, target_row
+from .weapon_engrave import engraving_spec, saved_option_pair, valid_option
 from .weapon_engrave import load_catalog as free_catalog
-from .weapon_engrave import saved_option_pair, valid_option
 from .weapon_enhance import decimal_id
 from .weapon_options import encode
 
@@ -156,7 +156,7 @@ def preview(account, profile, target, request):
     free = (account.references.directory / "weapon_engrave_mock_catalog.json").is_file()
     if free:
         policy = free_catalog(account.references)
-        if str(target["ItemId"]) not in policy["weapons"]:
+        if not engraving_spec(account.references, policy, target["ItemId"]):
             raise ValueError("The free engraving catalog does not cover this weapon")
         user["Cas"] += 1
     else:
