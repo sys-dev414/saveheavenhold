@@ -20,6 +20,8 @@ NAMES = {
 }
 ICONS = Atlas("spritesheets/items", "items")
 CHARACTERS = Atlas("spritesheets/heroes", "characters")
+FRAMES = Atlas("spritesheets/portraitframe", "PortraitFrame")
+BADGES = Atlas("spritesheets/badge", "Badge")
 
 
 @lru_cache(maxsize=512)
@@ -66,6 +68,10 @@ class InventoryCatalog:
         frame = sprite.get("default") if isinstance(sprite, dict) else None
         if not frame:
             raise FileNotFoundError
+        if spec.get("Type") == "portraitframe":
+            return FRAMES.read(self.refs, frame=frame)
+        if spec.get("Type") == "profilebadge":
+            return BADGES.read(self.refs, frame=frame + ".png")
         if spec.get("Type") in ("costume", "supercostume"):
             return inventory_icon(CHARACTERS.read(self.refs, frame=frame))
         try:

@@ -20,6 +20,38 @@
             <p id="identity-preview" class="identity-preview" aria-live="polite" hidden></p>
           </div>
         </details>
+        <details id="appearance" class="account-card" hidden>
+          <summary>
+            <span id="profile-thumb" aria-hidden="true"></span>
+            <span class="look-heading"><strong>Frames &amp; badges</strong><small id="current-look"></small></span>
+            <span id="look-counts"></span>
+            <span class="identity-toggle">Customize</span>
+          </summary>
+          <div class="look-body">
+            <div class="look-preview">
+              <div id="look-art" aria-hidden="true"></div>
+              <div class="look-details">
+                <strong id="look-name"></strong>
+                <small id="look-state"></small>
+                <p id="look-note"></p>
+              </div>
+              <button type="button" class="look-button" id="look-select"></button>
+            </div>
+            <div class="look-browser">
+              <div class="look-tools">
+                <div role="group" aria-label="Profile collection">
+                  <button type="button" data-kind="frames" aria-pressed="true">Frames</button>
+                  <button type="button" data-kind="badges" aria-pressed="false">Badges</button>
+                </div>
+                <input type="search" id="look-search" aria-label="Search frames or badges by name or ID" placeholder="Search by name or ID">
+                <label><input id="look-missing" type="checkbox"> Missing only</label>
+              </div>
+              <div id="look-grid" role="group" aria-label="Select a design to preview"></div>
+              <p id="look-empty" hidden>No matching designs.</p>
+            </div>
+          </div>
+          <div id="look-pending" hidden><span role="status"></span><button type="button" id="look-undo">Undo profile edits</button></div>
+        </details>
         <section class="account-card" aria-labelledby="wallet-heading">
           <h2 id="wallet-heading">Wallet</h2>
           <div id="wallet" class="balance-list"></div>

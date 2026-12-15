@@ -55,7 +55,8 @@ def english_inventory_names(references, specs, catalog_hash, hero_name_keys):
         if (
             spec.get("Type") in CONSUMABLES
             or spec.get("Type") in HAMMERS
-            or spec.get("Type") in ("orb", "costume", "equipcostume", "supercostume")
+            or spec.get("Type")
+            in ("orb", "costume", "equipcostume", "supercostume", "portraitframe", "profilebadge")
         ):
             name = spec.get("Name")
         elif spec.get("WeaponType") or spec.get("Type") in ("relic", "merch"):

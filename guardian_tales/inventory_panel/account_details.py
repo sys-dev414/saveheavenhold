@@ -11,6 +11,7 @@ from guardian_tales.rewards.stamina_purchase import load_purchase_catalog
 from guardian_tales.settlement.village import GOLD, MAX_REVISION, integer
 from guardian_tales.summons.summon_payment import PAID_GEMS, spend_tickets
 
+from .account_appearance import AccountAppearance
 from .account_materials import account_materials, item_balance_limit
 from .game_save import GameSaveEditor
 
@@ -91,6 +92,7 @@ class AccountEditor(GameSaveEditor):
     def __init__(self, database, references, catalog, tables):
         super().__init__(database)
         self.references = references
+        self.appearance = AccountAppearance(catalog)
         specs = catalog.specs
         summoning = [
             dict(
@@ -131,6 +133,7 @@ class AccountEditor(GameSaveEditor):
         return {
             "name": user["Name"],
             "tag": user["HashTag"],
+            "appearance": self.appearance.snapshot(user),
             "version": f"{user['Id']}:{user['Cas']}",
             "wallet": [
                 dict(
@@ -155,7 +158,12 @@ class AccountEditor(GameSaveEditor):
             }
 
     def apply_locked(self, db, body):
-        if not isinstance(body, dict) or body.keys() - {"set"} != {"version", "name", "tag", "add"}:
+        if not isinstance(body, dict) or body.keys() - {"set", "appearance"} != {
+            "version",
+            "name",
+            "tag",
+            "add",
+        }:
             raise ValueError("Reload the account and submit its identity and wallet changes.")
         if not account_ready(db):
             raise ValueError("Complete the prologue or import an account before editing.")
@@ -207,6 +215,8 @@ class AccountEditor(GameSaveEditor):
             else:
                 adjust_stacks(user, item["id"], total - item["balance"])
             changed = True
+        if "appearance" in body:
+            changed |= self.appearance.apply(user, current["appearance"], body["appearance"])
         if changed:
             if user["Cas"] == MAX_REVISION:
                 raise ValueError("The save revision has reached its limit.")

@@ -1,4 +1,5 @@
 import { $, el } from "/inventory-dom.js";
+import { profileAppearance } from "/account-appearance.js";
 
 const api = "/api/game/account";
 const number = new Intl.NumberFormat("en-GB");
@@ -17,6 +18,10 @@ const materialPickers = {
 };
 let account, writable = false, saving = false, stale = false, statusRequest = 0;
 let groupsBeforeSearch = null;
+const appearance = profileAppearance(() => {
+  if (!stale) $("message").textContent = "";
+  update();
+});
 
 function tagValue() {
   return $("tag").value.replace(/^#/, "").toUpperCase();
@@ -35,7 +40,7 @@ function update() {
   preview.hidden = !identityChanged;
   preview.textContent = !validName ? "Enter a valid nickname." : !validTag ? "Enter five letters or digits." : "After applying: " + name + "#" + tag;
   let valid = validName && validTag;
-  let changeCount = Number(name !== account.name) + Number(tag !== account.tag);
+  let changeCount = Number(name !== account.name) + Number(tag !== account.tag) + appearance.count();
   const materialEdits = [];
   for (const {item, input, result, note, setTotal, row} of controls.values()) {
     const ok = input.disabled || input.validity.valid;
@@ -228,6 +233,7 @@ function render(data) {
   $("name").value = data.name;
   $("tag").value = data.tag;
   $("saved-identity").textContent = data.name + "#" + data.tag;
+  appearance.render(data.appearance);
   controls.clear();
   $("wallet").replaceChildren(balanceColumns("Add"), ...data.wallet.map(item => balanceRow(item, false)));
   const summoning = data.summoning || [];
@@ -256,6 +262,7 @@ async function load() {
 }
 
 $("account-form").oninput = event => {
+  if (event.target.closest("#appearance")) return;
   if (event.target === $("material-search") || event.target.matches(".material-picker select")) {
     filterMaterials();
     const scope = event.target.closest(".material-group") || $("materials");
@@ -282,6 +289,7 @@ $("account-form").onsubmit = async event => {
   const body = {version: account.version, name: $("name").value,
     tag: $("tag").value === account.tag ? account.tag : tagValue(), add};
   if (Object.keys(set).length) body.set = set;
+  if (appearance.count()) body.appearance = appearance.edits();
   saving = true; ++statusRequest;
   $("account-form").inert = true; update();
   try {

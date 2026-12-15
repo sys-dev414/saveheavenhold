@@ -2427,6 +2427,99 @@ class InventoryPanelTests(unittest.TestCase):
             db.execute("INSERT INTO prologue_selection VALUES (1)")
         return profile
 
+    def seed_appearance(self):
+        profile = self.seed_wallet()
+        editor = self.server.inventory.account_editor
+        editor.appearance.specs = {
+            220001: dict(Type="portraitframe", Name="frame_season_1"),
+            220008: dict(
+                Type="portraitframe",
+                Name="frame_season_cn",
+                SpriteName={"default": "frame_season_cn"},
+                VersionFrom={"KakaoGlobal": "v9.99"},
+            ),
+            220099: dict(Type="portraitframe", Name="other", VersionFrom={"KakaoGlobal": "v9.99"}),
+            230001: dict(Type="profilebadge", Name="badge_season_1"),
+        }
+        profile["User"].update(FrameId=220001, ItemIdCounter=21)
+        profile["User"]["ItemMiscs"].append(dict(Id=21, ItemId=220001, Amount=1))
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        return editor, profile
+
+    def test_account_appearance_grants_designs_once_and_only_equips_frames(self):
+        editor, original = self.seed_appearance()
+        path = "/api/game/account"
+        with patch.object(editor.appearance.catalog, "icon", return_value=b"frame"):
+            initial = self.call(path)
+            look = initial["appearance"]
+            self.assertEqual(look["frame"], 220001)
+            self.assertEqual([f["id"] for f in look["frames"]], [220001, 220008])
+            self.assertTrue(look["frames"][1]["experimental"])
+            body = dict(
+                version=initial["version"], name=initial["name"], tag=initial["tag"], add={}
+            )
+            change = dict(body, appearance=dict(frame=220008, badges=[230001]))
+            with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+                self.call(path, change)
+            self.assertEqual(locked.exception.code, 423)
+            locked.exception.close()
+            saved = self.call(path, change)
+            self.assertEqual(saved["appearance"]["frame"], 220008)
+            self.assertTrue(saved["appearance"]["badges"][0]["owned"])
+            with self.assertRaises(HTTPError) as stale:
+                self.call(path, change)
+            self.assertEqual(stale.exception.code, 409)
+            stale.exception.close()
+            with editor.reader() as db:
+                user = editor.profile(db)["User"]
+            self.assertEqual(user["Cas"], original["User"]["Cas"] + 1)
+            self.assertNotIn("BadgeId", user)
+            self.assertEqual(user["ItemIdCounter"], 23)
+            self.assertCountEqual(
+                [row["ItemId"] for row in user["ItemMiscs"][-2:]], [220008, 230001]
+            )
+            for frame in (None, 220001, 220008):
+                saved = self.call(
+                    path, dict(body, version=saved["version"], appearance=dict(frame=frame))
+                )
+                self.assertEqual(saved["appearance"]["frame"], frame)
+            with editor.reader() as db:
+                self.assertEqual(editor.profile(db)["User"]["ItemMiscs"], user["ItemMiscs"])
+
+    def test_account_appearance_validates_type_and_art_before_saving_any_changes(self):
+        editor, original = self.seed_appearance()
+        path = "/api/game/account"
+        with patch.object(editor.appearance.catalog, "icon", side_effect=FileNotFoundError):
+            view = self.call(path)
+            self.assertEqual([f["id"] for f in view["appearance"]["frames"]], [220001])
+            for edits in (
+                dict(frame=True),
+                dict(frame=220008),
+                dict(frame=220099),
+                dict(frame=230001),
+                dict(badges=[220001]),
+                dict(badges=[230001, 230001]),
+                dict(badges=[False]),
+                dict(badge=230001),
+                dict(frame=4, badges=[230001]),
+            ):
+                with self.subTest(edits=edits), self.assertRaises(HTTPError) as rejected:
+                    self.call(
+                        path,
+                        dict(
+                            version=view["version"],
+                            name="Changed",
+                            tag=view["tag"],
+                            add={"gold": 1},
+                            appearance=edits,
+                        ),
+                    )
+                self.assertEqual(rejected.exception.code, 400)
+                rejected.exception.close()
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), original)
+
     def test_account_identity_and_separate_wallet_caps_apply_once(self):
         original = self.seed_wallet()
         path = "/api/game/account"
