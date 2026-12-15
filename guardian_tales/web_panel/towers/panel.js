@@ -11,7 +11,7 @@ function bossName(boss) {
   return boss.name + (boss.phase ? " · Phase " + boss.phase : "");
 }
 
-const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", earth: "Earth", basic: "Basic"};
+const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", earth: "Earth", basic: "Basic", space: "Space"};
 const defaultWarning = $("boss-warning").textContent;
 const bossWarnings = {
   101096: "This selection includes only the dragon head. Attacks that need the separate arms may fail.",
@@ -29,8 +29,7 @@ function bossCard(boss) {
   const active = data.customBoss.active === boss.id;
   const name = bossName(boss);
   card.dataset.element = boss.element;
-  card.dataset.search = [name, elements[boss.element], boss.category, boss.id,
-    boss.phase ? "p" + boss.phase : ""].join(" ").toLowerCase();
+  card.boss = boss;
   card.title = name + " · " + elements[boss.element];
   const radio = document.createElement("input");
   radio.type = "radio";
@@ -45,11 +44,18 @@ function bossCard(boss) {
   const sprite = document.createElement("img");
   sprite.className = "boss-sprite";
   sprite.alt = "";
-  bossSprite(sprite, boss);
+  const count = variants.get(boss.family).length;
   const title = document.createElement("span");
   title.className = "boss-name";
   title.textContent = boss.name;
   card.append(radio, icon, sprite, title);
+  if (count > 1) {
+    const total = document.createElement("span");
+    total.className = "variant-count";
+    total.textContent = "×" + count;
+    card.title += " · " + count + " variants";
+    card.append(total);
+  }
   if (active) {
     const badge = document.createElement("span");
     badge.className = "boss-active";
@@ -64,64 +70,104 @@ function bossCard(boss) {
   return card;
 }
 
+let families = new Map();
+let variants = new Map();
+const spriteLoader = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    spriteLoader.unobserve(target);
+    bossSprite(target.querySelector(".boss-sprite"), target.boss);
+  }
+}, {root: $("boss-options"), rootMargin: "160px"});
+
 function buildGallery(choices) {
-  const groups = new Map();
+  families = new Map();
+  const totals = new Map();
   for (const boss of choices) {
-    if (!groups.has(boss.category)) groups.set(boss.category, []);
-    groups.get(boss.category).push(boss);
+    boss.search = [boss.name, elements[boss.element], boss.category, boss.id, boss.key,
+      boss.phase ? "p" + boss.phase : ""].join(" ").toLowerCase();
+    if (!families.has(boss.family)) {
+      families.set(boss.family, []);
+      totals.set(boss.category, (totals.get(boss.category) || 0) + 1);
+    }
+    families.get(boss.family).push(boss);
   }
-  if (!groups.has(bossCategory)) bossCategory = "All";
+  if (!totals.has(bossCategory)) bossCategory = "All";
   const categories = $("boss-categories");
-  categories.replaceChildren();
-  $("boss-choices").replaceChildren();
-  for (const [category, rows] of [["All", choices], ...groups]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.category = category;
-    const total = document.createElement("span");
-    total.textContent = rows.length;
-    button.append(category, total);
-    button.onclick = () => {
-      bossCategory = category;
-      filterBosses();
-    };
-    categories.append(button);
-    if (category === "All") continue;
-    const group = document.createElement("section");
-    group.dataset.category = category;
-    const heading = document.createElement("h3");
-    heading.textContent = category;
-    const grid = document.createElement("div");
-    grid.className = "boss-grid";
-    grid.append(...rows.map(bossCard));
-    group.append(heading, grid);
-    $("boss-choices").append(group);
+  categories.replaceChildren(new Option("All categories · " + families.size, "All"));
+  for (const [category, total] of totals) {
+    categories.add(new Option(category + " · " + total, category));
   }
+  categories.value = bossCategory;
 }
 
-function filterBosses() {
-  const terms = $("boss-search").value.toLowerCase().replace(/\bphase\s*(\d+)\b/g, "p$1").trim().split(/\s+/);
+function filterBosses(preferred = Number($("boss-options").querySelector("input:checked")?.value)) {
+  const terms = $("boss-search").value.toLowerCase().replace(/\bphase\s*(\d+)\b/g, "p$1")
+    .trim().split(/\s+/).filter(Boolean);
   const all = bossCategory === "All";
-  let count = 0;
-  for (const button of $("boss-categories").children) {
-    button.setAttribute("aria-pressed", button.dataset.category === bossCategory);
+  const groups = new Map();
+  variants = new Map();
+  spriteLoader.disconnect();
+  for (const [family, entries] of families) {
+    const category = entries[0].category;
+    if (!all && category !== bossCategory) continue;
+    const matches = entries.filter(row => terms.every(term => row.search.includes(term)));
+    if (!matches.length) continue;
+    variants.set(family, matches);
+    const boss = matches.find(row => row.id === preferred) ||
+      matches.find(row => row.id === data.customBoss.active) || matches[0];
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(boss);
   }
-  for (const group of $("boss-choices").children) {
-    const included = all || group.dataset.category === bossCategory;
-    let visible = 0;
-    for (const card of group.querySelectorAll("label")) {
-      card.hidden = !included || !terms.every(term => card.dataset.search.includes(term));
-      if (!card.hidden) visible++;
+  const fragment = document.createDocumentFragment();
+  for (const [category, rows] of groups) {
+    const group = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.textContent = category + " · " + rows.length;
+    heading.hidden = !all;
+    const grid = document.createElement("div");
+    grid.className = "boss-grid";
+    rows.sort((a, b) => a.name.localeCompare(b.name, "en", {numeric: true}) || a.phase - b.phase);
+    for (const boss of rows) {
+      const card = bossCard(boss);
+      grid.append(card);
+      spriteLoader.observe(card);
     }
-    group.hidden = !visible;
-    group.querySelector("h3").hidden = !all;
-    count += visible;
+    group.append(heading, grid);
+    fragment.append(group);
   }
-  $("boss-count").textContent = count + " / " + data.customBoss.choices.length;
-  $("boss-empty").hidden = count > 0;
+  $("boss-choices").replaceChildren(fragment);
+  const draft = $("boss-options").querySelector('input[value="' + preferred + '"]');
+  if (draft) draft.checked = true;
+  $("boss-count").textContent = variants.size + " / " + families.size;
+  $("boss-empty").hidden = variants.size > 0;
   $("boss-options").scrollTop = 0;
   checkBoss();
 }
+
+function showVariants(preview, checked) {
+  const rows = variants.get(preview.family) || [];
+  const select = $("boss-variant");
+  $("variant-row").hidden = !checked || rows.length < 2;
+  if ($("variant-row").hidden) return;
+  const sorted = rows.slice().sort((a, b) => a.element.localeCompare(b.element) || a.id - b.id);
+  select.replaceChildren(...sorted.map(row =>
+    new Option(elements[row.element] + " · #" + row.id + " · " + row.name + " · " + row.key.replaceAll("_", " "), row.id)));
+  select.value = preview.id;
+  select.disabled = busy;
+}
+
+$("boss-variant").onchange = () => {
+  const card = $("boss-choices").querySelector("input:checked")?.parentElement;
+  const boss = variants.get(card?.boss.family)?.find(row => row.id === Number($("boss-variant").value));
+  if (!boss || busy) return;
+  const next = bossCard(boss);
+  spriteLoader.unobserve(card);
+  card.replaceWith(next);
+  spriteLoader.observe(next);
+  next.querySelector("input").checked = true;
+  checkBoss();
+};
 
 function renderBoss() {
   const config = data.customBoss;
@@ -136,9 +182,9 @@ function renderBoss() {
   if (!customView) return;
   const scroll = $("boss-options").scrollTop;
   buildGallery(config.choices);
-  $("boss-options").disabled = busy;
+  $("boss-categories").disabled = $("boss-search").disabled = $("boss-options").disabled = busy;
   $("boss-restore").disabled = busy || !config.active;
-  filterBosses();
+  filterBosses(config.active);
   $("boss-options").scrollTop = scroll;
 }
 
@@ -147,13 +193,14 @@ function checkBoss() {
   const radio = $("boss-choices").querySelector("label:not([hidden]) input:checked");
   const current = choices.find(boss => boss.id === active);
   const preview = choices.find(boss => boss.id === Number(radio?.value)) || current || originalBoss;
+  showVariants(preview, radio);
   const pending = preview !== current && preview !== originalBoss;
   const activeName = active ? (current ? bossName(current) : "Unavailable boss") : originalBoss.name;
   $("boss-warning").textContent = bossWarnings[preview.id] || defaultWarning;
   $("boss-context").textContent = pending ? "Preview · Floor 40" : "Active · Floor 40 · Lv. " + selected.level;
   $("boss-title").textContent = pending ? bossName(preview) : activeName;
   $("boss-details").textContent = elements[preview.element]
-    + " · " + (preview.category || "Original")
+    + " · " + (preview.category || "Original") + " · #" + preview.id
     + (pending ? " · Active: " + activeName : "");
   $("boss-stage").dataset.element = preview.element;
   bossSprite($("boss-preview"), preview);
@@ -161,7 +208,11 @@ function checkBoss() {
   $("boss-apply").textContent = pending ? "Apply " + bossName(preview) : "Apply boss";
 }
 
-$("boss-search").oninput = filterBosses;
+$("boss-search").oninput = () => filterBosses();
+$("boss-categories").onchange = () => {
+  bossCategory = $("boss-categories").value;
+  filterBosses();
+};
 $("boss-options").onchange = checkBoss;
 $("boss-apply").onclick = () => {
   const choice = $("boss-choices").querySelector("label:not([hidden]) input:checked");
@@ -365,13 +416,14 @@ async function refresh(message = "", warning = false) {
 async function save(change) {
   if (busy || !selected) return;
   busy = true;
+  $("boss-categories").disabled = $("boss-search").disabled = true;
   $("tower").disabled = true;
   const draftLevel = $("level").value;
-  const draftBoss = $("boss-options").querySelector("input:checked")?.value;
+  const draftBoss = customView && $("boss-options").querySelector("input:checked")?.value;
   const body = {stage: $("scope-all").checked ? "all" : selected.id, revision: data.revision, ...change};
   $("controls").disabled = true;
   $("floors-view").disabled = $("custom-view").disabled = true;
-  $("boss-options").disabled = $("boss-apply").disabled = $("boss-restore").disabled = true;
+  $("boss-variant").disabled = $("boss-options").disabled = $("boss-apply").disabled = $("boss-restore").disabled = true;
   if (!customView) renderMap();
   feedback("Saving changes…");
   try {
@@ -394,9 +446,9 @@ async function save(change) {
         $("level").value = draftLevel;
         checkLevel();
       } else if (draftBoss) {
-        const radio = Array.from($("boss-options").elements).find(input => input.value === draftBoss);
-        if (radio) radio.checked = true;
-        checkBoss();
+        const scroll = $("boss-options").scrollTop;
+        filterBosses(Number(draftBoss));
+        $("boss-options").scrollTop = scroll;
       }
     }
   } catch (error) {

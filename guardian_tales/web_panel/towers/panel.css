@@ -178,13 +178,13 @@
 .boss-toolbar { margin: 12px 0 10px; }
 #boss-search { flex: 1; height: 34px; min-width: 0; padding-block: 4px; font-size: .87rem; }
 #boss-count { font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; }
-#boss-categories { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
-#boss-categories button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: auto;
-  padding: 6px 7px; font-size: .82rem; min-height: 32px; border-radius: 6px;
-}
-#boss-categories button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #242135; }
-#boss-categories span { font-size: .76rem; font-variant-numeric: tabular-nums; opacity: .8; }
+#boss-categories { width: 32%; height: 34px; padding-block: 4px; }
+#variant-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: .86rem; }
+#boss-variant { flex: 1; min-width: 0; height: 34px; padding-block: 4px; text-overflow: ellipsis; }
+.variant-count { position: absolute; right: 4px; bottom: 42px; font-size: .7rem; font-weight: 700;
+  padding: 1px 5px; background: #10182de6; border-radius: 4px; color: #b7daf7; pointer-events: none; }
+.boss-body [data-element="space"] { --glow: #5ac1f0; }
+.boss-copy { min-width: 0; overflow-wrap: anywhere; }
 #boss-options { border: 0; min-width: 0; margin: 0; padding: 3px 7px 3px 3px;
   max-height: clamp(285px, 40vh, 455px); overflow-y: auto; scrollbar-color: #506786 #152136; }
 #boss-choices h3 { display: flex; align-items: center; gap: 10px; font-size: .86rem; margin: 0 0 8px; color: #d3e2f5; }
@@ -220,13 +220,14 @@
 .boss-body .tower-help { margin-top: 9px; }
 @container (max-width: 650px) {
   .boss-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #boss-categories button { flex: 1 1 30%; }
+  .boss-toolbar { flex-wrap: wrap; }
+  #boss-categories { width: 100%; }
 }
 @container (max-width: 450px) {
   .boss-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .boss-stage { padding: 8px 10px; }
   .boss-toolbar { gap: 4px; }
-  #boss-categories button { gap: 4px; font-size: .76rem; padding-inline: 3px; }
+  #boss-variant { font-size: .78rem; }
   .boss-actions { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 900px) { #tower-views { margin-left: 0; } }

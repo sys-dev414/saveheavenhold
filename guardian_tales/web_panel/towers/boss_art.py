@@ -2,13 +2,15 @@
 """Static previews assembled from the installed character atlases."""
 
 import re
+from functools import lru_cache
 from io import BytesIO
 from math import ceil, cos, floor, radians, sin
 from struct import unpack
 from threading import Lock
 
+from guardian_tales.modes import tower_boss
 from guardian_tales.panel_common.art_cache import cached_art
-from guardian_tales.web_panel.artwork import BOSSES, CHARACTERS
+from guardian_tales.web_panel.artwork import BOSSES, CHARACTERS, ELEMENT_FRAMES, UI
 
 _lock = Lock()
 _FRAMES = {
@@ -388,23 +390,77 @@ def _render(path, skin=None, sheet_name=None):
     return out.getvalue()
 
 
+# A request can only name a monster in the validated local catalog. The URL
+# never supplies a file path. Share the parsed index across gallery requests.
+@lru_cache(maxsize=2)
+def _installed(source, stamp):
+    rows = tower_boss.catalog(source.read_bytes())
+    existing = {row[2]: i for i, row in rows.items() if i in _FRAMES or i in _BUNDLES}
+    return {i: (row[2], existing.get(row[2]), row[3]) for i, row in rows.items()}
+
+
+def _bundle(path, skin, sheet):
+    with _lock:
+        try:
+            stat = path.stat()
+            return cached_art(
+                path,
+                ("tower-boss", 2, sheet, skin),
+                (stat.st_mtime_ns, stat.st_size),
+                lambda: _render(path, skin, sheet),
+            )
+        except (ImportError, IndexError, KeyError, StopIteration, ValueError) as exc:
+            raise FileNotFoundError("Boss preview unavailable") from exc
+
+
+def _preview(references, asset):
+    if asset.endswith("/qc_tanker_helmet"):
+        asset = asset.removesuffix("_helmet") + "#qc_tanker_helmet"
+    part, _, skin = asset.partition("#")
+    bundle, _, sheet = part.partition(":")
+    root = references.directory.parent / "resources/files/AssetBundles/Android"
+    path = root / (bundle[1:] if bundle.startswith("/") else "characters/" + bundle)
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise FileNotFoundError("Invalid boss bundle")
+    sheet = sheet or path.name
+    frame = skin or sheet
+    for atlas, key in ((BOSSES, frame), (CHARACTERS, frame), (BOSSES, frame + "_b")):
+        try:
+            return atlas.read(references, frame=key)
+        except FileNotFoundError:
+            continue
+    sheet = {
+        "highschool_invader_rotye": "highschool_rotye",
+        "constant_boss_invader_director": "boss_invader_director",
+        "boss_awceo": "boss_awceo_front",
+        "boss_awceo_b": "boss_awceo_front",
+    }.get(sheet, sheet)
+    try:
+        return _bundle(path, skin or None, sheet)
+    except FileNotFoundError:
+        if sheet == path.name:
+            raise
+        return _bundle(path, skin or None, path.name)
+
+
 def read(references, *, ident):
     if ident in _FRAMES:
         atlas, frame = _FRAMES[ident]
         return atlas.read(references, frame=frame)
-    if ident not in _BUNDLES:
+    if ident in _BUNDLES:
+        base = references.directory.parent / "resources/files/AssetBundles/Android"
+        path = base / _BUNDLES[ident]
+        return _bundle(path, _SKINS.get(ident), _SHEETS.get(ident, path.name))
+    source = references.directory / "static_data_get.bin"
+    stat = source.stat()
+    entry = _installed(source, (stat.st_mtime_ns, stat.st_size)).get(ident)
+    if not entry:
         raise FileNotFoundError("Unknown boss")
-    base = references.directory.parent / "resources/files/AssetBundles/Android"
-    path = base / _BUNDLES[ident]
-    skin = _SKINS.get(ident)
-    sheet_name = _SHEETS.get(ident, path.name)
-    with _lock:
-        try:
-            return cached_art(
-                path,
-                ("tower-boss", 2, sheet_name, skin),
-                (path.stat().st_mtime_ns, path.stat().st_size),
-                lambda: _render(path, skin, sheet_name),
-            )
-        except (ImportError, IndexError, KeyError, StopIteration, ValueError) as exc:
-            raise FileNotFoundError("Boss preview unavailable") from exc
+    asset, known, element = entry
+    if known:
+        return read(references, ident=known)
+    try:
+        return _preview(references, asset)
+    except FileNotFoundError:
+        # Some encounters have only 3D meshes, without a 2D preview.
+        return UI.read(references, frame=ELEMENT_FRAMES[element])

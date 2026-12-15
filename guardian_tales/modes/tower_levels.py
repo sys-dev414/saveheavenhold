@@ -59,7 +59,7 @@ def selection(refs):
     ):
         raise ValueError("Invalid Tower floor levels")
     boss = data.get("boss")
-    if boss is not None and (type(boss) is not int or (boss and boss not in tower_boss.OPTIONS)):
+    if boss is not None and (type(boss) is not int or (boss and not 100000 <= boss <= 999999)):
         raise ValueError("Invalid Normal Tower boss")
     return (tuple(sorted((int(k), v) for k, v in overrides.items())), boss), data["revision"]
 
@@ -156,9 +156,10 @@ def prepare(body, settings, revision):
         content = json.dumps(stages, ensure_ascii=False, separators=(",", ":"))
     namespace = b"local-tower-floor-50-v1"
     if boss is not None:
-        if boss and boss not in {choice["id"] for choice in tower_boss.choices(body)}:
+        expected = tower_boss.catalog(body).get(boss) if boss else None
+        if boss and not expected:
             raise ValueError("Selected boss unavailable for Normal Tower floor 40")
-        tower_boss.replace(lines, tables, boss, revision)
+        tower_boss.replace(lines, tables, boss, revision, expected=expected)
         namespace += f"-boss-{boss}".encode()
     return pack_stage_levels(lines, tables, content, revision, namespace)
 
@@ -178,7 +179,7 @@ def state(refs, *, tower=NORMAL_TOWER):
     installed = {key // 10000 for key in catalog(source)}
     custom = {}
     if tower == NORMAL_TOWER and tower_boss.STAGE in floors:
-        choices = tower_boss.choices(source)
+        choices = tower_boss.choices(source, refs)
         if choices or boss:
             custom["customBoss"] = dict(stage=tower_boss.STAGE, active=boss or 0, choices=choices)
     return {
@@ -218,7 +219,7 @@ def _save(refs, stage, level, tower, expected_revision, *, new_boss=None):
                 tower != NORMAL_TOWER
                 or stage != tower_boss.STAGE
                 or type(new_boss) is not int
-                or (new_boss and new_boss not in {c["id"] for c in tower_boss.choices(source)})
+                or (new_boss and new_boss not in tower_boss.catalog(source))
             ):
                 raise ValueError("Choose an available boss for Normal Tower floor 40")
             if new_boss == (boss or 0):

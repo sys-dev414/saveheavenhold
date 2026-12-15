@@ -259,6 +259,85 @@ class SoloDungeonTests(unittest.TestCase):
             ):
                 self.assertEqual(boss_art.read(self.store.references, ident=ident), expected)
 
+    def test_floor_40_discovers_only_matching_combat_records_and_applies_exact_variant(self):
+        floor = dict(
+            Id=tower_boss.STAGE,
+            StageNo=40,
+            Event=["Tower"],
+            StandardLevel={"Default": 53},
+            Tilemap={"Default": "tower_boss_6"},
+        )
+        base = dict(
+            Id=300001,
+            Name="shortstory_river_boss",
+            Class="river_boss",
+            Hp=2500,
+            Atk=100,
+            ElementalType="Nebula",
+            DefaultWeapon1=7,
+            SpineAssetName={"default": "river"},
+        )
+        monsters = [
+            dict(Id=tower_boss.SLOT, Name="bad_fairy", Class="original"),
+            base,
+            dict(base, Id=300002, Name="shortstory_river_boss_hard", Hp=5000, ElementalType="Ice"),
+            dict(base, Id=300003, Name="mirror_hero", Class="mirror_hero"),
+            dict(base, Id=300004, Name="castle", Class="castle", DeathType="boss"),
+            dict(base, Id=300005, Name="tower_hero_kamael", Class="tower_hero_kamael_myth"),
+            dict(base, Id=300006, Name="boss_volcano_mana_phase_two"),
+            dict(base, Id=300007, Name="guild_war_attack_boss_wisdom"),
+            dict(base, Id=310001, Name="boss_spawnmonster"),
+            dict(base, Id=310002, Name="boss_invader_dragon_arm_L"),
+            dict(base, Id=310003, Atk=0),
+            dict(base, Id=310004, DefaultWeapon2=9999),
+            dict(base, Id=310005, SpineAssetName={"default": "../invalid"}),
+            dict(base, Id=310006, Class=None),
+            dict(base, Id=310007, Name="villager", Class="villager"),
+            dict(base, Id=310008, Name="boss_mismatched_binary"),
+            dict(base, Id=310009, Name="boss_missing_binary"),
+        ]
+        rows = [
+            (
+                m["Id"],
+                i + 1,
+                json.dumps(m if m["Id"] != 310008 else dict(m, Class="other")).encode(),
+            )
+            for i, m in enumerate(monsters[:-1])
+        ]
+        self.write_tables(
+            {
+                "stages": [floor],
+                "monsters": monsters,
+                "items": [{"Id": 7}],
+                "monsters-bin": pack_rows(rows),
+                "__checksum__": "stock",
+            }
+        )
+        refs = self.store.references
+        config = tower_levels.state(refs)["customBoss"]
+        choices = {entry["id"]: entry for entry in config["choices"]}
+        self.assertEqual(set(choices), set(range(300001, 300008)))
+        self.assertEqual(choices[300001]["family"], choices[300002]["family"])
+        self.assertEqual(choices[300001]["category"], "Short Stories")
+        self.assertEqual(choices[300001]["element"], "space")
+        self.assertEqual(choices[300002]["element"], "water")
+        self.assertEqual(choices[300003]["category"], "Mirror")
+        self.assertEqual(choices[300005]["category"], "Hero Towers")
+        self.assertEqual(choices[300006]["phase"], 2)
+        self.assertEqual(choices[300007]["category"], "Guild Wars")
+        edit = dict(stage=tower_boss.STAGE, revision=0)
+        for ident in range(310001, 310010):
+            with self.subTest(ident=ident), self.assertRaises(ValueError):
+                tower_levels.apply(refs, dict(edit, boss=ident))
+        tower_levels.apply(refs, dict(edit, boss=300002))
+        self.assertEqual(tower_levels.state(refs)["customBoss"]["active"], 300002)
+        tables = source_tables(self.session.handle(request("/static-data/get", {})).body)
+        expected = dict(monsters[2], Id=tower_boss.SLOT, Name="bad_fairy")
+        self.assertEqual(json.loads(tables["monsters"][1])[0], expected)
+        self.assertEqual(json.loads(binary_rows(tables["monsters-bin"][1])[0][2]), expected)
+        tower_levels.apply(refs, dict(edit, boss=0, revision=1))
+        self.assertEqual(tower_levels.state(refs)["customBoss"]["active"], 0)
+
     def test_floor_40_boss_and_levels_restore_independently(self):
         floor = dict(
             Id=202010040,

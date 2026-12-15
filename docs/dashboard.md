@@ -162,7 +162,11 @@ Open **Game modes → Towers**, choose **Normal Tower**, **Heavenhold Tower**, a
 
 #### Custom bosses on Normal Tower floor 40
 
-With Guardian Tales closed, select **Normal Tower → Custom**. The Global 3.58 catalog offers 75 experimental encounters in six categories. Story has 26, Tower 22, Hero Towers 4, Expedition 10, Special 7 and Collabs 6. The four Hero Towers encounters bring Eunha, Callie, AA72 and Arabelle to Normal Tower floor 40. The panel only lists entries that match the installed monster records. Choose a category or browse **All**. Search by name, element, phase or monster ID. Each phase has its own entry.
+With Guardian Tales closed, select **Normal Tower → Custom**. Browse **All categories** or choose a source such as Story, Short Stories, Side Stories, Collabs, Mirror or Raid. Search by name, element, phase, internal key or monster ID. The counter shows matching cards. **×N** on a card means multiple records share its artwork, category and phase. Select the card and use **Variant** to choose a specific element, difficulty or season. The preview shows the monster ID that **Apply** will save.
+
+The gallery keeps the original 75 curated encounters and discovers additional entries from the installed catalog. Discovery checks the boss name, combat class or death effect, plus mirror opponents and named encounters without a boss flag. New entries require matching text and binary rows, positive HP and attack, equipment references and a sprite reference. Known detached parts and effects are filtered out. Categories are inferred from the source records. Some enemies controlled entirely by a stage script cannot be selected separately.
+
+The Global 3.58 catalog checked here yielded 495 cards in 15 categories covering 3,666 selectable records. These counts include seasonal variants and experimental entries. Other catalogs may differ.
 
 To find all three story encounters, search for **Beth**. Choose **Dark Magician Beth** for phase 1. **Dragon Beth** phase 2 uses only the head, without the two separate arms. Phase 3 uses the main dragon record. Floor 40 does not run the Future Castle scripts, so the dragon forms may remain idle or prevent completion. Each choice starts a separate encounter.
 
