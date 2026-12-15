@@ -12,6 +12,20 @@ from guardian_tales.web_panel.artwork import BOSSES, CHARACTERS
 
 _lock = Lock()
 _FRAMES = {
+    100942: (BOSSES, "boss_demon"),
+    100081: (BOSSES, "boss_sapa"),
+    102038: (BOSSES, "boss_invader_b"),
+    101948: (BOSSES, "boss_snowman_general_b"),
+    100846: (BOSSES, "boss_invader_director_b"),
+    101099: (BOSSES, "boss_invader_terrorist_b"),
+    110843: (BOSSES, "boss_carmen_b"),
+    104125: (BOSSES, "boss_portrait_b"),
+    105446: (CHARACTERS, "dokkaebi_myth"),
+    105471: (CHARACTERS, "wrestler_myth"),
+    105514: (CHARACTERS, "summer_android_myth"),
+    105544: (CHARACTERS, "villain_redhood_myth"),
+    101078: (CHARACTERS, "invader_knight_5"),
+    102905: (BOSSES, "boss_magwi_enhanced_b"),
     100140: (BOSSES, "boss_wolf"),
     100154: (BOSSES, "boss_mech"),
     100177: (BOSSES, "boss_lava_slime_king"),
@@ -36,7 +50,16 @@ _FRAMES = {
     104968: (CHARACTERS, "wrestler_5"),
     105664: (CHARACTERS, "first_bishop_myth"),
 }
+_DRAGON = "ondemand/v2_10_futurecastle_part2/characters/boss_invader_dragon"
 _BUNDLES = {
+    101096: _DRAGON,
+    101123: _DRAGON,
+    100844: "characters/sapa_executive_male",
+    100845: "characters/sapa_executive_female",
+    101384: "ondemand/v2_15_demonworld/characters/android_mafia_boss",
+    103749: "ondemand/v2_65_queencastle/characters/qc_tanker",
+    104319: "ondemand/v2_75_civilwar/characters/boss_symptom",
+    104695: "ondemand/v3_05_nightmare_queenship/characters/boss_ammi_nightmare",
     100945: "ondemand/v2_3_futurecastle/characters/super_invader",
     102495: "ondemand/v2_39_demonshire/characters/boss_governor_daughter",
     103642: "ondemand/expedition/characters/exp_boss_icedragon",
@@ -70,7 +93,14 @@ _BUNDLES = {
     105019: "ondemand/v3_18_nightmare_queencastle/characters/qc_nightmare_boss_kaden_ai",
 }
 
-_SKINS = {104718: "boss_dreamer_phase1", 104719: "boss_dreamer_phase2"}
+# Beth's last two story phases share a bundle but use separate atlases.
+_SHEETS = {101123: "boss_invader_dragon_main"}
+_SKINS = {
+    103749: "qc_tanker_helmet",
+    104319: "boss_symptom_enhanced",
+    104718: "boss_dreamer_phase1",
+    104719: "boss_dreamer_phase2",
+}
 
 _REGION = re.compile(
     r"^(\S+)\n  rotate: (true|false|90|180|270)\n  xy: (\d+), (\d+)\n  size: (\d+), (\d+)\n"
@@ -223,6 +253,10 @@ def _layers(raw, skin=None):
                     number()
                     if extra:
                         take(2 * number() + 8)
+                elif kind == 5:
+                    # AMMI uses point attachments for effects. They have no visible texture.
+                    take(12 + (4 if extra else 0))
+                    continue
                 elif kind in (1, 4, 6):
                     if kind == 4:
                         take(2)
@@ -294,20 +328,21 @@ def _place(canvas, patch, matrix, ow, oh, dx, dy):
     )
 
 
-def _render(path, skin=None):
+def _render(path, skin=None, sheet_name=None):
     import UnityPy
     from PIL import Image
 
+    sheet_name = sheet_name or path.name
     assets = UnityPy.load(str(path)).objects
     texts = {o.peek_name(): o.read().m_Script for o in assets if o.type.name == "TextAsset"}
     # Crossover bundles also contain effect textures before the character.
     texture = (
-        next(o for o in assets if o.type.name == "Texture2D" and o.peek_name() == path.name)
+        next(o for o in assets if o.type.name == "Texture2D" and o.peek_name() == sheet_name)
         .read()
         .image.convert("RGBA")
     )
-    sheet = texts[path.name + ".atlas"].replace("\r", "")
-    raw = texts.get(path.name + "_front.skel") or texts[path.name + ".skel"]
+    sheet = texts[sheet_name + ".atlas"].replace("\r", "")
+    raw = texts.get(sheet_name + "_front.skel") or texts[sheet_name + ".skel"]
     pieces = {m[1]: m for m in _REGION.finditer(sheet)}
     # Large winged bosses extend well beyond the usual 384px half-width.
     result = Image.new("RGBA", (1536, 1536))
@@ -362,13 +397,14 @@ def read(references, *, ident):
     base = references.directory.parent / "resources/files/AssetBundles/Android"
     path = base / _BUNDLES[ident]
     skin = _SKINS.get(ident)
+    sheet_name = _SHEETS.get(ident, path.name)
     with _lock:
         try:
             return cached_art(
                 path,
-                ("tower-boss", 2, skin),
+                ("tower-boss", 2, sheet_name, skin),
                 (path.stat().st_mtime_ns, path.stat().st_size),
-                lambda: _render(path, skin),
+                lambda: _render(path, skin, sheet_name),
             )
         except (ImportError, IndexError, KeyError, StopIteration, ValueError) as exc:
             raise FileNotFoundError("Boss preview unavailable") from exc

@@ -162,7 +162,9 @@ Open **Game modes → Towers**, choose **Normal Tower**, **Heavenhold Tower**, a
 
 #### Custom bosses on Normal Tower floor 40
 
-With Guardian Tales closed, select **Normal Tower → Custom**. The Global 3.58 catalog offers 53 experimental encounters in five categories. Story has 18, Tower 12, Expedition 10, Special 7 and Collabs 6. The panel only lists entries that match the installed monster records. Choose a category or browse **All**. Search by name, element, phase or monster ID. Each phase has its own entry.
+With Guardian Tales closed, select **Normal Tower → Custom**. The Global 3.58 catalog offers 75 experimental encounters in six categories. Story has 26, Tower 22, Hero Towers 4, Expedition 10, Special 7 and Collabs 6. The four Hero Towers encounters bring Eunha, Callie, AA72 and Arabelle to Normal Tower floor 40. The panel only lists entries that match the installed monster records. Choose a category or browse **All**. Search by name, element, phase or monster ID. Each phase has its own entry.
+
+To find all three story encounters, search for **Beth**. Choose **Dark Magician Beth** for phase 1. **Dragon Beth** phase 2 uses only the head, without the two separate arms. Phase 3 uses the main dragon record. Floor 40 does not run the Future Castle scripts, so the dragon forms may remain idle or prevent completion. Each choice starts a separate encounter.
 
 Selecting a sprite previews that boss. The **Active** label shows the saved encounter until you click **Apply**. The gallery reads sprites from local bundles and falls back to elemental icons when artwork is missing. Use **Restore original boss** to bring back the original encounter. Enemy level controls in Custom apply only to floor 40. Changing or restoring levels leaves the boss selection intact. Reopen the game after saving. This setting belongs to the local server configuration and does not unlock floors or change rewards.
 

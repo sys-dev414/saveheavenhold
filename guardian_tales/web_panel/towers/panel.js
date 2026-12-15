@@ -12,6 +12,11 @@ function bossName(boss) {
 }
 
 const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", earth: "Earth", basic: "Basic"};
+const defaultWarning = $("boss-warning").textContent;
+const bossWarnings = {
+  101096: "This selection includes only the dragon head. Attacks that need the separate arms may fail.",
+  101123: "This phase relies on a story script. Beth may stay idle or the fight may not end.",
+};
 const originalBoss = {id: 100142, name: "Evil Fairy", element: "dark"};
 
 function bossSprite(image, boss) {
@@ -144,6 +149,7 @@ function checkBoss() {
   const preview = choices.find(boss => boss.id === Number(radio?.value)) || current || originalBoss;
   const pending = preview !== current && preview !== originalBoss;
   const activeName = active ? (current ? bossName(current) : "Unavailable boss") : originalBoss.name;
+  $("boss-warning").textContent = bossWarnings[preview.id] || defaultWarning;
   $("boss-context").textContent = pending ? "Preview · Floor 40" : "Active · Floor 40 · Lv. " + selected.level;
   $("boss-title").textContent = pending ? bossName(preview) : activeName;
   $("boss-details").textContent = elements[preview.element]

@@ -187,10 +187,17 @@ class SoloDungeonTests(unittest.TestCase):
             return tower_levels.state(self.store.references)["customBoss"]["choices"]
 
         choices = gallery()
-        self.assertEqual(len(choices), 53)
+        self.assertEqual(len(choices), 75)
         self.assertEqual(
             Counter(entry["category"] for entry in choices),
-            {"Story": 18, "Tower": 12, "Expedition": 10, "Special": 7, "Collabs": 6},
+            {
+                "Story": 26,
+                "Tower": 22,
+                "Hero Towers": 4,
+                "Expedition": 10,
+                "Special": 7,
+                "Collabs": 6,
+            },
         )
         self.assertEqual(len({(entry["name"], entry["phase"]) for entry in choices}), len(choices))
         self.assertEqual(
@@ -207,6 +214,9 @@ class SoloDungeonTests(unittest.TestCase):
                 ("Plague Doctor", 3),
                 ("Oberon", 1),
                 ("Oberon", 2),
+                ("Dark Magician Beth", 1),
+                ("Dragon Beth", 2),
+                ("Dragon Beth", 3),
                 ("Hero Camilla", 2),
                 ("Clara", 1),
                 ("Clara", 2),
@@ -225,21 +235,29 @@ class SoloDungeonTests(unittest.TestCase):
                 dict(stage=tower_boss.STAGE, boss=monsters[-1]["Id"], revision=0),
             )
 
-    def test_baku_phases_use_different_skins_and_cache_entries(self):
+    def test_boss_previews_cache_skins_and_sheets_separately(self):
         cache = {}
 
         def render_once(path, variant, revision, render):
-            if variant not in cache:
-                cache[variant] = render()
-            return cache[variant]
+            key = (path, variant)
+            if key not in cache:
+                cache[key] = render()
+            return cache[key]
 
         with (
             patch.object(boss_art, "cached_art", side_effect=render_once),
-            patch.object(boss_art, "_render", side_effect=lambda path, skin: skin),
+            patch.object(boss_art, "_render", side_effect=lambda path, skin, sheet: skin or sheet),
             patch.object(Path, "stat"),
         ):
-            for ident, skin in ((104718, "boss_dreamer_phase1"), (104719, "boss_dreamer_phase2")):
-                self.assertEqual(boss_art.read(self.store.references, ident=ident), skin)
+            for ident, expected in (
+                (101096, "boss_invader_dragon"),
+                (101123, "boss_invader_dragon_main"),
+                (104718, "boss_dreamer_phase1"),
+                (104719, "boss_dreamer_phase2"),
+                (104319, "boss_symptom_enhanced"),
+                (103749, "qc_tanker_helmet"),
+            ):
+                self.assertEqual(boss_art.read(self.store.references, ident=ident), expected)
 
     def test_floor_40_boss_and_levels_restore_independently(self):
         floor = dict(
