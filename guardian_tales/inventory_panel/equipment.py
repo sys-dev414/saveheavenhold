@@ -14,6 +14,7 @@ TYPE_ICONS = {
     "all": "ic_filter_00",
     "inventory": "ic_inventory_00",
     "costume": "ic_wp_costume_00",
+    "hidden": "ic_shop_costume_package",
     "equipcostume": "ic_wp_costume_wp_00",
     "supercostume": "ic_wp_special_costume_00",
     "costume-pattern": "pattern_slot_costume_00",

@@ -1,6 +1,6 @@
   <main>
     <div class="title-row"><h1>Inventory</h1><span class="temporary">Game save · server.sqlite3</span></div>
-    <p id="access" class="save-access" role="status" hidden>To add costumes, close Guardian Tales and stop the game backend from the standalone dashboard.</p>
+    <p id="access" class="save-access" role="status" hidden>To edit costumes, close Guardian Tales and stop the game backend from the standalone dashboard.</p>
     <p id="message" role="status" hidden></p>
     <div class="workspace">
       <section class="inspector" aria-labelledby="details-title">
@@ -15,6 +15,7 @@
           <div id="holder" hidden></div>
           <footer class="inspector-actions" id="actions" hidden>
             <button type="button" class="apply-button" id="add" aria-describedby="name access" disabled>Add costume</button>
+            <button type="button" class="delete-copy-button" id="remove" aria-describedby="name access" hidden disabled>Remove costume</button>
           </footer>
         </div>
       </section>
@@ -27,6 +28,7 @@
         <div class="collection-body">
           <div class="rack">
             <label class="mobile-types">Category <select id="mobile-types"></select></label>
+            <p id="hidden-info" hidden>Experimental · These costumes are outside the current Global release. You can add or remove them one at a time.</p>
             <div class="tools">
               <label class="search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="search" aria-label="Search name, hero, equipment or ID" placeholder="Search name, hero, equipment or ID"></label>
               <label class="sort"><span id="target-type">Hero</span> <select id="bonus"></select></label>

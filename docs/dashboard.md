@@ -58,6 +58,10 @@ Open **Inventory → Costume** and choose **Hero Costume**, **Equipment Costume*
 
 Use **Missing** to find grayscale entries marked **+**. With the game backend stopped, confirm **Add costume** for one outfit or **Add all missing** for the selected category, including entries outside the current search and filters. New costumes are unequipped. The collection book checks the installed client version when determining which items and sets are available.
 
+**Hidden Costumes** lists experimental outfits outside the current Global release. The panel checks a reviewed list against the installed catalog, target and local artwork. A player confirmed that all 11 hero outfits and the Tea Cup gauntlet worked in the 3.58 Global client. Support can vary by client and game mode.
+
+Select one outfit and confirm **Add costume** to save an unequipped copy. Bulk actions never include hidden outfits. To undo an addition, select the owned outfit and confirm **Remove costume**. The panel unequips it, clears its references in saved presets and removes the copy without granting rewards. You can do this even if its artwork is missing. When an outfit becomes available in the regular catalog, the same copy appears in its normal category and the removal button disappears. These edits change only the local save.
+
 ### Merch
 
 The star count shows the current evolution. Merch with an original grade of 1★, 2★ or 3★ keeps its silver, blue or copper stars and matching band through every evolution.

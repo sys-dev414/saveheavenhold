@@ -6,5 +6,6 @@ collection({
     costume: "Hero Costume",
     equipcostume: "Equipment Costume",
     supercostume: "Illustration Costume",
+    hidden: "Hidden Costumes",
   },
 });

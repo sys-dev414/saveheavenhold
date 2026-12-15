@@ -12,7 +12,7 @@ from guardian_tales.modes.guild.raid_static import decode, records
 from .account_details import AccountEditor
 from .cards import CardInventory
 from .catalog import InventoryCatalog
-from .costumes import CostumeInventory
+from .costumes import CostumeInventory, HiddenCostumeRemoval
 from .equipment_grants import EquipmentGrants
 from .equipment_options import EquipmentOptionEditor
 from .hero_grants import HeroGrants
@@ -86,6 +86,7 @@ class InventoryApplication:
             "/api/game/account": self.account_editor.write,
             "/api/game/card/add": self.cards.write,
             "/api/game/costume/add": self.costumes.write,
+            "/api/game/costume/remove": HiddenCostumeRemoval(self.costumes).write,
             "/api/game/consumables": self.consumables.write,
             "/api/game/equipment": self.equipment.request,
             "/api/game/equipment/add": self.equipment_grants.write,

@@ -788,6 +788,143 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertEqual(stale.exception.code, 409)
         stale.exception.close()
 
+    def test_hidden_costumes_require_art_explicit_single_grants_and_leave_bulk_unchanged(self):
+        self.seed_wallet()
+        api = "/api/game/costume"
+        editor = self.server.inventory.costumes
+        assets = self.root / "resources/files/AssetBundles/Android/characters"
+        assets.mkdir(parents=True)
+        self.enterContext(patch.object(editor.catalog.refs, "directory", self.root / "reference"))
+        icon = self.enterContext(patch.object(editor.catalog, "icon", return_value=b"png"))
+        sprite = "cyborg_monk_swan"
+        hero = dict(
+            Id=10510,
+            Name=sprite,
+            Type="costume",
+            SpriteName={"default": sprite},
+            AssetName={"default": sprite},
+            TargetCharacterIds=[530],
+            VersionFrom={"KakaoGlobal": "v9.99"},
+        )
+        skin = dict(
+            Id=130292,
+            Name="gauntlet_tea_cup",
+            Type="equipcostume",
+            SpriteName={"default": "gauntlet_tea_cup"},
+            TargetWeaponType="gauntlet",
+            VersionFrom={"KakaoGlobal": "v9.99"},
+        )
+        editor.specs.update({10510: hero, 130292: skin, 10559: dict(hero, Id=10559)})
+
+        def hidden():
+            return {r["spec"] for r in self.call(api)["costumes"] if r.get("hidden")}
+
+        self.assertEqual(hidden(), {130292})
+        (assets / sprite).write_bytes(b"UnityFS\0")
+        self.assertEqual(hidden(), {10510, 130292})
+        icon.side_effect = FileNotFoundError
+        self.assertFalse(hidden())
+        icon.side_effect = None
+        version = self.call(api)["version"]
+        for extra, ids in (
+            ({}, [10510]),
+            ({"hidden": True}, [10510, 130292]),
+            ({"hidden": True}, [10001]),
+            ({"hidden": True}, [10559]),
+            ({"hidden": True}, [10004]),
+            ({"hidden": 1}, [10510]),
+        ):
+            with self.assertRaises(HTTPError) as invalid:
+                self.call(api + "/add", dict(version=version, specs=ids, **extra))
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
+        bulk = self.call(api + "/add", dict(version=version, specs=[10001, 10002]))
+        self.assertEqual(bulk["added"], 2)
+        self.assertFalse(any(c["owned"] for c in self.call(api)["costumes"] if c.get("hidden")))
+        body = dict(version=bulk["version"], specs=[10510], hidden=True)
+        hero["TargetCharacterIds"] = [999]
+        with self.assertRaises(HTTPError) as wrong_target:
+            self.call(api + "/add", body)
+        wrong_target.exception.close()
+        hero["TargetCharacterIds"] = [530]
+        result = self.call(api + "/add", body)
+        self.assertEqual(result["added"], 1)
+        body["version"] = result["version"]
+        with self.assertRaises(HTTPError) as duplicate:
+            self.call(api + "/add", body)
+        duplicate.exception.close()
+        hero.pop("VersionFrom")
+        rows = [c for c in self.call(api)["costumes"] if c["spec"] == 10510]
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["owned"])
+        self.assertFalse(rows[0].get("hidden"))
+        self.assertIsNone(rows[0]["hero"])
+
+    def test_hidden_costume_removal_recovers_equipped_copies_even_without_art(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        editor = self.server.inventory.costumes
+        api = "/api/game/costume"
+        for spec, kind, target in (
+            (10510, "costume", {"TargetCharacterIds": [530]}),
+            (130292, "equipcostume", {"TargetWeaponType": "gauntlet"}),
+        ):
+            editor.specs[spec] = dict(
+                Id=spec, Name="test", Type=kind, VersionFrom={"KakaoGlobal": "v9.99"}, **target
+            )
+        user["ItemMiscs"].extend(
+            dict(Id=i, ItemId=spec, Amount=1, Locked=False)
+            for i, spec in ((21, 10510), (22, 130292), (23, 10001), (24, 130001))
+        )
+        hero = dict(CharacterId=1, Costume=21, EquipCostumes={"1": 24, "7": 22})
+        user.update(TrainingSlots={}, Characters=[hero], ItemIdCounter=24)
+        party = {"Cas": 3, "Presets": [{"Characters": [hero]}]}
+        db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            raw = {"/preset/get-presets": {"value": {"UserPartyPreset2": party}}}
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+            db.execute("INSERT INTO imported_account VALUES(1,?)", (json.dumps(raw),))
+        listing = self.call(api)
+        hidden = {c["spec"]: c["hero"] for c in listing["costumes"] if c.get("hidden")}
+        self.assertEqual(hidden, {10510: 1, 130292: 1})
+        version = listing["version"]
+        for spec in (10001, 130001, 10004, True, [10510, 130292]):
+            with self.assertRaises(HTTPError) as invalid:
+                self.call(api + "/remove", dict(spec=spec, version=version))
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
+        body = dict(spec=10510, version=version)
+        with StateLock(self.root), self.assertRaises(HTTPError) as busy:
+            self.call(api + "/remove", body)
+        self.assertEqual(busy.exception.code, 423)
+        busy.exception.close()
+        user["ItemMiscs"][-4]["Locked"] = True
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        with self.assertRaises(HTTPError) as locked:
+            self.call(api + "/remove", body)
+        locked.exception.close()
+        self.assertEqual(editor.profile(db), profile)
+        self.assertEqual(preserved_read(db, "/preset/get-presets")["UserPartyPreset2"], party)
+        user["ItemMiscs"][-4]["Locked"] = False
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        result = self.call(api + "/remove", body)
+        with self.assertRaises(HTTPError) as stale:
+            self.call(api + "/remove", dict(spec=130292, version=version))
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        self.call(api + "/remove", dict(spec=130292, version=result["version"]))
+        hero["Costume"] = None
+        del hero["EquipCostumes"]["7"]
+        party["Cas"] += 2
+        user["Cas"] += 2
+        del user["ItemMiscs"][-4:-2]
+        self.assertEqual(editor.profile(db), profile)
+        self.assertEqual(preserved_read(db, "/preset/get-presets")["UserPartyPreset2"], party)
+        self.assertFalse(any(c.get("hidden") for c in self.call(api)["costumes"]))
+
     def test_merch_lists_each_owned_copy_with_its_own_level_and_holder(self):
         api = "/api/game/merch"
         self.assertEqual(self.call(api)["copies"], [])

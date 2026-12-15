@@ -27,6 +27,9 @@ class CollectibleInventory(GameSaveEditor):
         now = datetime.now(timezone.utc)
         return {i for i, spec in self.specs.items() if available_in_client(spec, self.version, now)}
 
+    def hidden_items(self, available, owned=()):
+        return set()
+
     def hero_name(self, ident):
         return self.catalog.equipment.hero_names.get(ident, f"Hero {ident}")
 
@@ -48,7 +51,9 @@ class CollectibleInventory(GameSaveEditor):
                 if item["Id"] in holders:
                     owned[ident] = holders[item["Id"]]
         entries = []
-        for ident in sorted(self.available()):
+        available = self.available()
+        hidden = self.hidden_items(available, owned)
+        for ident in sorted(available | hidden):
             spec = self.specs[ident]
             fallback = spec["Name"].removeprefix("orb_").replace("_", " ").title()
             hero = owned.get(ident)
@@ -59,19 +64,27 @@ class CollectibleInventory(GameSaveEditor):
                     owned=ident in owned,
                     hero=hero,
                     heroName=self.hero_name(hero) if hero else None,
+                    **({"hidden": True} if ident in hidden else {}),
                     **self.details(spec),
                 )
             )
         return {self.key: entries, "version": self.inventory_version(user), **self.status()}
 
     def apply_locked(self, db, body):
-        if not isinstance(body, dict) or body.keys() != {"version", "specs"}:
+        if not isinstance(body, dict) or body.keys() not in (
+            {"version", "specs"},
+            {"version", "specs", "hidden"},
+        ):
             raise ValueError("Select the missing items to add.")
         ids = body["specs"]
         if not isinstance(ids, list) or not ids or not all(integer(i, minimum=1) for i in ids):
             raise ValueError("Choose a missing item.")
         selected = set(ids)
         available = self.available()
+        if "hidden" in body:
+            if body["hidden"] is not True or len(ids) != 1:
+                raise ValueError("Add one hidden costume at a time.")
+            available = self.hidden_items(available)
         if len(selected) != len(ids) or not selected <= available:
             raise ValueError("Choose distinct items from the current catalog.")
         profile = self.profile(db)
