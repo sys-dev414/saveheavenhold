@@ -64,6 +64,10 @@ Colosseum attack teams use the shared `/preset/set-presets` and
 30 slots with IDs 600 through 629. A new team uses `Order=999` in the request
 and is placed after the highest saved Colosseum order. Applying or selecting
 the team stores its ID in `User.SelectedPresetId.ColosseumAttack`.
+Reordering keeps the attack positions attached to each team ID. Deleting a
+team removes its attack positions, including any imported layout, and leaves
+the saved defense intact. If the optional practice seed points to a deleted
+team and there is no saved defense, the lobby returns an empty opponent list.
 
 Ranking and Battle Record use parameterless reads and return empty local lists.
 Season Stats accepts integer `SeasonId`, integer `Tier`, and Boolean `IsAttack`
@@ -1006,11 +1010,21 @@ of these teams.
 | Resource Dungeons (Rift) | 1 | 100–101 | 2 | `UserPartyPreset2` |
 | Orbital Lift | 4 | 400–414 | 15 | `UserPartyPreset2` |
 | Normal, Heavenhold, Horizon and Hero Towers | 5 | 500–505 | 6 | `UserPartyPreset2` |
+| Colosseum attack | 6 | 600–629 | 30 | `UserPartyPreset2` |
 | Raid and Guild War | 7 and 18 | 700–729 | 30 | `UserPartyPreset2` |
 | Single Raid | 8 | 800–809 | 10 | `UserPartyPreset2` |
 | Solo Expedition | 9 | 900–919 | 20 | `UserMultiPartyPreset` |
+| Arena | 10 | 1000–1003 | 4 | `UserPartyPreset2` |
+| Death Match | 11 | 1100–1103 | 4 | `UserPartyPreset2` |
 | Dungeon Kingdom Arena | 13 | 1300–1306 | 7 | `UserPartyPreset2` |
+| Guild Scarecrow | 16 | 1600–1605 | 6 | `UserPartyPreset2` |
 | Tetis | 17 | 1700–1714 | 15 | `UserCharacterListPreset` |
+
+Arena and Death Match each have an independent roster of up to three heroes
+per preset. Both require three heroes to start practice. Guild Scarecrow and
+Colosseum attack accept up to four. The four editors support saving, selecting,
+reordering and deleting teams. Backend tests cover these operations and
+reconnecting. In-game verification of the new controls is pending.
 
 **Single-party slots.** Use `/preset/set-presets` for an existing definition
 or an unused slot with `Order=999`. Apply can save and select a populated team

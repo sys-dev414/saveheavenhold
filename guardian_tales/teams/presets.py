@@ -16,10 +16,13 @@ SELECTION_FIELDS = {
     600: "ColosseumAttack",
     700: "GuildRaidAndConquest",
     800: "SingleRaid",
+    1000: "Arena",
+    1100: "DeathMatch",
     1300: "GuildPunchKing",
+    1600: "ScareCrow",
     1700: "RogueChess",
 }
-# Pinned 3.57.0 EU constants: PresetCountS3[mode - 1].
+# Fixed slots use PresetCountS3[mode - 1].
 RIFT_PRESET_COUNT = 2
 ORBITAL_PRESET_TYPE = 4
 STOCK_ORBITAL_PRESET_COUNT = 5
@@ -28,7 +31,10 @@ TOWER_PRESET_COUNT = 6
 COLOSSEUM_PRESET_COUNT = 30
 RAID_PRESET_COUNT = 30
 SINGLE_RAID_PRESET_COUNT = 10
+ARENA_PRESET_COUNT = 4
+DEATH_MATCH_PRESET_COUNT = 4
 DKA_PRESET_COUNT = 7
+SCARECROW_PRESET_COUNT = 6
 EXPEDITION_PRESET_COUNT = 20
 TETIS_PRESET_COUNT = 15
 TETIS_ROSTER_SIZE = 8
@@ -38,10 +44,27 @@ FIXED_CREATION_COUNTS = {
     600: COLOSSEUM_PRESET_COUNT,
     700: RAID_PRESET_COUNT,
     800: SINGLE_RAID_PRESET_COUNT,
+    1000: ARENA_PRESET_COUNT,
+    1100: DEATH_MATCH_PRESET_COUNT,
     1300: DKA_PRESET_COUNT,
+    1600: SCARECROW_PRESET_COUNT,
     1700: TETIS_PRESET_COUNT,
 }
-LOCAL_PARTY_BASES = (100, 500, 800)
+LOCAL_PARTY_BASES = (100, 500, 600, 800, 1000, 1100, 1600)
+
+
+def roster_limit(base):
+    if base == 1700:
+        return TETIS_ROSTER_SIZE
+    return 3 if base in (1000, 1100) else 4
+
+
+def editable_slot(base, preset_id, character_list):
+    return (
+        base in SELECTION_FIELDS
+        and character_list == (base == 1700)
+        and not outside_fixed_slots(base, preset_id)
+    )
 
 
 def outside_fixed_slots(base, preset_id):
@@ -121,16 +144,16 @@ def validate_members(profile, characters, allow_empty=False, limit=4):
                 raise ValueError("Saved preset references unowned equipment")
 
 
-def owned_party_preset(db, profile, preset_id, character_list=False):
+def owned_party_preset(db, profile, preset_id, character_list=False, *, optional=False):
     base = preset_id // 100 * 100
     local = base in LOCAL_PARTY_BASES and not outside_fixed_slots(base, preset_id)
     group = current_group(db, character_list, allow_fresh=local)
     matches = [p for p in group["Presets"] if isinstance(p, dict) and p.get("Id") == preset_id]
+    if optional and (not matches or len(matches) == 1 and matches[0].get("Characters") == []):
+        return None
     if len(matches) != 1 or not integer(matches[0]["Id"], 1):
         raise ValueError("Saved party preset is missing or ambiguous")
-    validate_members(
-        profile, matches[0].get("Characters"), limit=TETIS_ROSTER_SIZE if character_list else 4
-    )
+    validate_members(profile, matches[0].get("Characters"), limit=roster_limit(base))
     return matches[0]
 
 
@@ -156,7 +179,9 @@ def choose_preset(user, preset_id, field, base):
     selected, revision = user.get("SelectedPresetId"), user.get("Cas")
     if not isinstance(selected, dict):
         raise ValueError("Invalid saved party selection")
-    current = selected.get(field, 0 if base in (100, 500, 600, 800, 900, 1300, 1700) else None)
+    current = selected.get(
+        field, 0 if base in LOCAL_PARTY_BASES or base in (900, 1300, 1700) else None
+    )
     if (
         not integer(current)
         or current != 0
@@ -329,8 +354,7 @@ def save_party(account, body, operation_id, character_list=False):
         raise ValueError("Save one party preset with a Boolean SetSelected")
     incoming = body[request_field]
     base = incoming["Id"] // 100 * 100
-    allowed = (1700,) if character_list else (100, 400, 500, 600, 700, 800, 1300)
-    if base not in allowed or outside_fixed_slots(base, incoming["Id"]):
+    if not editable_slot(base, incoming["Id"], character_list):
         raise ValueError("Use an available preset slot for this mode and preset type")
     encoded = json.dumps(body, sort_keys=True, separators=(",", ":"))
     previous = account.db.execute(
@@ -374,7 +398,7 @@ def save_party(account, body, operation_id, character_list=False):
     ):
         raise ValueError("Invalid preset name or unsupported preset reordering")
     characters = incoming["Characters"]
-    limit = TETIS_ROSTER_SIZE if character_list else 4
+    limit = roster_limit(base)
     if not isinstance(characters, list) or len(characters) > limit:
         raise ValueError("Preset exceeds the roster size for this mode")
     canonical = []
@@ -436,8 +460,7 @@ def delete_existing(account, body, operation_id, character_list=False):
     ):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
     base = body["PresetId"] // 100 * 100
-    allowed = (1700,) if character_list else (100, 400, 500, 700, 800, 1300)
-    if base not in allowed or outside_fixed_slots(base, body["PresetId"]):
+    if not editable_slot(base, body["PresetId"], character_list):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
     field = SELECTION_FIELDS[base]
     encoded = json.dumps(body, separators=(",", ":"))
@@ -474,7 +497,19 @@ def delete_existing(account, body, operation_id, character_list=False):
     group["Cas"] += 1
     with account.db:
         write_group(account.db, group, character_list)
-        if selected_changed:
+        profile_changed = selected_changed
+        if base == 600:
+            # Drop both attack layouts before this slot can be reused. Defense
+            # is a separate snapshot, even when it shares the preset ID.
+            account.db.execute(
+                "DELETE FROM colosseum_attack_formations WHERE preset_id=?", (body["PresetId"],)
+            )
+            formations = profile.get("UserColosseum", {}).get("Formations") or {}
+            key = str(body["PresetId"])
+            if key in formations:
+                del formations[key]
+                profile_changed = True
+        if profile_changed:
             account.db.execute(
                 "UPDATE local_account SET profile=? WHERE id=1",
                 (json.dumps(profile, separators=(",", ":")),),

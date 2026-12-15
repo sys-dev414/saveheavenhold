@@ -58,13 +58,15 @@ class ColosseumEntryTests(unittest.TestCase):
         user["SelectedPresetId"]["ColosseumAttack"] = 601
         self.preset = {
             "Id": 601,
+            "Order": 0,
             "Name": "Practice",
             "Characters": [
                 {"Id": user["Characters"][0]["Id"], "Weapon1": user["ItemWeapons"][0]["Id"]}
             ],
         }
         saved["startup_reads"]["/preset/get-presets"]["value"]["UserPartyPreset2"] = {
-            "Presets": [self.preset]
+            "Cas": 3,
+            "Presets": [self.preset],
         }
         with db:
             db.execute(
@@ -291,6 +293,34 @@ class ColosseumEntryTests(unittest.TestCase):
         with self.assertRaises(PacketError):
             self.call(SAVE_ATTACK_FORMATION, dict(body, PresetId=701), sequence_id=23)
         self.assertEqual(self.db.total_changes, before)
+
+    def test_deleted_practice_seed_does_not_block_the_lobby(self):
+        self.db.execute("PRAGMA query_only=OFF")
+        self.config.write_text('{"preset_id": 601}')
+        self.call("/preset/delete-preset", {"PresetId": 601}, 33)
+        self.assertEqual(self.call(OPPONENTS, None)["Opponents"], [])
+        self.assertIsNone(self.call(ENTRY, None)["UserColosseum"]["DefensePartyInfo"])
+
+    def test_reusing_attack_slot_clears_only_its_layout_and_preserves_defense(self):
+        self.db.execute("PRAGMA query_only=OFF")
+        profile = self.session.store.account.profile()
+        other = {"Id": 600, "Positions": [2, 0, 0, 0]}
+        profile["UserColosseum"] = {
+            "Formations": {"600": other, "601": {"Id": 601, "Positions": [1, 0, 0, 0]}}
+        }
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        self.call(SET_DEFENSE_PRESET, {"Preset": self.preset}, 30)
+        layout = {"PresetId": 601, "Positions": [3, 0, 0, 0]}
+        lobby = self.call(SAVE_ATTACK_FORMATION, layout, 31)["UserColosseum"]
+        self.assertEqual(lobby["Formations"]["601"]["Positions"], layout["Positions"])
+        self.call("/preset/delete-preset", {"PresetId": 601}, 32)
+        new = {"PartyPreset": dict(self.preset, Order=999, Name="New"), "SetSelected": True}
+        self.call("/preset/set-presets", new, 33)
+        self.call(SAVE_ATTACK_FORMATION, layout, 31)
+        current = self.call(ENTRY, None)["UserColosseum"]
+        self.assertEqual(current["Formations"], {"600": other})
+        self.assertEqual(current["DefensePartyInfo"], lobby["DefensePartyInfo"])
 
     def test_practice_opponent_uses_the_saved_preset_and_resolves_its_equipment(self):
         self.config.write_text('{"preset_id": 601}')

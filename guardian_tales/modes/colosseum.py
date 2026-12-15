@@ -102,7 +102,9 @@ def defense_state(account, profile):
         selected = profile["User"].get("SelectedPresetId", {}).get("ColosseumAttack", 0)
         if not selected:
             return None, False
-        preset = owned_party_preset(account.db, profile, selected)
+        preset = owned_party_preset(account.db, profile, selected, optional=True)
+        if preset is None:
+            return None, False
         return {
             "Preset": preset,
             "Formation": {"Id": 0, "Positions": list(DEFAULT_POSITIONS)},
@@ -115,7 +117,10 @@ def defense_state(account, profile):
         or config["preset_id"] >= 600 + COLOSSEUM_PRESET_COUNT
     ):
         raise ValueError("Configure one Colosseum attack preset ID for practice")
-    preset = owned_party_preset(account.db, profile, config["preset_id"])
+    preset = owned_party_preset(account.db, profile, config["preset_id"], optional=True)
+    if preset is None:
+        # The practice seed can refer to an attack slot the player deleted.
+        return None, False
     return {"Preset": preset, "Formation": {"Id": 0, "Positions": list(DEFAULT_POSITIONS)}}, True
 
 
@@ -250,7 +255,7 @@ def attack_formations(account, profile):
     if rows:
         sizes = {
             preset["Id"]: len(preset.get("Characters") or [])
-            for preset in current_group(account.db)["Presets"]
+            for preset in current_group(account.db, allow_fresh=True)["Presets"]
             if isinstance(preset, dict) and integer(preset.get("Id"))
         }
         for preset_id, encoded in rows:

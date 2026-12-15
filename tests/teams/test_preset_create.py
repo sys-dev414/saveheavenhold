@@ -7,6 +7,8 @@ import sqlite3
 import unittest
 
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
+from guardian_tales.modes import arena_practice, deathmatch_practice, multiplayer_rosters
+from guardian_tales.modes.guild import scarecrow
 from guardian_tales.modes.guild.raid_static import compress, digest, source_tables
 from guardian_tales.teams.presets import MAX_REVISION, current_group
 from tests.account.test_snapshots import request
@@ -214,6 +216,65 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
             deleted = self.call({"PresetId": ident}, "/preset/delete-preset", ident)
             self.assertEqual(deleted["User"]["SelectedPresetId"], dict(selected, Rift=remaining))
         self.assertEqual(deleted["UserPartyPreset2"]["Presets"], self.initial_group["Presets"][1:])
+
+    def test_practice_teams_are_independent_across_reorder_reconnect_and_delete(self):
+        profile = self.store.account.profile()
+        heroes = profile["User"]["Characters"]
+        heroes.extend(dict(heroes[0], Id=i, CharacterId=100 + i) for i in (2, 3, 4))
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        selected = profile["User"]["SelectedPresetId"]
+        for base, count, field, size in (
+            (1000, 4, "Arena", 3),
+            (1100, 4, "DeathMatch", 3),
+            (1600, 6, "ScareCrow", 4),
+            (600, 30, "ColosseumAttack", 4),
+        ):
+            with self.subTest(field=field):
+                last = base + count - 1
+                self.reject_without_writes(self.new_body(last + 1))
+                first = self.new_body(base)
+                members = first["PartyPreset"]["Characters"]
+                members.extend({"Id": i} for i in (2, 3, 4))
+                if size == 3:
+                    self.reject_without_writes(first)
+                    members.pop()
+                self.call(first, sequence=base)
+                self.call(self.new_body(last, selected=False), sequence=base + 1)
+                self.call({"PresetId": last}, "/preset/set-selected-preset", base + 2)
+                edit = self.body(base, selected=True)
+                edit["PartyPreset"]["Characters"].reverse()
+                self.call(edit, sequence=base + 3)
+                order = {"PresetType": base // 100, "Order": [1] + [0] * (count - 1)}
+                saved = self.call(order, "/preset/reorder-preset", base + 4)["UserPartyPreset2"]
+                self.assertEqual([r["Order"] for r in saved["Presets"][-2:]], [1, 0])
+                self.open_session(True)
+                self.assertEqual(self.call(first, sequence=base)["UserPartyPreset2"], saved)
+                current = self.store.account.profile()
+                selected[field] = base
+                self.assertEqual(current["User"]["SelectedPresetId"], selected)
+                account = self.store.account
+                if size == 3:
+                    mode = arena_practice if base == 1000 else deathmatch_practice
+                    party = multiplayer_rosters.host_party(current, mode.selected(account, current))
+                elif base == 1600:
+                    party = scarecrow.battle_user(account, current, base)
+                else:
+                    continue
+                self.assertEqual(party["Party"]["Characters"], list(range(size, 0, -1)))
+                self.assertEqual(party["Characters"][-1]["Weapon1"], 1)
+
+        for base, field in (
+            (1000, "Arena"),
+            (1100, "DeathMatch"),
+            (1600, "ScareCrow"),
+            (600, "ColosseumAttack"),
+        ):
+            deleted = self.call({"PresetId": base}, "/preset/delete-preset", base + 5)
+            selected[field] = 0
+            self.assertEqual(deleted["User"]["SelectedPresetId"], selected)
+            self.assertNotIn(base, [r["Id"] for r in deleted["UserPartyPreset2"]["Presets"]])
+        self.assertEqual(self.store.account.profile()["User"]["Characters"], heroes)
 
     def test_rift_slots_reject_invalid_teams_and_orders_without_writes(self):
         self.reject_without_writes(self.new_body(102))
