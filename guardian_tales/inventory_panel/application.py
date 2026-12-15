@@ -16,6 +16,7 @@ from .collectibles import HiddenCollectibleRemoval
 from .costumes import CostumeInventory
 from .equipment_grants import EquipmentGrants, HiddenEquipmentGrants
 from .equipment_options import EquipmentOptionEditor
+from .experimental_heroes import ExperimentalHeroes
 from .hero_grants import HeroGrants
 from .hero_portraits import HeroPortraits
 from .heroes import HeroEditor
@@ -55,6 +56,7 @@ class InventoryApplication:
         self.mastery = MasteryEditor(database, references)
         self.heroes = HeroEditor(database, self.catalog, tables, body)
         self.hero_grants = HeroGrants(self.heroes)
+        self.experimental_heroes = ExperimentalHeroes(self.heroes)
         self.account_editor = AccountEditor(database, references, self.catalog, tables)
         self.relics = RelicEditor(database, self.catalog, tables)
         self.merch = MerchInventory(database, self.catalog, tables)
@@ -77,6 +79,7 @@ class InventoryApplication:
             "/api/game/equipment/catalog": self.equipment_grants.info,
             "/api/game/heroes": self.heroes.info,
             "/api/game/heroes/catalog": self.hero_grants.info,
+            "/api/game/heroes/experimental": self.experimental_heroes.info,
             "/api/game/mastery": self.mastery.info,
             "/api/game/merch": self.merch.info,
             "/api/game/merch/catalog": self.merch.grants.info,
@@ -101,6 +104,7 @@ class InventoryApplication:
             "/api/game/mastery": self.mastery.write,
             "/api/game/heroes": self.heroes.write,
             "/api/game/heroes/add": self.hero_grants.write,
+            "/api/game/heroes/experimental": self.experimental_heroes.write,
             "/api/game/mastery/preview": self.mastery.preview,
             "/api/game/relics": self.relics.apply,
             "/api/game/relics/add": self.relic_grants.write,

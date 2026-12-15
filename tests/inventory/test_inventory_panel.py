@@ -1305,6 +1305,118 @@ class InventoryPanelTests(unittest.TestCase):
             current = self.call(api + "/catalog")
         self.assertEqual(current["heroes"], [])
 
+    def seed_experimental_heroes(self):
+        editor, profile = self.seed_recruitment_roster()
+        for spec, name, rank in (
+            (284, "knight_zaco_5", 4),
+            (287, "slime_knight", 1),
+            (288, "succubus_researcher_escort", 4),
+            (295, "super_gnome", 1),
+            (296, "super_gnome", 1),
+        ):
+            editor.specs[spec] = dict(
+                Id=spec,
+                OriginId=spec,
+                Name=name,
+                Rank=rank,
+                Playable=True,
+                SortingNumber=-1,
+                SummonCategory="None",
+                EvolveTo=0,
+                SpineAssetName={"default": "knight_zaco"},
+            )
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("ALTER TABLE imported_account ADD COLUMN startup_reads TEXT DEFAULT '{}'")
+        return editor, profile
+
+    def test_experimental_heroes_are_separate_and_reversible(self):
+        editor, profile = self.seed_experimental_heroes()
+        api = "/api/game/heroes/experimental"
+        catalog = self.call(api)
+        self.assertEqual([h["spec"] for h in catalog["heroes"]], [284, 287, 288, 295])
+        knight = catalog["heroes"][0]
+        self.assertEqual(
+            (knight["name"], knight["sprite"]), ("Knight Zaco", "/heroes/sprites/knight_zaco.png")
+        )
+        self.assertFalse(any(h["owned"] for h in catalog["heroes"]))
+        self.assertFalse(
+            any(h.get("experimental") for h in self.call("/api/game/heroes/catalog")["heroes"])
+        )
+        body = dict(spec=284, version=catalog["version"])
+        with self.assertRaises(HTTPError) as normal:
+            self.call("/api/game/heroes/add", body)
+        self.assertEqual(normal.exception.code, 400)
+        normal.exception.close()
+        add = dict(body, action="add")
+        with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+            self.call(api, add)
+        self.assertEqual(locked.exception.code, 423)
+        locked.exception.close()
+        self.assertEqual(self.call(api, add), {"id": 39, "spec": 284})
+        current = self.call(api)
+        self.assertTrue(current["heroes"][0]["owned"])
+        self.assertEqual(current["heroes"][0]["level"], 1)
+        remove = dict(action="remove", spec=284, id=39, version=current["version"])
+        for change, code in (
+            (add, 409),
+            (dict(add, version=current["version"]), 400),
+            (dict(remove, spec=2, id=27), 400),
+            (dict(remove, id=27), 400),
+            (dict(remove, id=True), 400),
+            (dict(remove, spec=287), 400),
+            (dict(add, spec=296), 400),
+        ):
+            with self.subTest(change=change), self.assertRaises(HTTPError) as rejected:
+                self.call(api, change)
+            self.assertEqual(rejected.exception.code, code)
+            rejected.exception.close()
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            saved = editor.profile(db)
+            hero = saved["User"]["Characters"][-1]
+            hero.update(Experience=200, Weapon1=saved["User"]["ItemWeapons"][0]["Id"])
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(saved),))
+        self.assertEqual(self.call(api, remove), {"removed": 39, "spec": 284})
+        profile["User"]["CharacterIdCounter"] = 39
+        profile["User"]["Cas"] += 2
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+        editor.specs[284]["Name"] = "another_form"
+        fresh = self.call(api)
+        self.assertNotIn(284, [h["spec"] for h in fresh["heroes"]])
+        with self.assertRaisesRegex(ValueError, "experimental"):
+            self.server.inventory.experimental_heroes.write(dict(add, version=fresh["version"]))
+
+    def test_experimental_removal_rechecks_assignments_without_editing_presets(self):
+        editor, profile = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        profile["User"]["Characters"].append(new_character(38, 287))
+        body = dict(action="remove", spec=287, id=38, version=panel.info()["version"])
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE multi_party_preset_state (id INTEGER PRIMARY KEY, value TEXT)")
+            group = {"Presets": [{"Id": 901, "Parties": [{"Characters": [{"Id": 38}]}]}]}
+            db.execute("INSERT INTO multi_party_preset_state VALUES (1,?)", (json.dumps(group),))
+        self.assertIn("#901", panel.info()["heroes"][1]["blocked"])
+        with self.assertRaisesRegex(ValueError, "#901"):
+            panel.write(body)
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            self.assertEqual(editor.profile(db), profile)
+            self.assertEqual(
+                json.loads(db.execute("SELECT value FROM multi_party_preset_state").fetchone()[0]),
+                group,
+            )
+            db.execute("DELETE FROM multi_party_preset_state")
+        for key, value, reason in (
+            ("Party", {"Characters": [38]}, "active party"),
+            ("TrainingSlots", {"1": {"CharacterId": 38}}, "Training Room"),
+            ("RepresentativeCharacterId", 38, "representative"),
+        ):
+            saved = dict(profile, User=dict(profile["User"], **{key: value}))
+            with closing(sqlite3.connect(editor.database)) as db, db:
+                db.execute("UPDATE local_account SET profile=?", (json.dumps(saved),))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, reason):
+                panel.write(body)
+
     def test_owned_hero_is_excluded_at_every_evolution_rank(self):
         editor, profile = self.seed_recruitment_roster()
         editor.specs[18] = dict(editor.specs[1], Id=18, Rank=5)

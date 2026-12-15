@@ -1,29 +1,43 @@
 import { $ } from "/inventory-dom.js";
 
-export function heroCatalog(json, heroTile, onAdded) {
+export function heroCatalog(json, heroTile, onChanged) {
   const dialog = $("hero-catalog"), grid = $("missing-heroes"), add = $("recruit-hero");
   const search = $("missing-search");
   const api = "/api/game/heroes";
   let candidates = [], selected = null, version = null, writable = false;
   let busy = false, generation = 0, message = "";
+  let experimental = false;
 
   function controls() {
-    add.disabled = busy || !writable || !version || !selected;
-    add.textContent = selected ? "Add " + selected.name.trim() : "Add to roster";
+    const removing = !!selected?.owned;
+    add.disabled = busy || !writable || !version || !selected || !!selected.blocked;
+    add.className = removing ? "delete-copy-button" : "apply-button";
+    add.textContent = selected ? (removing ? "Remove " : "Add ") + selected.name.trim()
+      : experimental ? "Select a hero" : "Add to roster";
     $("catalog-close").disabled = busy;
     grid.inert = busy;
     search.disabled = busy;
-    $("hero-catalog-status").textContent = message ||
-      (version && !candidates.length ? "No heroes left to add to this roster." :
+    $("hero-catalog-status").textContent = message || selected?.blocked ||
+      (version && !candidates.length ? (experimental ? "No supported special characters in this catalog." : "No heroes left to add to this roster.") :
         version && !grid.childElementCount ? "No missing heroes match this search." :
-        !writable ? "Close Guardian Tales and stop the backend to add a hero." : "");
+        !writable ? "Close Guardian Tales and stop the backend to edit the roster." : "");
   }
 
   function filter() {
     const query = search.value.trim().toLowerCase().replace(/^#/, "");
     const matches = candidates.filter(h => h.name.toLowerCase().includes(query) || String(h.spec).includes(query));
     if (!matches.includes(selected)) selected = null;
-    grid.replaceChildren(...matches.map(h => heroTile(h, h === selected, "Catalog #")));
+    grid.replaceChildren(...matches.map(h => {
+      const tile = heroTile({...h, id: h.spec}, h === selected, "Catalog #");
+      if (experimental) {
+        const status = h.owned ? "Owned" : "Missing";
+        tile.dataset.owned = String(h.owned);
+        tile.querySelector(".tile-level").textContent = status;
+        tile.title += " · " + status;
+        tile.setAttribute("aria-label", tile.title);
+      }
+      return tile;
+    }));
     grid.scrollTop = 0;
     controls();
   }
@@ -34,10 +48,10 @@ export function heroCatalog(json, heroTile, onAdded) {
     candidates = [];
     selected = version = null;
     grid.replaceChildren();
-    message = "Loading missing heroes…";
+    message = "Loading heroes…";
     controls();
     try {
-      const result = await json(api + "/catalog");
+      const result = await json(api + (experimental ? "/experimental" : "/catalog"));
       if (ticket !== generation || !dialog.open) return;
       candidates = result.heroes.sort((a, b) => a.name.localeCompare(b.name));
       version = result.version;
@@ -51,13 +65,20 @@ export function heroCatalog(json, heroTile, onAdded) {
     controls();
   }
 
-  $("open-hero-catalog").onclick = () => {
+  function openCatalog(special) {
     if (dialog.open || busy) return;
+    experimental = special;
+    dialog.classList.toggle("experimental", special);
+    $("hero-catalog-heading").textContent = special ? "Experimental heroes" : "Missing heroes";
+    $("experimental-warning").hidden = !special;
+    search.closest("label").hidden = special;
     search.value = "";
     dialog.showModal();
-    search.focus();
+    if (!special) search.focus();
     refresh();
-  };
+  }
+  $("open-hero-catalog").onclick = () => openCatalog(false);
+  $("open-experimental").onclick = () => openCatalog(true);
   $("catalog-close").onclick = () => dialog.close();
   dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
   grid.onclick = event => {
@@ -70,13 +91,22 @@ export function heroCatalog(json, heroTile, onAdded) {
   };
   add.onclick = async () => {
     if (add.disabled) return;
+    const body = {spec: selected.spec, version};
+    if (experimental) {
+      body.action = selected.owned ? "remove" : "add";
+      if (selected.owned) body.id = selected.id;
+      const prompt = selected.owned
+        ? "Remove " + selected.name + "? This deletes their progress without a refund. Equipment stays in your inventory."
+        : "Add " + selected.name + " at level 1? This experimental hero may behave unexpectedly in game.";
+      if (!window.confirm(prompt)) return;
+    }
     busy = true;
-    message = "Adding " + selected.name.trim() + "…";
+    message = (selected.owned ? "Removing " : "Adding ") + selected.name.trim() + "…";
     controls();
     try {
-      const result = await json(api + "/add", {spec: selected.spec, version});
+      const result = await json(api + (experimental ? "/experimental" : "/add"), body);
       dialog.close();
-      await onAdded(result.id);
+      await onChanged(result.id ?? null);
     } catch (error) {
       if (error.status === 409) {
         await refresh(true);

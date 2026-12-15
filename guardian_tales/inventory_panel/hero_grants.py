@@ -22,7 +22,7 @@ class HeroGrants(GameSaveEditor):
         super().__init__(editor.database)
         self.editor = editor
 
-    def missing_origins(self, user):
+    def owned_origins(self, user):
         specs = self.editor.specs
         origins = set()
         copy_ids = set()
@@ -45,7 +45,11 @@ class HeroGrants(GameSaveEditor):
         counter = user.get("CharacterIdCounter")
         if not integer(counter) or counter < max(copy_ids, default=0):
             raise ValueError("Invalid saved character counter.")
+        return origins
 
+    def missing_origins(self, user):
+        specs = self.editor.specs
+        origins = self.owned_origins(user)
         for alternatives in STORY_ALTERNATIVES:
             if origins.intersection(alternatives):
                 origins.update(alternatives)
@@ -88,12 +92,16 @@ class HeroGrants(GameSaveEditor):
             return 409, {"error": "The roster has changed."}
         if body["spec"] not in self.missing_origins(user):
             raise ValueError("Only a missing hero in its starting form can be added.")
+        return self.recruit(db, profile, body["spec"])
+
+    def recruit(self, db, profile, spec):
+        user = profile["User"]
         if AccountStore(db, self.editor.catalog.refs.directory, initialize=False).needs_prologue():
             raise ValueError("Complete the prologue before adding a hero.")
         if user["CharacterIdCounter"] == INT_MAX or user["Cas"] == MAX_REVISION:
             raise ValueError("The save has reached its hero ID or revision limit.")
         ident = user["CharacterIdCounter"] + 1
-        user["Characters"].append(new_character(ident, body["spec"]))
+        user["Characters"].append(new_character(ident, spec))
         user["CharacterIdCounter"] = ident
         save_profile(db, profile)
-        return 200, {"id": ident, "spec": body["spec"]}
+        return 200, {"id": ident, "spec": spec}

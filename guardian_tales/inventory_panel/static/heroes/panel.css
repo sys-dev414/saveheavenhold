@@ -22,6 +22,21 @@
 }
 :is(#tiles, #missing-heroes) .tile[aria-pressed="true"] { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
 #hero-catalog { width:min(700px, 94vw); }
+#open-experimental { margin-left:0; color:#ffdb8d; background:#393343; border-color:#967950; }
+#open-experimental:hover:enabled { background:#514048; }
+#hero-catalog.experimental { width:min(580px, 94vw); }
+#hero-catalog [hidden] { display:none; }
+#experimental-warning { margin:0; padding:9px 12px; border-left:3px solid var(--gold); background:#34313a; color:#ffe2ae; font-size:.86rem; line-height:1.45; }
+#hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#missing-heroes [data-owned="true"] .tile-level { background:#163f40; color:#9cf4d7; }
+#recruit-hero.delete-copy-button { padding:8px 14px; }
+@media (max-width:510px) {
+  #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .collection-bar { gap:6px; padding-inline:9px; }
+  .collection-bar::before { display:none; }
+  #roster-heading { width:100%; }
+  #open-hero-catalog { margin-left:0; }
+}
 #missing-heroes { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)); gap:8px; margin-top:10px; max-height:54dvh; overflow-y:auto; }
 #hero-catalog-status { font-size:.88rem; color:var(--muted); margin:10px 0 0; }
 #hero-catalog-status:empty { display:none; }

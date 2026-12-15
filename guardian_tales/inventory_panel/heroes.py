@@ -22,6 +22,7 @@ from guardian_tales.heroes import (
 from guardian_tales.heroes.characters import owned_character
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
+from .experimental_heroes import experimental_name
 from .game_save import GameSaveEditor
 
 ELEMENTS = {"None": "Basic", "Darkness": "Dark", "Ice": "Water"}
@@ -69,7 +70,10 @@ class HeroEditor(GameSaveEditor):
         sprite = spec.get("SpriteName") or spec.get("Name")
         model = (spec.get("SpineAssetName") or {}).get("default", "")
         fallback = model.rsplit(":", 1)[-1].rsplit("#", 1)[-1]
-        name = self.catalog.equipment.hero_names.get(spec_id)
+        experimental = experimental_name(spec)
+        if experimental and not spec.get("SpriteName"):
+            sprite = fallback
+        name = experimental or self.catalog.equipment.hero_names.get(spec_id)
         name = (
             name
             or str(spec.get("PortraitAssetName") or spec.get("Class") or f"Hero {spec_id}")
@@ -80,6 +84,7 @@ class HeroEditor(GameSaveEditor):
             "id": hero["Id"],
             "spec": spec_id,
             "name": name,
+            **({"experimental": True} if experimental else {}),
             "sprite": f"/heroes/sprites/{sprite}.png" if sprite else None,
             "spriteFallback": (
                 f"/heroes/sprites/{fallback}.png" if fallback and fallback != sprite else None

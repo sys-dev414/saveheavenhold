@@ -38,6 +38,7 @@ function updateAccess(allowed) {
   $("reset-confirm").disabled = $("hero-reset").disabled || !pendingReset;
   $("reset-access").hidden = writable;
   $("open-hero-catalog").disabled = applying;
+  $("open-experimental").disabled = applying;
   recruits.setWritable(writable);
 }
 
@@ -66,6 +67,7 @@ function sprite(hero, className) {
 }
 
 function rarityLabel(hero) {
+  if (hero.experimental) return "Experimental";
   switch (hero.starStyle) {
     case "collab": return hero.form ? "Collaboration " + hero.form : "Collaboration";
     case "promote_silver": return hero.form === "Myth" ? "Ascended Myth" : "Ascended";
