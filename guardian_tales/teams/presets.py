@@ -10,6 +10,7 @@ from guardian_tales.modes.guild.raid_static import source_tables
 GEAR_FIELDS = ("Weapon1", "Weapon2", "Accessory", "Orb1", "Orb2", "Merch", "Relic")
 MAX_REVISION = 0x7FFFFFFFFFFFFFFF
 SELECTION_FIELDS = {
+    100: "Rift",
     400: "InfiniteTower",
     500: "Tower",
     600: "ColosseumAttack",
@@ -19,6 +20,7 @@ SELECTION_FIELDS = {
     1700: "RogueChess",
 }
 # Pinned 3.57.0 EU constants: PresetCountS3[mode - 1].
+RIFT_PRESET_COUNT = 2
 ORBITAL_PRESET_TYPE = 4
 STOCK_ORBITAL_PRESET_COUNT = 5
 ORBITAL_PRESET_COUNT = 15
@@ -31,6 +33,7 @@ EXPEDITION_PRESET_COUNT = 20
 TETIS_PRESET_COUNT = 15
 TETIS_ROSTER_SIZE = 8
 FIXED_CREATION_COUNTS = {
+    100: RIFT_PRESET_COUNT,
     500: TOWER_PRESET_COUNT,
     600: COLOSSEUM_PRESET_COUNT,
     700: RAID_PRESET_COUNT,
@@ -38,7 +41,7 @@ FIXED_CREATION_COUNTS = {
     1300: DKA_PRESET_COUNT,
     1700: TETIS_PRESET_COUNT,
 }
-LOCAL_PARTY_BASES = (500, 800)
+LOCAL_PARTY_BASES = (100, 500, 800)
 
 
 def outside_fixed_slots(base, preset_id):
@@ -153,7 +156,7 @@ def choose_preset(user, preset_id, field, base):
     selected, revision = user.get("SelectedPresetId"), user.get("Cas")
     if not isinstance(selected, dict):
         raise ValueError("Invalid saved party selection")
-    current = selected.get(field, 0 if base in (500, 600, 800, 900, 1300, 1700) else None)
+    current = selected.get(field, 0 if base in (100, 500, 600, 800, 900, 1300, 1700) else None)
     if (
         not integer(current)
         or current != 0
@@ -326,7 +329,7 @@ def save_party(account, body, operation_id, character_list=False):
         raise ValueError("Save one party preset with a Boolean SetSelected")
     incoming = body[request_field]
     base = incoming["Id"] // 100 * 100
-    allowed = (1700,) if character_list else (400, 500, 600, 700, 800, 1300)
+    allowed = (1700,) if character_list else (100, 400, 500, 600, 700, 800, 1300)
     if base not in allowed or outside_fixed_slots(base, incoming["Id"]):
         raise ValueError("Use an available preset slot for this mode and preset type")
     encoded = json.dumps(body, sort_keys=True, separators=(",", ":"))
@@ -433,7 +436,7 @@ def delete_existing(account, body, operation_id, character_list=False):
     ):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
     base = body["PresetId"] // 100 * 100
-    allowed = (1700,) if character_list else (400, 500, 700, 800, 1300)
+    allowed = (1700,) if character_list else (100, 400, 500, 700, 800, 1300)
     if base not in allowed or outside_fixed_slots(base, body["PresetId"]):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
     field = SELECTION_FIELDS[base]

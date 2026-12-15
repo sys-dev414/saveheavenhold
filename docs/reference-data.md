@@ -1003,6 +1003,7 @@ of these teams.
 
 | Mode | Type | Saved IDs | Positions in `Order` | Resource |
 | --- | ---: | --- | ---: | --- |
+| Resource Dungeons (Rift) | 1 | 100–101 | 2 | `UserPartyPreset2` |
 | Orbital Lift | 4 | 400–414 | 15 | `UserPartyPreset2` |
 | Normal, Heavenhold, Horizon and Hero Towers | 5 | 500–505 | 6 | `UserPartyPreset2` |
 | Raid and Guild War | 7 and 18 | 700–729 | 30 | `UserPartyPreset2` |
@@ -1013,7 +1014,9 @@ of these teams.
 
 **Single-party slots.** Use `/preset/set-presets` for an existing definition
 or an unused slot with `Order=999`. Apply can save and select a populated team
-in one request. Tower teams share `User.SelectedPresetId.Tower`. Orbital Lift
+in one request. Resource Dungeons share two Rift slots, matching
+`PresetCountS3[0]` on Global 3.58. Selecting a team updates
+`User.SelectedPresetId.Rift` independently of `EventRift`. Tower teams share `User.SelectedPresetId.Tower`. Orbital Lift
 uses `InfiniteTower`. A change to one leaves the other intact.
 
 `/preset/delete-preset` accepts an integer `PresetId` for one unambiguous

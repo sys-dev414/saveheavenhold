@@ -9,6 +9,7 @@ from .presets import (
     MAX_REVISION,
     ORBITAL_PRESET_TYPE,
     RAID_PRESET_COUNT,
+    RIFT_PRESET_COUNT,
     SINGLE_RAID_PRESET_COUNT,
     STOCK_ORBITAL_PRESET_COUNT,
     TETIS_PRESET_COUNT,
@@ -23,6 +24,7 @@ ROUTE = "/preset/reorder-preset"
 # Native PresetCount/GetBasePresetId map Guild War (18) to Raid (7),
 # including its slot count. Tetis has a separate 15-slot character-list roster.
 SLOT_COUNTS = {
+    1: RIFT_PRESET_COUNT,
     ORBITAL_PRESET_TYPE: STOCK_ORBITAL_PRESET_COUNT,
     5: TOWER_PRESET_COUNT,
     7: RAID_PRESET_COUNT,

@@ -193,7 +193,7 @@ class PresetEditTests(PresetFixture, unittest.TestCase):
             dict(body, User={}),
         ]
         for field, value in (
-            ("Id", 101),
+            ("Id", 102),
             ("Id", 499),
             ("Order", 99),
             ("Order", True),

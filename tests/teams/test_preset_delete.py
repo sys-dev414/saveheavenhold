@@ -340,7 +340,7 @@ class PresetDeleteTests(unittest.TestCase):
             [],
             {"presetId": 402},
             {"PresetId": 402, "User": {}},
-            *({"PresetId": value} for value in (True, "402", 402.0, 0, -1, 101, 499, 500)),
+            *({"PresetId": value} for value in (True, "402", 402.0, 0, -1, 102, 499, 500)),
         ):
             with self.subTest(body=body):
                 self.reject_without_writes(body)

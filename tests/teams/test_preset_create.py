@@ -186,6 +186,57 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
                 self.assertEqual(response["User"]["SelectedPresetId"], selected)
                 self.assertEqual(response["UserPartyPreset2"]["Presets"][-1]["Id"], ident)
 
+    def test_rift_teams_round_trip_without_changing_other_modes(self):
+        profile = self.store.account.profile()
+        selected = profile["User"]["SelectedPresetId"]
+        selected["EventRift"] = 300
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+        first = self.new_body(100)
+        saved = self.call(first)
+        self.assertEqual(saved["User"]["SelectedPresetId"], dict(selected, Rift=100))
+        edit = self.body(101)
+        edit["PartyPreset"]["Name"] = "Resources"
+        self.call(edit, sequence=32)
+        chosen = self.call({"PresetId": 101}, "/preset/set-selected-preset", 33)
+        self.assertEqual(chosen["User"]["SelectedPresetId"], selected)
+        order = {"PresetType": 1, "Order": [0, 1]}
+        result = self.call(order, "/preset/reorder-preset", 34)["UserPartyPreset2"]
+        expected = saved["UserPartyPreset2"]["Presets"]
+        expected[0].update(Name="Resources", Order=1)
+        expected[-1]["Order"] = 0
+        self.assertEqual(result["Presets"], expected)
+        self.open_session(True)
+        typed = self.call({"PresetType": 1}, "/preset/get-presets-from-type", 35)
+        self.assertEqual(typed["UserPartyPreset2"], result)
+        self.assertEqual(self.call(first)["UserPartyPreset2"], result)
+        for ident, remaining in ((100, 101), (101, 0)):
+            deleted = self.call({"PresetId": ident}, "/preset/delete-preset", ident)
+            self.assertEqual(deleted["User"]["SelectedPresetId"], dict(selected, Rift=remaining))
+        self.assertEqual(deleted["UserPartyPreset2"]["Presets"], self.initial_group["Presets"][1:])
+
+    def test_rift_slots_reject_invalid_teams_and_orders_without_writes(self):
+        self.reject_without_writes(self.new_body(102))
+        invalid = self.new_body(100)
+        invalid["PartyPreset"]["Characters"][0]["Weapon1"] = 999
+        self.reject_without_writes(invalid)
+        for order in ([0], [0, 0, 0], [0, 1]):
+            self.reject_without_writes({"PresetType": 1, "Order": order}, "/preset/reorder-preset")
+
+    def test_rift_allows_the_first_team_after_the_prologue_without_an_import(self):
+        body = self.new_body(100)
+        profile = self.store.account.profile()
+        del profile["User"]["SelectedPresetId"]["Rift"]
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+            self.db.execute("DELETE FROM imported_account")
+        self.reject_without_writes(body)
+        with self.db:
+            self.db.execute("INSERT INTO prologue_selection VALUES(1, 'Test', '{}')")
+        saved = self.call(body)
+        self.assertEqual(saved["User"]["SelectedPresetId"]["Rift"], 100)
+        self.assertEqual([p["Id"] for p in saved["UserPartyPreset2"]["Presets"]], [100])
+
     def test_tower_slots_save_select_reorder_reconnect_and_delete_independently(self):
         self.catalog.unlink()
         selected = self.store.account.profile()["User"]["SelectedPresetId"].copy()

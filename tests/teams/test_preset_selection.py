@@ -141,7 +141,7 @@ class PresetSelectionTests(unittest.TestCase):
             {"PresetId": True},
             {"PresetId": "402"},
             {"PresetId": 0},
-            {"PresetId": 101},
+            {"PresetId": 102},
             {"PresetId": 499},
             {"PresetId": 500},
             {"PresetId": 402, "PresetType": "InfiniteTower"},
