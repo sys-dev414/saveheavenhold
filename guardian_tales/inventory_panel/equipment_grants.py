@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Add individual, standard player equipment from the installed client catalog."""
+"""Separate regular and experimental equipment grants from the installed client catalog."""
 
 import json
 from datetime import datetime, timezone
@@ -66,6 +66,7 @@ def equipment_space_available(user, base_capacity, hammers):
 
 class EquipmentGrants(CatalogGrants):
     inventory = "ItemWeapons"
+    variants = staticmethod(standard_variants)
 
     def __init__(self, database, catalog, native_specs, tables, rules):
         super().__init__(database)
@@ -74,7 +75,7 @@ class EquipmentGrants(CatalogGrants):
         self.hammers = {i for i, s in catalog.specs.items() if s.get("Type") in HAMMERS}
         constants = json.loads(tables["constants"][1]) if "constants" in tables else {}
         self.base_capacity = constants.get("DefaultInventoryLimit")
-        for spec in standard_variants(native_specs, catalog):
+        for spec in self.variants(native_specs, catalog):
             ident = spec["Id"]
             if rules.get(ident) is None and not (
                 spec.get("MinOptions") == spec.get("MaxOptions") == 0 and not spec.get("Options")
@@ -97,3 +98,106 @@ class EquipmentGrants(CatalogGrants):
         rules = self.rules.get(item["ItemId"])
         if rules:
             item["Options"] = roll_new_options(rules)
+
+
+# Only the reviewed Global 3.58 variants. Unlisted tutorial, NPC and future gear stays out.
+HIDDEN_EQUIPMENT = {
+    9010110: "master_sword_normal",
+    9010120: "legend_sword_normal",
+    9010130: "basic_sword_normal",
+    9010273: "magma_sword_legend",
+    9010274: "magma_sword_epic",
+    9019024: "xmas_pickaxe_bronze_epic",
+    9019034: "xmas_pickaxe_silver_epic",
+    9019044: "xmas_pickaxe_gold_epic",
+    9020060: "wing_sword_normal",
+    9020100: "oni_twohand_club_normal",
+    9020223: "lava_twohand_sword_legend",
+    9020224: "lava_twohand_sword_epic",
+    9020403: "cwp_viking_legend",
+    9020404: "cwp_viking_epic",
+    9030090: "laser_cannon_normal",
+    9060051: "frost_crystal_staff_rare",
+    9060052: "frost_crystal_staff_unique",
+    9060053: "frost_crystal_staff_legend",
+    9060062: "icy_crown_staff_unique",
+    9060063: "icy_crown_staff_legend",
+    9060064: "icy_crown_staff_epic",
+    9060103: "blizzard_wing_staff_legend",
+    9060104: "blizzard_wing_staff_epic",
+    9060110: "druid_staff_normal",
+    9060111: "druid_staff_rare",
+    9060112: "druid_staff_unique",
+    9060213: "flame_blessing_staff_legend",
+    9060214: "flame_blessing_staff_epic",
+    9060270: "foxfire_staff_normal",
+    9060271: "foxfire_staff_rare",
+    9060272: "foxfire_staff_unique",
+    9070183: "dark_dragon_claw_gauntlet_legend",
+    9070184: "dark_dragon_claw_gauntlet_epic",
+    9080110: "basic_shield_normal",
+    9080183: "boss_invader_shield_legend",
+    9080184: "boss_invader_shield_epic",
+    9089044: "beer_2_epic",
+    9100233: "harvester_claw_legend",
+    9100234: "harvester_claw_epic",
+    9110213: "gladiator_necklace_accessory_legend",
+    9110214: "gladiator_necklace_accessory_epic",
+}
+
+
+class HiddenEquipmentGrants(EquipmentGrants):
+    unique = True
+
+    @staticmethod
+    def variants(native, catalog):
+        for ident, name in HIDDEN_EQUIPMENT.items():
+            spec = native.get(ident)
+            if (
+                spec
+                and spec.get("Name") == name
+                and spec.get("Type") == "weapon"
+                and spec.get("WeaponType") in LIMIT_BREAK_TYPES
+                and spec.get("SortingNumber") == -1
+                and spec.get("Summonable") is False
+                and spec.get("Limited") is False
+                and spec == catalog.specs.get(ident)
+            ):
+                yield spec
+
+    def __init__(self, database, catalog, native_specs, tables, rules):
+        super().__init__(database, catalog, native_specs, tables, rules)
+        self.catalog = catalog
+        self.artwork = set()
+        for ident, entry in self.items.items():
+            spec = native_specs[ident]
+            entry["stats"] = {
+                key: round(value, 2)
+                for key, value in spec.items()
+                if (key.endswith("Damage") or key == "Defense")
+                and isinstance(value, (int, float))
+                and value > 0
+            }
+            entry["skill"] = spec.get("SuperBattleAction")
+
+    def has_artwork(self, ident):
+        if ident not in self.artwork:
+            try:
+                self.catalog.icon(ident)
+            except (OSError, KeyError, ValueError):
+                return False
+            self.artwork.add(ident)
+        return True
+
+    def listing(self, owned):
+        # A missing icon must never prevent removal of a previously granted copy.
+        return [
+            entry
+            for ident, entry in self.items.items()
+            if ident in owned or self.has_artwork(ident)
+        ]
+
+    def initialize_copy(self, item):
+        if not self.has_artwork(item["ItemId"]):
+            raise ValueError("This item is missing its installed artwork.")
+        super().initialize_copy(item)

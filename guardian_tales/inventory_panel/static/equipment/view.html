@@ -18,6 +18,12 @@
           </div>
           <div class="item-info">
             <dl id="facts" class="inspector-facts"></dl>
+            <section id="hidden-actions" class="inspector-editor" hidden>
+              <h4>Experimental equipment</h4>
+              <p>These items may cause errors in some game modes. You can remove a copy here even if the game won’t open.</p>
+              <p id="hidden-capacity" hidden>Free an equipment slot to add this item.</p>
+              <button type="button" class="apply-button" id="hidden-action" aria-describedby="equipment-access" disabled></button>
+            </section>
             <button type="button" id="lock" hidden></button>
             <form class="inspector-editor" id="hammer-editor" hidden></form>
             <section id="option-editor" class="inspector-editor" hidden aria-label="Equipment options">
@@ -53,6 +59,9 @@
       </section>
       <section class="collection" aria-labelledby="collection-heading">
         <header class="collection-bar"><h2 id="collection-heading">Equipment</h2>
+          <select id="hidden-filter" aria-label="Hidden equipment ownership" hidden>
+            <option value="all">All variants</option><option value="owned">Owned</option><option value="missing">Missing</option>
+          </select>
           <button type="button" id="bulk-toggle" aria-pressed="false" aria-controls="bulk-toolbar" hidden>Select items</button>
           <button type="button" id="open-equipment-catalog" class="open-item-catalog" aria-haspopup="dialog" hidden disabled>Add equipment</button>
         </header>

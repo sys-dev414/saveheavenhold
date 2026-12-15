@@ -14,7 +14,7 @@ from .cards import CardInventory
 from .catalog import InventoryCatalog
 from .collectibles import HiddenCollectibleRemoval
 from .costumes import CostumeInventory
-from .equipment_grants import EquipmentGrants
+from .equipment_grants import EquipmentGrants, HiddenEquipmentGrants
 from .equipment_options import EquipmentOptionEditor
 from .hero_grants import HeroGrants
 from .hero_portraits import HeroPortraits
@@ -63,6 +63,9 @@ class InventoryApplication:
         self.equipment_grants = EquipmentGrants(
             database, self.catalog, native_specs, tables, self.equipment.specs
         )
+        self.hidden_equipment = HiddenEquipmentGrants(
+            database, self.catalog, native_specs, tables, self.equipment.specs
+        )
         self.consumables = StackQuantityEditor(database, self.catalog, CONSUMABLES)
         self.listings = {
             "/api/inventory": self.preview_listing,
@@ -70,7 +73,7 @@ class InventoryApplication:
             "/api/game/card": self.cards.info,
             "/api/game/costume": self.costumes.info,
             "/api/game/consumables": self.consumables.info,
-            "/api/game/equipment": self.equipment.info,
+            "/api/game/equipment": partial(self.equipment.info, self.hidden_equipment),
             "/api/game/equipment/catalog": self.equipment_grants.info,
             "/api/game/heroes": self.heroes.info,
             "/api/game/heroes/catalog": self.hero_grants.info,
@@ -92,6 +95,7 @@ class InventoryApplication:
             "/api/game/consumables": self.consumables.write,
             "/api/game/equipment": self.equipment.request,
             "/api/game/equipment/add": self.equipment_grants.write,
+            "/api/game/equipment/hidden/add": self.hidden_equipment.write,
             "/api/game/equipment/roll": partial(self.equipment.request, roll=True),
             "/api/game/equipment/hammers": self.equipment.hammers.write,
             "/api/game/mastery": self.mastery.write,

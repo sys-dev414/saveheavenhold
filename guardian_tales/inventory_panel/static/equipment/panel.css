@@ -129,3 +129,14 @@
   border-top: 1px solid var(--line);
   border-radius: 0 0 5px 5px;
 }
+.types .type-button[data-type="hidden"] { color: #ffe2a6; }
+.types .type-button[data-type="hidden"][aria-pressed=true] { background: #57432b; }
+#hidden-actions { gap: 10px; padding-bottom: 16px; }
+#hidden-actions h4 { color: var(--gold); }
+#hidden-actions p { line-height: 1.45; color: var(--muted); font-size: .83rem; margin: 0 0 4px; }
+#hidden-action { width: 100%; min-height: 38px; }
+#hidden-action.remove { border: 1px solid #d98483; color: #ffcecb; background: #502e39; }
+#hidden-filter { width: auto; margin-left: auto; border: 1px solid #455b75; border-radius: 5px; font-size: .83rem; }
+.tile.missing .tile-art { opacity: .7; filter: saturate(.55); }
+.tile.missing .tile-header { color: var(--gold); font-weight: 800; font-size: 1rem; }
+#facts .skill { grid-column: 1 / -1; }

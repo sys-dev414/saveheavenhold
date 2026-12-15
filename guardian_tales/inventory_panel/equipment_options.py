@@ -224,7 +224,7 @@ class EquipmentOptionEditor(GameSaveEditor):
         }
         self.specs = {i: rules_for(s, self.effects) for i, s in weapons.items()}
 
-    def info(self):
+    def info(self, hidden_grants):
         with self.reader() as db:
             user = self.profile(db)["User"]
             pending = self.pending_items(db, "weapon_option_proposals")
@@ -261,6 +261,8 @@ class EquipmentOptionEditor(GameSaveEditor):
             )
         return dict(
             rows=rows,
+            hiddenEquipment=hidden_grants.listing(used),
+            spaceAvailable=hidden_grants.space_available(user),
             hammers=self.hammers.rows(user),
             specs=used,
             effects=self.effects,

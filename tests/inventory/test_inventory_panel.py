@@ -311,6 +311,41 @@ def prepare_inventory(root):
         ]
     )
     sword["EvolveTo"] = {"Default": 50, "KakaoGlobal": 56}
+    hidden = dict(
+        Type="weapon",
+        WeaponType="onehandsword",
+        Rarity=0,
+        OriginRarity=0,
+        SortingNumber=-1,
+        Summonable=False,
+        Limited=False,
+        MinOptions=0,
+        MaxOptions=0,
+    )
+    catalog["items"].extend(
+        [
+            dict(
+                hidden,
+                Id=9010110,
+                Name="master_sword_normal",
+                Damage=8333.333,
+                SuperBattleAction="SuperLaser:MasterBladeBeam",
+            ),
+            dict(
+                hidden,
+                Id=9010274,
+                Name="magma_sword_epic",
+                Rarity=4,
+                OriginRarity=3,
+                Options=[pool],
+                MinOptions=1,
+                MaxOptions=1,
+            ),
+            dict(hidden, Id=9010120, Name="changed_name"),
+            dict(hidden, Id=9010130, Name="basic_sword_normal", SortingNumber=1, Summonable=True),
+            dict(hidden, Id=9010999, Name="unreviewed_internal"),
+        ]
+    )
     relic = next(item for item in catalog["items"] if item["Id"] == 4)
     catalog["items"].extend(
         [
@@ -1690,10 +1725,89 @@ class InventoryPanelTests(unittest.TestCase):
         for field in ("ItemWeapons", "ItemStackables", "Assets", "Characters"):
             self.assertEqual(user[field], original[field])
 
+    def test_hidden_equipment_grants_only_reviewed_missing_variants(self):
+        self.seed_wallet()
+        api = "/api/game/equipment"
+        editor = self.server.inventory.hidden_equipment
+        self.assertEqual(self.call(api)["hiddenEquipment"], [])
+        version = self.call(api)["inventoryVersion"]
+        payload = dict(version=version, spec=9010110)
+        path = api + "/hidden/add"
+        with self.assertRaises(HTTPError) as missing:
+            self.call(path, payload)
+        self.assertEqual(missing.exception.code, 400)
+        missing.exception.close()
+        self.enterContext(patch.object(editor.catalog, "icon", return_value=b"png"))
+        listing = self.call(api)
+        self.assertEqual([r["spec"] for r in listing["hiddenEquipment"]], [9010110, 9010274])
+        blade = listing["hiddenEquipment"][0]
+        self.assertEqual(blade["stats"], {"Damage": 8333.33})
+        self.assertEqual(blade["skill"], "SuperLaser:MasterBladeBeam")
+        for route, spec in [
+            (api + "/add", 9010110),
+            (path, 3),
+            (path, 9010120),
+            (path, 9010130),
+            (path, 9010999),
+        ]:
+            with self.subTest(spec=spec), self.assertRaises(HTTPError) as invalid:
+                self.call(route, dict(payload, spec=spec))
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
+        with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+            self.call(path, payload)
+        self.assertEqual(locked.exception.code, 423)
+        locked.exception.close()
+        self.assertEqual(self.call(path, payload), dict(id=21, spec=9010110))
+        with self.assertRaises(HTTPError) as stale:
+            self.call(path, payload)
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        payload["version"] = self.call(api)["inventoryVersion"]
+        with self.assertRaises(HTTPError) as duplicate:
+            self.call(path, payload)
+        self.assertEqual(duplicate.exception.code, 400)
+        duplicate.exception.close()
+        self.call(path, dict(payload, spec=9010274))
+        listing = self.call(api)
+        self.assertFalse(listing["spaceAvailable"])
+        self.assertEqual(listing["rows"][-2]["options"], [])
+        self.assertEqual(listing["rows"][-1]["options"][0]["OptionId"], 7)
+
+    def test_hidden_equipment_removal_keeps_regular_gear_and_survives_missing_art(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user.update(
+            TrainingSlots={"2": {"ItemId": 21}},
+            ItemIdCounter=21,
+            Characters=[dict(Id=1, Weapon1=21, Weapon2=15)],
+        )
+        original = list(user["ItemWeapons"])
+        user["ItemWeapons"].append(dict(Id=21, ItemId=9010110, Amount=1, Locked=True, Experience=0))
+        db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+        api = "/api/game/equipment"
+        listing = self.call(api)
+        self.assertEqual([r["spec"] for r in listing["hiddenEquipment"]], [9010110])
+        body = dict(version=listing["inventoryVersion"], id=21, spec=9010110)
+        with self.assertRaises(HTTPError) as wrong:
+            self.call(api + "/force-delete", dict(body, id=15))
+        self.assertEqual(wrong.exception.code, 400)
+        wrong.exception.close()
+        self.call(api + "/force-delete", body)
+        saved = json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0])["User"]
+        self.assertEqual(saved["ItemWeapons"], original)
+        self.assertEqual(saved["Characters"], [dict(Id=1, Weapon1=None, Weapon2=15)])
+        self.assertEqual(saved["TrainingSlots"]["2"]["ItemId"], 0)
+        self.assertEqual(self.call(api)["hiddenEquipment"], [])
+
     def test_add_standard_equipment_and_reject_replayed_or_unlisted_grants(self):
         original = self.seed_wallet()["User"]
         catalog = self.call("/api/game/equipment/catalog")
-        self.assertEqual({i["spec"] for i in catalog["items"]}, {3, 5, 10, 56, 57, 58})
+        # A formerly hidden variant released by the installed catalog belongs here.
+        self.assertEqual({i["spec"] for i in catalog["items"]}, {3, 5, 10, 56, 57, 58, 9010130})
         path = "/api/game/equipment/add"
         payload = dict(spec=3, version=catalog["version"])
         for spec in (1, 50, 51, 52, 53, 54, 55, 59, True):

@@ -37,6 +37,7 @@ const editor = preview ? null : equipmentOptions(load, allowed => {
   protection.setWritable(allowed);
   bulk.setWritable(allowed);
   grantDialog?.setWritable(allowed);
+  hiddenAccess();
 });
 document.body.classList.toggle("live-equipment", !preview);
 if (preview) {
@@ -65,6 +66,7 @@ if (initialSearch && /^#\d+$/.test(location.hash)) {
 let pageSize = 24;
 const collator = new Intl.Collator("en", {numeric: true, sensitivity: "base"});
 let items = [], hammers = [], visible = [], page = 0, hasIcons = false, saving = false;
+let hiddenGear = [];
 let kind = params.get("type") || "all", selected = Number(params.get("id")) || null;
 $("search").value = params.get("q") || initialSearch || "";
 if (["rating", "name", "id"].includes(params.get("sort"))) $("sort").value = params.get("sort");
@@ -101,6 +103,10 @@ function updateUrl() {
 }
 function applyType(value) {
   if ((kind === "enhance") !== (value === "enhance")) $("search").value = "";
+  if ((kind === "hidden") !== (value === "hidden")) {
+    $("search").value = "";
+    $("hidden-filter").value = "all";
+  }
   kind = value;
   note();
   filter();
@@ -115,6 +121,13 @@ function drawTypes() {
     count: key === "all" ? items.length : counts.get(key),
     iconUrl: "/type-icon/" + (types.has(key) ? key : "all") + ".png",
   }));
+  if (hiddenGear.length) {
+    const owned = new Set(hiddenGear.filter(row => !row.missing).map(row => row.spec));
+    filters.splice(1, 0, {
+      key: "hidden", name: "Hidden Equipment", count: owned.size + "/" + listing.hiddenEquipment.length,
+      iconUrl: "/type-icon/equipment.png",
+    });
+  }
   if (!preview) filters.push({
     key: "enhance", name: "Enhance", count: hammers.length,
     iconUrl: hammers.length && hasIcons ? "/icon/" + hammers[0].spec + ".png" : null,
@@ -161,6 +174,12 @@ function tile(item, pressed, idLabel) {
     quantity: item.kind === "enhance" ? quantityFormat.format(item.amount) : null });
   button.dataset.grade = item.grade ?? "";
   const markers = decorateEquipment(button, item);
+  if (item.missing) {
+    button.classList.add("missing");
+    button.querySelector(".tile-header").prepend(el("span", "", "+"));
+    button.title = item.name + " · Missing · Catalog #" + item.spec;
+    button.setAttribute("aria-label", button.title);
+  }
   if (markers) {
     button.title += " · " + markers;
     button.setAttribute("aria-label", button.title);
@@ -178,18 +197,22 @@ function drawEquipmentArt(target, item) {
 }
 function drawDetails() {
   const item = visible.find(row => row.id === selected);
+  const hidden = kind === "hidden";
   $("detail").hidden = !item; $("placeholder").hidden = !!item;
-  $("copy-id").textContent = item ? "#" + item.id : "";
+  $("copy-id").textContent = item && !item.missing ? "#" + item.id : "";
   const enhance = kind === "enhance";
-  deletion?.show(item && !enhance);
-  protection?.select(enhance ? null : item);
+  deletion?.show(item && !enhance && !hidden);
+  protection?.select(enhance || hidden ? null : item);
   $("details-heading").textContent = enhance ? "Hammer details" : "Equipment details";
-  $("collection-heading").textContent = enhance ? "Enhance" : "Equipment";
+  $("collection-heading").textContent = hidden ? "Hidden Equipment" : enhance ? "Enhance" : "Equipment";
+  $("hidden-filter").hidden = !hidden;
+  $("hidden-actions").hidden = !hidden || !item;
+  $("open-equipment-catalog").hidden = preview || hidden;
   $("empty").textContent = enhance ? "No owned hammers match these filters." : "No equipment matches these filters.";
   $("placeholder").querySelector("p").textContent = enhance ? "Select a hammer to see its quantity." : "Select equipment to see its details.";
   $("tiles").setAttribute("aria-label", enhance ? "Owned hammer stacks" : "Equipment copies");
-  $("preview-link").hidden = enhance;
-  editor?.select(enhance ? null : item);
+  $("preview-link").hidden = enhance || hidden;
+  editor?.select(enhance || hidden ? null : item);
   hammerEditor?.select(enhance ? item : null);
   if (!item) return;
   drawEquipmentArt($("hero-art"), item);
@@ -198,6 +221,24 @@ function drawDetails() {
   $("detail-type").textContent = enhance ? item.rarityName : typeName(item.kind);
   $("detail-level").textContent = item.level != null ? "Lv. " + item.level : "";
   $("detail-name").textContent = item.name;
+  if (hidden) {
+    $("facts").replaceChildren(fact("Catalog ID", item.spec),
+      fact("Status", item.missing ? "Missing" : item.equipped ? "Equipped" : "Owned"));
+    for (const [stat, value] of Object.entries(item.stats)) {
+      $("facts").append(fact("Base " + stat.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(), value.toLocaleString("en")));
+    }
+    if (item.skill) {
+      const skill = fact("Skill", item.skill.split(":").pop().replace(/([a-z])([A-Z])/g, "$1 $2"));
+      skill.classList.add("skill");
+      $("facts").append(skill);
+    }
+    if (item.locked) $("facts").append(fact("Protection", "Locked"));
+    if (item.training) $("facts").append(fact("Training room", "In session"));
+    $("hidden-action").textContent = item.missing ? "Add to inventory" : "Remove copy";
+    $("hidden-action").classList.toggle("remove", !item.missing);
+    hiddenAccess();
+    return;
+  }
   if (enhance) {
     $("facts").replaceChildren(fact("Catalog ID", item.spec), fact("Owned", quantityFormat.format(item.amount)),
       fact("Protection", item.locked ? "Locked" : "Unlocked"));
@@ -220,7 +261,7 @@ function draw() {
   const start = page * pageSize;
   const pageRows = visible.slice(start, start + pageSize);
   $("tiles").replaceChildren(...pageRows.map(item => tile(item, item.id === selected)));
-  bulk?.page(pageRows, kind !== "enhance");
+  bulk?.page(pageRows, kind !== "enhance" && kind !== "hidden");
   $("empty").hidden = !!visible.length;
   $("range").textContent = visible.length
     ? (start + 1) + "–" + Math.min(start + pageSize, visible.length) + " of " + visible.length + " items"
@@ -232,10 +273,17 @@ function draw() {
 function filter() {
   const search = $("search").value.trim().toLowerCase().replace(/^#(?=\d)/, "");
   const order = $("sort").value;
-  const inventory = kind === "enhance" ? hammers : items;
-  visible = inventory.filter(item => (kind === "all" || item.kind === kind) && (!search ||
+  const hidden = kind === "hidden";
+  $("sort").querySelector('[value="level"]').textContent = hidden ? "Catalog ID" : "Level";
+  $("sort").querySelector('[value="id"]').hidden = hidden;
+  if (hidden && order === "id") $("sort").value = "level";
+  const ownership = $("hidden-filter").value;
+  const inventory = hidden ? hiddenGear : kind === "enhance" ? hammers : items;
+  visible = inventory.filter(item => (hidden ? ownership === "all" || ownership === (item.missing ? "missing" : "owned")
+    : kind === "all" || item.kind === kind) && (!search ||
     [item.name, item.key, typeName(item.kind), item.rarityName, item.level, item.id, item.spec].join(" ").toLowerCase().includes(search)));
   visible.sort((a, b) => {
+    if (hidden && (order === "level" || order === "id")) return a.spec - b.spec;
     if (order === "name") return collator.compare(a.name, b.name) || a.id - b.id;
     if (order === "id") return a.id - b.id;
     const levels = (b.level ?? -1) - (a.level ?? -1), ratings = (b.stars ?? -1) - (a.stars ?? -1);
@@ -256,6 +304,12 @@ async function load() {
   if (!preview) $("open-equipment-catalog").disabled = false;
   items = preview ? data.rows.filter(item => item.group === "Equipment") : data.rows;
   hammers = data.hammers ?? [];
+  // Missing variants have no copy ID. Use a negative selection key only in the grid.
+  hiddenGear = (data.hiddenEquipment ?? []).flatMap(entry => {
+    const copies = items.filter(row => row.spec === entry.spec);
+    return copies.length ? copies.map(row => ({...entry, ...row}))
+      : [{...entry, id: -entry.spec, missing: true}];
+  });
   editor?.load(data);
   drawTypes(); filter();
 }
@@ -264,6 +318,41 @@ function paginate(delta) {
   selected = visible[page * pageSize]?.id ?? null;
   note(); draw();
 }
+function hiddenAccess() {
+  const item = visible.find(row => row.id === selected);
+  const full = item?.missing && !listing.spaceAvailable;
+  $("hidden-capacity").hidden = !full;
+  $("hidden-action").disabled = !writable || saving || !item || full;
+}
+$("hidden-filter").onchange = () => { note(); filter(); };
+$("hidden-action").onclick = async () => {
+  const item = visible.find(row => row.id === selected);
+  if (kind !== "hidden" || !item || !writable || saving) return;
+  const title = item.name + " (" + stars(item) + " · #" + item.spec + ")";
+  const prompt = item.missing
+    ? "Add " + title + " to your local save? This experimental item may cause errors in game."
+    : "Permanently remove " + title + ", copy #" + item.id + "? This unlocks and unequips it, clears its presets and releases it from training. No rewards are granted.";
+  if (!confirm(prompt)) return;
+  saving = true;
+  $("workspace").inert = true;
+  hiddenAccess();
+  const body = {spec: item.spec, version: listing.inventoryVersion};
+  if (!item.missing) body.id = item.id;
+  try {
+    const res = await fetch(equipmentApi + (item.missing ? "/hidden/add" : "/force-delete"), {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+    });
+    const result = await res.json();
+    if (res.status === 423) editor.lock();
+    if (res.status === 409) await load();
+    if (!res.ok) throw new Error(result.error || "Could not update hidden equipment.");
+    selected = item.missing ? result.id : -item.spec;
+    const message = item.name + (item.missing ? " added to inventory." : " removed.");
+    try { await load(); note(message); }
+    catch { note(message + " Reload to refresh the inventory.", true); }
+  } catch (error) { note(error.message, true); }
+  finally { saving = false; $("workspace").inert = false; hiddenAccess(); }
+};
 if (!preview) {
   const opener = $("open-equipment-catalog");
   opener.hidden = false;

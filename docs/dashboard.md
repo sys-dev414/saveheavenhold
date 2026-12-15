@@ -33,6 +33,8 @@ Search the roster by name or ID, or filter by element and **Upgrades available**
 | To | In the editor |
 | --- | --- |
 | Add equipment | Choose **Add equipment**. Filter by type or stars (1★–6★), or search by item, exclusive hero or catalog ID. **Collaboration weapons** includes the collaboration weapons and their linked EU evolutions, including Myth where available. **Add to inventory** creates one unequipped level-1 copy with that variant’s native options. |
+| Hidden Equipment | Choose **Hidden Equipment** under **Equipment type**. Search by name or catalog ID and filter by **Owned** or **Missing**. Select a variant and confirm **Add to inventory** to create one unequipped copy. A **+** marks missing variants. The regular catalog excludes these entries. |
+| Remove hidden equipment | Close the game and stop the game backend. In **Hidden Equipment**, select **Owned**, check the copy ID and confirm **Remove copy**. This permanently deletes just that copy, even when locked. It clears matching hero, preset and Training Room slots without granting rewards. This works from the dashboard even when the game cannot open. |
 | Add a relic | Choose **Add relic**, then pick a Scripture, Grail, Candelabrum or Bell and its stars (1★–5★). The new copy rolls its basic options and sub-options for that variant. |
 | Create a custom relic | Choose **Create custom relic**, pick one of the four 5★ families and confirm. In the new copy's **Basic options**, choose each effect and enter its percentage from the displayed minimum up to 100% in the effect's native increments. Click **Apply**. Sub-options keep their usual limits. |
 | Improve options | Choose the effects and values, or use **Max selected** under **Basic options** or **Sub-options**. It raises selected, unlocked values to the displayed limit for each slot. Review the values, then click **Apply**. |
@@ -43,6 +45,8 @@ Search the roster by name or ID, or filter by element and **Upgrades available**
 Custom relics are marked in the web panel and travel with the exported account database. In-game option changes roll the selected group within the normal catalog range. Rerolling sub-options preserves custom basic values. Combat effects above the normal range still need confirmation in the client.
 
 Exclusive weapons show the linked hero’s portrait. The book ribbon reports weapon knowledge and collection completion. The engraving ribbon shows the current bonus, with a rainbow star when it reaches its maximum. In the 3.57.0 EU catalog, a base level of 100 and five limit breaks bring shields and accessories to 115. With eligible engraving, a 5★ weapon reaches 130 and a 6★ weapon reaches 150.
+
+The 41 hidden equipment variants reviewed on Global 3.58 are experimental. Local server checks covered equipping and removing them. Combat and rendering in the game client may vary. Base stats come from the installed catalog and exclude hero bonuses and upgrades.
 
 ### Card
 

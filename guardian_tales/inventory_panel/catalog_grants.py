@@ -9,6 +9,8 @@ from .game_save import GameSaveEditor
 
 
 class CatalogGrants(GameSaveEditor):
+    unique = False
+
     def info(self):
         with self.reader() as db:
             user = self.profile(db)["User"]
@@ -31,6 +33,8 @@ class CatalogGrants(GameSaveEditor):
         user = profile["User"]
         if body["version"] != self.inventory_version(user):
             return 409, {"error": "Your inventory changed since you opened the catalog."}
+        if self.unique and any(row["ItemId"] == body["spec"] for row in user[self.inventory]):
+            raise ValueError("This variant is already in your inventory.")
         if not self.space_available(user):
             raise ValueError("An available inventory slot is required.")
         if user["Cas"] == MAX_REVISION:
