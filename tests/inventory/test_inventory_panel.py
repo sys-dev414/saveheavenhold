@@ -102,6 +102,17 @@ def prepare_inventory(root):
             dict(Id=40004, Name="orb_future", Type="orb", VersionFrom={"KakaoGlobal": "v999.0"}),
             dict(Id=40005, Name="orb_pupil", Type="orb"),
             dict(Id=40006, Name="orb_boat", Type="orb"),
+            *(
+                dict(
+                    Id=ident,
+                    Name=name,
+                    Type="orb",
+                    SortingNumber=-1,
+                    SpriteName={"default": name},
+                    StaticOptions=[dict(OptionId=7, Level=6)],
+                )
+                for ident, name in ((40007, "orb_poacher"), (40085, "orb_cheese_merchant"))
+            ),
             dict(Id=6, Name="exp_hammer_1_rare", Type="enhancehammer", Level=19, Rarity=1),
             dict(Id=7, Name="limitbreak_hammer_legend", Type="limitbreakhammer", Rarity=3),
             dict(
@@ -731,6 +742,85 @@ class InventoryPanelTests(unittest.TestCase):
             [(22, 40002, 1), (23, 40005, 1), (24, 40006, 1)],
         )
         self.assertEqual((user["ItemIdCounter"], user["Cas"]), (24, original["Cas"] + 2))
+
+    def test_hidden_cards_require_separate_grants_and_cannot_remove_regular_items(self):
+        profile = self.seed_wallet()
+        profile["User"].update(TrainingSlots={}, Characters=[])
+        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+        api = "/api/game/card"
+        editor = self.server.inventory.cards
+        icon = self.enterContext(patch.object(editor.catalog, "icon", return_value=b"png"))
+        listing = self.call(api)
+        hidden = [card for card in listing["cards"] if card.get("hidden")]
+        self.assertEqual([card["spec"] for card in hidden], [40007, 40085])
+        self.assertEqual(hidden[0]["bonuses"], [dict(name="HP", value="+6%")])
+        version = listing["version"]
+        regular = [40001, 40002, 40005, 40006]
+        for body in (
+            dict(specs=[40007]),
+            dict(specs=regular + [40007]),
+            dict(specs=[40007, 40085], hidden=True),
+            dict(specs=[40003], hidden=True),
+            dict(specs=[40001], hidden=True),
+        ):
+            with self.assertRaises(HTTPError) as invalid:
+                self.call(api + "/add", dict(body, version=version))
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
+        bulk = self.call(api + "/add", dict(specs=regular, version=version))
+        self.assertEqual(bulk["added"], 4)
+        added = self.call(api + "/add", dict(specs=[40007], hidden=True, version=bulk["version"]))
+        version = added["version"]
+        for route, payload in (
+            ("/add", dict(specs=[40007], hidden=True)),
+            ("/remove", dict(spec=40001)),
+            ("/remove", dict(spec=40085)),
+            ("/remove", dict(spec=10510)),
+        ):
+            with self.assertRaises(HTTPError) as invalid:
+                self.call(api + route, dict(payload, version=version))
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
+        icon.side_effect = FileNotFoundError
+        self.assertEqual([c["spec"] for c in self.call(api)["cards"] if c.get("hidden")], [40007])
+        self.call(api + "/remove", dict(spec=40007, version=version))
+        self.assertEqual([c["spec"] for c in self.call(api)["cards"] if c["owned"]], regular)
+
+    def test_hidden_card_removal_only_clears_its_own_slots_and_preset_references(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        api = "/api/game/card"
+        user["ItemMiscs"].extend(
+            dict(Id=i, ItemId=spec, Amount=1, Locked=False)
+            for i, spec in ((21, 40001), (22, 40007), (23, 40085))
+        )
+        hero = dict(CharacterId=4, Orb1=21, Orb2=22)
+        user.update(TrainingSlots={}, Characters=[hero], ItemIdCounter=23)
+        preset = {"Cas": 4, "Presets": [{"Characters": [dict(Id=1, Orb1=22, Orb2=23)]}]}
+        db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            raw = {"/preset/get-presets": {"value": {"UserPartyPreset2": preset}}}
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+            db.execute("INSERT INTO imported_account VALUES(1,?)", (json.dumps(raw),))
+        listing = self.call(api)
+        card = next(c for c in listing["cards"] if c["spec"] == 40007)
+        self.assertEqual(card["hero"], 4)
+        payload = dict(spec=40007, version=listing["version"])
+        self.call(api + "/remove", payload)
+        with self.assertRaises(HTTPError) as stale:
+            self.call(api + "/remove", dict(payload, spec=40085))
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        hero["Orb2"] = None
+        user["Cas"] += 1
+        del user["ItemMiscs"][-2]
+        preset["Cas"] += 1
+        preset["Presets"][0]["Characters"][0]["Orb1"] = None
+        self.assertEqual(self.server.inventory.cards.profile(db), profile)
+        self.assertEqual(preserved_read(db, "/preset/get-presets")["UserPartyPreset2"], preset)
 
     def test_costumes_match_slot_copies_and_grant_only_one_category(self):
         profile = self.seed_wallet()

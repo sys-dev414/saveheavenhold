@@ -1,6 +1,6 @@
   <main>
     <div class="title-row"><h1>Inventory</h1><span class="temporary">Game save · server.sqlite3</span></div>
-    <p id="access" class="save-access" role="status" hidden>To add cards, close Guardian Tales and stop the game backend from the standalone dashboard.</p>
+    <p id="access" class="save-access" role="status" hidden>To edit cards, close Guardian Tales and stop the game backend from the standalone dashboard.</p>
     <p id="message" role="status" hidden></p>
     <div class="workspace">
       <section class="inspector" aria-labelledby="details-title">
@@ -15,6 +15,7 @@
           <div id="holder" hidden></div>
           <footer class="inspector-actions" id="actions" hidden>
             <button type="button" class="apply-button" id="add" aria-describedby="name access" disabled>Add card</button>
+            <button type="button" class="delete-copy-button" id="remove" aria-describedby="name access" hidden disabled>Remove card</button>
           </footer>
         </div>
       </section>
@@ -24,19 +25,27 @@
           <span id="progress"></span>
           <button type="button" id="all-missing" class="open-item-catalog" aria-describedby="access" disabled>Add all missing</button>
         </header>
-        <div class="rack">
-          <div class="tools">
-            <label class="search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="search" aria-label="Search by card, hero or ID" placeholder="Search by card, hero or ID"></label>
-            <label class="sort">Bonus <select id="bonus"><option value="">All bonuses</option></select></label>
+        <div class="collection-body">
+          <div class="rack">
+            <label class="mobile-types">Category <select id="mobile-types"></select></label>
+            <p id="hidden-info" hidden>These cards are hidden in the standard catalog. Add or remove them one at a time.</p>
+            <div class="tools">
+              <label class="search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="search" aria-label="Search by card, hero or ID" placeholder="Search by card, hero or ID"></label>
+              <label class="sort">Bonus <select id="bonus"><option value="">All bonuses</option></select></label>
+            </div>
+            <div id="filters" role="group" aria-label="Card status">
+              <button type="button" data-filter="all" aria-pressed="true">All <span></span></button>
+              <button type="button" data-filter="owned" aria-pressed="false">Owned <span></span></button>
+              <button type="button" data-filter="equipped" aria-pressed="false">Equipped <span></span></button>
+              <button type="button" data-filter="missing" aria-pressed="false">Missing <span></span></button>
+            </div>
+            <div id="cards" class="card-grid" role="group" aria-label="Card collection"></div>
+            <p id="empty" hidden></p>
           </div>
-          <div id="filters" role="group" aria-label="Card status">
-            <button type="button" data-filter="all" aria-pressed="true">All <span></span></button>
-            <button type="button" data-filter="owned" aria-pressed="false">Owned <span></span></button>
-            <button type="button" data-filter="equipped" aria-pressed="false">Equipped <span></span></button>
-            <button type="button" data-filter="missing" aria-pressed="false">Missing <span></span></button>
-          </div>
-          <div id="cards" class="card-grid" role="group" aria-label="Card collection"></div>
-          <p id="empty" hidden></p>
+          <aside class="types">
+            <h3>Category</h3>
+            <div id="types" role="group" aria-label="Card category"></div>
+          </aside>
         </div>
       </section>
     </div>

@@ -3,7 +3,8 @@ import { $, el, image, renderTypeFilters, selectTypeFilter } from "/inventory-do
 export function collection({ noun, groups }) {
   const api = "/api/game/" + noun;
   const plural = noun + "s";
-  let kind = groups && Object.keys(groups)[0];
+  const costumes = noun === "costume";
+  let kind = Object.keys(groups)[0];
   const filters = {
     all: () => true,
     owned: card => card.owned,
@@ -25,10 +26,8 @@ export function collection({ noun, groups }) {
     $("actions").hidden = !selected || (selected.owned && !removable);
     $("add").hidden = !!selected?.owned;
     $("add").disabled = saving || !writable || !selected || selected.owned;
-    if (groups) {
-      $("remove").hidden = !removable;
-      $("remove").disabled = saving || !writable || !removable;
-    }
+    $("remove").hidden = !removable;
+    $("remove").disabled = saving || !writable || !removable;
     $("all-missing").hidden = kind === "hidden";
     $("all-missing").disabled = saving || !writable || !missing.length || kind === "hidden";
     $("all-missing").textContent = missing.length ? "Add all missing (" + missing.length + ")" : "Add all missing";
@@ -62,7 +61,7 @@ export function collection({ noun, groups }) {
     $("state").textContent = state(card);
     $("state").classList.toggle("missing", !card.owned);
     $("portrait").replaceChildren(artwork(card));
-    if (groups) {
+    if (costumes) {
       $("portrait").dataset.illustration = illustration(card);
       const label = card.kind === "equipcostume" ? "Equipment type" : "Compatible heroes";
       $("targets").replaceChildren(el("small", "", label), card.targets.join(", ") || "Unknown");
@@ -91,7 +90,7 @@ export function collection({ noun, groups }) {
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-pressed", String(selected === card));
     button.append(artwork(card, true));
-    if (groups) {
+    if (costumes) {
       button.dataset.illustration = illustration(card);
       if (card.hero) button.classList.add("equipped");
       const icon = image("/type-icon/" + card.kind + ".png");
@@ -113,18 +112,18 @@ export function collection({ noun, groups }) {
   }
 
   function groupOf(card) {
-    return card.hidden ? "hidden" : card.kind;
+    return card.hidden ? "hidden" : (card.kind || "orb");
   }
 
   function showGroup(reset = false) {
-    cards = groups ? entries.filter(c => groupOf(c) === kind) : entries;
+    cards = entries.filter(c => groupOf(c) === kind);
     if (kind === "supercostume") cards.sort((a, b) => Number(b.special) - Number(a.special));
     let all = "All bonuses";
-    if (groups) {
-      $("collection-heading").textContent = groups[kind];
+    $("collection-heading").textContent = groups[kind];
+    const hidden = kind === "hidden";
+    $("hidden-info").hidden = !hidden;
+    if (costumes) {
       const weapon = kind === "equipcostume";
-      const hidden = kind === "hidden";
-      $("hidden-info").hidden = !hidden;
       $("target-type").textContent = hidden ? "Target" : weapon ? "Type" : "Hero";
       all = hidden ? "All targets" : weapon ? "All types" : "All heroes";
     }
@@ -137,15 +136,14 @@ export function collection({ noun, groups }) {
   }
 
   function render(reset = true) {
-    if (groups) {
-      const counts = Object.entries(groups).map(([key, name]) => {
-        const group = entries.filter(c => groupOf(c) === key);
-        const count = group.filter(filters.owned).length + "/" + group.length;
-        return {key, name, count, iconUrl: "/type-icon/" + key + ".png"};
-      });
-      renderTypeFilters($("types"), $("mobile-types"), counts);
-      selectTypeFilter($("types"), $("mobile-types"), kind);
-    }
+    const counts = Object.entries(groups).map(([key, name]) => {
+      const group = entries.filter(c => groupOf(c) === key);
+      const count = group.filter(filters.owned).length + "/" + group.length;
+      const icon = !costumes && key === "hidden" ? "hidden-card" : key;
+      return {key, name, count, iconUrl: "/type-icon/" + icon + ".png"};
+    });
+    renderTypeFilters($("types"), $("mobile-types"), counts);
+    selectTypeFilter($("types"), $("mobile-types"), kind);
     missing = cards.filter(filters.missing);
     $("progress").textContent = (cards.length - missing.length) + " / " + cards.length + " owned";
     const query = $("search").value.trim().toLowerCase();
@@ -181,10 +179,10 @@ export function collection({ noun, groups }) {
 
   function add(targets, all) {
     if (saving || !writable || !targets.length || (kind === "hidden" && all)) return;
-    const description = groups ? groups[kind].toLowerCase() + "s" : plural;
+    const description = costumes ? groups[kind].toLowerCase() + "s" : plural;
+    const target = costumes ? " for " + targets[0].targets.join(", ") : "";
     const question = kind === "hidden"
-      ? "Add " + targets[0].name + " for " + targets[0].targets.join(", ") +
-        " to your local save? This hidden costume may not work in every game mode."
+      ? "Add " + targets[0].name + target + " to your local save? You can remove this hidden " + noun + " later."
       : all
       ? "Add all " + targets.length + " missing " + description + " to the game save, including those outside your filters?"
       : "Add " + targets[0].name + " to the game save?";
@@ -194,7 +192,7 @@ export function collection({ noun, groups }) {
   function remove() {
     if (saving || !writable || !selected?.hidden || !selected.owned) return;
     const question = "Remove " + selected.name + " from your local save? This will also unequip it " +
-      "and clear it from saved presets. Other costumes will stay in your inventory.";
+      "and clear it from saved presets. Other " + plural + " will stay in your inventory.";
     if (window.confirm(question)) save([selected], true);
   }
 
@@ -205,7 +203,7 @@ export function collection({ noun, groups }) {
     saving = true;
     document.querySelector(".workspace").inert = true;
     controls();
-    note(removing ? "Removing costume…" : "Adding " + plural + "…");
+    note(removing ? "Removing " + noun + "…" : "Adding " + plural + "…");
     try {
       const response = await fetch(api + (removing ? "/remove" : "/add"), {
         method: "POST", headers: {"Content-Type": "application/json"},
@@ -252,19 +250,17 @@ export function collection({ noun, groups }) {
     }
   }
 
-  if (groups) {
-    function choose(key) {
-      if (!key || kind === key) return;
-      kind = key;
-      filter = "all";
-      $("search").value = "";
-      note("");
-      showGroup(true);
-    }
-    $("types").onclick = event => choose(event.target.closest("button")?.dataset.type);
-    $("mobile-types").onchange = () => choose($("mobile-types").value);
-    $("remove").onclick = remove;
+  function choose(key) {
+    if (!key || kind === key) return;
+    kind = key;
+    filter = "all";
+    $("search").value = "";
+    note("");
+    showGroup(true);
   }
+  $("types").onclick = event => choose(event.target.closest("button")?.dataset.type);
+  $("mobile-types").onchange = () => choose($("mobile-types").value);
+  $("remove").onclick = remove;
   for (const button of $("filters").children) {
     button.onclick = () => { filter = button.dataset.filter; render(); };
   }

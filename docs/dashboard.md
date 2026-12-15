@@ -48,7 +48,9 @@ Exclusive weapons show the linked hero’s portrait. The book ribbon reports wea
 
 **Inventory → Card** shows the available cards in a compact grid that adapts to the window width. Search by card name, equipped hero or item ID. Filter by bonus or choose **Owned**, **Equipped** or **Missing**. An **E** marks equipped cards. Select a card to highlight it in gold and see its larger preview, bonus and hero.
 
-Missing cards appear in grayscale with a **+**. Select one and confirm **Add card** to add it unequipped. **Add all missing** includes every missing card, even outside the current filters. Both actions require the backend to be stopped. They preserve existing equipment, skip hidden and unreleased entries and reject duplicate grants. The game’s collection book reads new cards during its usual inventory sync.
+Missing cards appear in grayscale with a **+**. Select one and confirm **Add card** to add it unequipped. **Add all missing** includes every missing regular card, even outside the current filters. It skips hidden cards. Close Guardian Tales and stop the game backend before editing. The game’s collection book reads new cards during its usual inventory sync.
+
+Choose **Hidden Cards** to browse the seven cards confirmed in game on Global 3.58. Each card requires a separate confirmation. **Remove card** unequips the selected copy from either card slot, clears its references in saved presets and removes it without granting rewards. Regular cards cannot be removed here. A card that joins the regular catalog keeps its existing copy.
 
 ### Costume
 

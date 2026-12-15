@@ -3,6 +3,16 @@ main > #message.error { color: #ffc79f; }
 .collection-bar { flex-wrap: wrap; padding-block: 8px; }
 #progress { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tools .sort { max-width: 52%; }
+.types .type-button { min-height: 65px; grid-template-columns: 28px minmax(0, 1fr) max-content; }
+.types .type-button img { width: 27px; height: 27px; }
+.types .type-button[aria-pressed=true] { background: linear-gradient(110deg, #1d80d6, #27629e); }
+.types .type-button[aria-pressed=true] small { background: #18395d; color: white; }
+#hidden-info {
+  margin: 0 0 12px; padding: 9px 12px; border-left: 3px solid var(--gold);
+  color: #ffe2a6; background: #ffc2520e; font-size: .85rem; line-height: 1.45;
+}
+.types [data-type="hidden"]:not([aria-pressed=true]) { color: #ffe2a6; }
+#remove { width: 100%; min-height: 38px; }
 #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 #filters button {
   padding: 6px 12px; font-size: .84rem; font-weight: 600;

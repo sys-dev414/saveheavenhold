@@ -6,6 +6,17 @@ import json
 from .collectibles import CollectibleInventory
 from .equipment_options import effect_display
 
+# Reviewed Global card IDs and their native names / sprite frames.
+HIDDEN_CARDS = {
+    40001: "orb_knightcaptain",
+    40003: "orb_triomecha",
+    40007: "orb_poacher",
+    40026: "orb_sapa_dosa_scared",
+    40039: "orb_lighthouse_gnome",
+    40064: "orb_robber_girl",
+    40085: "orb_cheese_merchant",
+}
+
 
 def card_bonus(option, effects, buffs):
     ident, level = option["OptionId"], option["Level"]
@@ -25,12 +36,22 @@ def card_bonus(option, effects, buffs):
 
 class CardInventory(CollectibleInventory):
     def __init__(self, database, catalog, tables):
-        super().__init__(database, catalog, {"orb"}, "cards")
+        super().__init__(database, catalog, {"orb"}, "cards", hidden_names=HIDDEN_CARDS)
         effects = {o["Id"]: o for o in json.loads(tables["options"][1])}
         buffs = {b["Id"]: b for b in json.loads(tables["buffs"][1])}
         self.bonuses = {
             i: [card_bonus(o, effects, buffs) for o in spec.get("StaticOptions") or []]
             for i, spec in self.specs.items()
+        }
+
+    def reviewed_hidden(self, available):
+        return {
+            ident: name
+            for ident, name in HIDDEN_CARDS.items()
+            if ident not in available
+            and ident in self.specs
+            and self.specs[ident].get("SortingNumber") == -1
+            and self.bonuses.get(ident)
         }
 
     @staticmethod
