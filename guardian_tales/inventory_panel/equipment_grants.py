@@ -111,7 +111,6 @@ HIDDEN_EQUIPMENT = {
     9019034: "xmas_pickaxe_silver_epic",
     9019044: "xmas_pickaxe_gold_epic",
     9020060: "wing_sword_normal",
-    9020100: "oni_twohand_club_normal",
     9020223: "lava_twohand_sword_legend",
     9020224: "lava_twohand_sword_epic",
     9020403: "cwp_viking_legend",

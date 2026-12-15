@@ -48,7 +48,9 @@ Custom relics are marked in the web panel and travel with the exported account d
 
 Exclusive weapons show the linked hero’s portrait. The book ribbon reports weapon knowledge and collection completion. The engraving ribbon shows the current bonus, with a rainbow star when it reaches its maximum. In the 3.57.0 EU catalog, a base level of 100 and five limit breaks bring shields and accessories to 115. With eligible engraving, a 5★ weapon reaches 130 and a 6★ weapon reaches 150.
 
-The 41 hidden equipment variants reviewed on Global 3.58 are experimental. Local server checks covered equipping and removing them. Combat and rendering in the game client may vary. Base stats come from the installed catalog and exclude hero bonuses and upgrades.
+The 40 hidden equipment variants available on Global 3.58 are experimental. Local server checks covered equipping and removing them. Combat and rendering in the game client may vary. Base stats come from the installed catalog and exclude hero bonuses and upgrades.
+
+**Oni's Two-Handed Club** (#9020100) can interrupt Auto-Equip and leave a party preset partially equipped. The panel no longer offers it in Hidden Equipment. Existing copies stay in your save. To remove one, close the game, stop the game backend and search for `9020100` under **Equipment → All types**. Check the copy ID, then choose **Delete** and confirm. Reopen the game and run Auto-Equip again before saving the preset.
 
 ### Card
 

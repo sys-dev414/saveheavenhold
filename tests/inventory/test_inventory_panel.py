@@ -344,6 +344,14 @@ def prepare_inventory(root):
             dict(hidden, Id=9010120, Name="changed_name"),
             dict(hidden, Id=9010130, Name="basic_sword_normal", SortingNumber=1, Summonable=True),
             dict(hidden, Id=9010999, Name="unreviewed_internal"),
+            dict(
+                hidden,
+                Id=9020100,
+                Name="oni_twohand_club_normal",
+                WeaponType="twohandsword",
+                Damage=0,
+                Defense=6,
+            ),
         ]
     )
     relic = next(item for item in catalog["items"] if item["Id"] == 4)
@@ -1861,6 +1869,8 @@ class InventoryPanelTests(unittest.TestCase):
             (path, 9010120),
             (path, 9010130),
             (path, 9010999),
+            (path, 9020100),
+            (api + "/add", 9020100),
         ]:
             with self.subTest(spec=spec), self.assertRaises(HTTPError) as invalid:
                 self.call(route, dict(payload, spec=spec))
@@ -1885,6 +1895,25 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertFalse(listing["spaceAvailable"])
         self.assertEqual(listing["rows"][-2]["options"], [])
         self.assertEqual(listing["rows"][-1]["options"][0]["OptionId"], 7)
+
+    def test_retired_oni_club_remains_removable_from_owned_equipment(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user.update(ItemIdCounter=21, TrainingSlots={})
+        user["ItemWeapons"].append(
+            dict(Id=21, ItemId=9020100, Amount=1, Locked=False, Experience=0)
+        )
+        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+        api = "/api/game/equipment"
+        listing = self.call(api)
+        self.assertNotIn(9020100, {item["spec"] for item in listing["hiddenEquipment"]})
+        self.assertIn((21, 9020100), {(item["id"], item["spec"]) for item in listing["rows"]})
+        self.call(api + "/delete", dict(version=listing["inventoryVersion"], id=21, spec=9020100))
+        self.assertEqual(
+            self.call(api)["rows"], [row for row in listing["rows"] if row["id"] != 21]
+        )
 
     def test_hidden_equipment_removal_keeps_regular_gear_and_survives_missing_art(self):
         profile = self.seed_wallet()
