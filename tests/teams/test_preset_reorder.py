@@ -115,7 +115,22 @@ class PresetReorderTests(unittest.TestCase):
     def test_both_native_modes_change_only_target_order_and_group_revision(self):
         self.assertEqual(
             SLOT_COUNTS,
-            {1: 2, 4: 5, 5: 6, 6: 30, 7: 30, 8: 10, 10: 4, 11: 4, 13: 7, 16: 6, 17: 15, 18: 30},
+            {
+                1: 2,
+                3: 1,
+                4: 5,
+                5: 6,
+                6: 30,
+                7: 30,
+                8: 10,
+                10: 4,
+                11: 4,
+                13: 7,
+                16: 6,
+                17: 15,
+                18: 30,
+                19: 4,
+            },
         )
         raw = self.db.execute("SELECT profile FROM local_account").fetchone()[0]
         seed = self.db.execute("SELECT startup_reads FROM imported_account").fetchone()[0]

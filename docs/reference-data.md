@@ -1008,6 +1008,7 @@ of these teams.
 | Mode | Type | Saved IDs | Positions in `Order` | Resource |
 | --- | ---: | --- | ---: | --- |
 | Resource Dungeons (Rift) | 1 | 100–101 | 2 | `UserPartyPreset2` |
+| Event Rift | 3 | 300 | 1 | `UserPartyPreset2` |
 | Orbital Lift | 4 | 400–414 | 15 | `UserPartyPreset2` |
 | Normal, Heavenhold, Horizon and Hero Towers | 5 | 500–505 | 6 | `UserPartyPreset2` |
 | Colosseum attack | 6 | 600–629 | 30 | `UserPartyPreset2` |
@@ -1019,6 +1020,13 @@ of these teams.
 | Dungeon Kingdom Arena | 13 | 1300–1306 | 7 | `UserPartyPreset2` |
 | Guild Scarecrow | 16 | 1600–1605 | 6 | `UserPartyPreset2` |
 | Tetis | 17 | 1700–1714 | 15 | `UserCharacterListPreset` |
+| Unexplored Expedition | 19 | 1900–1903 | 4 | `UserPartyPreset2` |
+
+Event Rift saves one team of up to four heroes independently of Resource
+Dungeons. Each Unexplored Expedition slot holds one team of up to three
+heroes. Solo Expedition keeps its own three-party presets. Editing these
+event teams does not change seasonal availability, tickets or scores.
+Backend tests cover the editors. In-game verification is pending.
 
 Arena and Death Match each have an independent roster of up to three heroes
 per preset. Both require three heroes to start practice. Guild Scarecrow and

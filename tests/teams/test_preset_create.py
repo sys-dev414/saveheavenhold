@@ -217,6 +217,43 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
             self.assertEqual(deleted["User"]["SelectedPresetId"], dict(selected, Rift=remaining))
         self.assertEqual(deleted["UserPartyPreset2"]["Presets"], self.initial_group["Presets"][1:])
 
+    def test_event_teams_do_not_replace_rift_or_multi_party_expedition(self):
+        profile = self.store.account.profile()
+        user = profile["User"]
+        user["SelectedPresetId"]["Expedition"] = 901
+        user["Characters"].extend(
+            dict(user["Characters"][0], Id=i, CharacterId=100 + i) for i in (2, 3, 4)
+        )
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        before = self.call(None, "/preset/get-presets", 20)
+        team = self.new_body(300)
+        team["PartyPreset"]["Characters"].extend({"Id": i} for i in (2, 3, 4))
+        self.call(team, sequence=21)
+        self.reject_without_writes(self.new_body(301))
+        self.reject_without_writes(self.new_body(1904))
+        self.reject_without_writes(dict(team, PartyPreset=dict(team["PartyPreset"], Id=1900)))
+        self.call({"PresetType": 3, "Order": [0]}, "/preset/reorder-preset", 22)
+        for ident in range(1900, 1904):
+            single = self.new_body(ident, selected=False)
+            single["PartyPreset"]["Characters"].extend([{"Id": 2}, {"Id": 3}])
+            self.call(single, sequence=ident)
+        self.call({"PresetId": 1903}, "/preset/set-selected-preset", 23)
+        self.call({"PresetType": 19, "Order": [3, 1, 2, 0]}, "/preset/reorder-preset", 24)
+        self.open_session(True)
+        selected = dict(user["SelectedPresetId"], EventRift=300, UnexploredExpedition=1903)
+        self.assertEqual(self.store.account.profile()["User"]["SelectedPresetId"], selected)
+        saved = self.call(None, "/preset/get-presets", 25)
+        self.assertEqual(saved, dict(before, UserPartyPreset2=saved["UserPartyPreset2"]))
+        rows = saved["UserPartyPreset2"]["Presets"]
+        self.assertEqual(rows[:-5], self.initial_group["Presets"])
+        self.assertEqual([r["Order"] for r in rows[-5:]], [0, 3, 1, 2, 0])
+        for ident, field in ((300, "EventRift"), (1903, "UnexploredExpedition")):
+            deleted = self.call({"PresetId": ident}, "/preset/delete-preset", ident + 50)
+            selected[field] = 0
+            self.assertEqual(deleted["User"]["SelectedPresetId"], selected)
+            self.assertNotIn(ident, [r["Id"] for r in deleted["UserPartyPreset2"]["Presets"]])
+
     def test_practice_teams_are_independent_across_reorder_reconnect_and_delete(self):
         profile = self.store.account.profile()
         heroes = profile["User"]["Characters"]

@@ -11,6 +11,7 @@ GEAR_FIELDS = ("Weapon1", "Weapon2", "Accessory", "Orb1", "Orb2", "Merch", "Reli
 MAX_REVISION = 0x7FFFFFFFFFFFFFFF
 SELECTION_FIELDS = {
     100: "Rift",
+    300: "EventRift",
     400: "InfiniteTower",
     500: "Tower",
     600: "ColosseumAttack",
@@ -21,9 +22,11 @@ SELECTION_FIELDS = {
     1300: "GuildPunchKing",
     1600: "ScareCrow",
     1700: "RogueChess",
+    1900: "UnexploredExpedition",
 }
 # Fixed slots use PresetCountS3[mode - 1].
 RIFT_PRESET_COUNT = 2
+EVENT_RIFT_PRESET_COUNT = 1
 ORBITAL_PRESET_TYPE = 4
 STOCK_ORBITAL_PRESET_COUNT = 5
 ORBITAL_PRESET_COUNT = 15
@@ -37,9 +40,11 @@ DKA_PRESET_COUNT = 7
 SCARECROW_PRESET_COUNT = 6
 EXPEDITION_PRESET_COUNT = 20
 TETIS_PRESET_COUNT = 15
+UNEXPLORED_PRESET_COUNT = 4
 TETIS_ROSTER_SIZE = 8
 FIXED_CREATION_COUNTS = {
     100: RIFT_PRESET_COUNT,
+    300: EVENT_RIFT_PRESET_COUNT,
     500: TOWER_PRESET_COUNT,
     600: COLOSSEUM_PRESET_COUNT,
     700: RAID_PRESET_COUNT,
@@ -49,14 +54,15 @@ FIXED_CREATION_COUNTS = {
     1300: DKA_PRESET_COUNT,
     1600: SCARECROW_PRESET_COUNT,
     1700: TETIS_PRESET_COUNT,
+    1900: UNEXPLORED_PRESET_COUNT,
 }
-LOCAL_PARTY_BASES = (100, 500, 600, 800, 1000, 1100, 1600)
+LOCAL_PARTY_BASES = (100, 300, 500, 600, 800, 1000, 1100, 1600, 1900)
 
 
 def roster_limit(base):
     if base == 1700:
         return TETIS_ROSTER_SIZE
-    return 3 if base in (1000, 1100) else 4
+    return 3 if base in (1000, 1100, 1900) else 4
 
 
 def editable_slot(base, preset_id, character_list):
