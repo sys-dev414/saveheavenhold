@@ -12,6 +12,22 @@ from guardian_tales.web_panel.artwork import BOSSES, CHARACTERS
 
 _lock = Lock()
 _FRAMES = {
+    100140: (BOSSES, "boss_wolf"),
+    100154: (BOSSES, "boss_mech"),
+    100177: (BOSSES, "boss_lava_slime_king"),
+    100789: (BOSSES, "boss_nine_tailed_fox_b"),
+    100818: (BOSSES, "boss_minister_b"),
+    100841: (BOSSES, "boss_robot_knight_b"),
+    100842: (BOSSES, "boss_harvester"),
+    100943: (BOSSES, "boss_minotaurs_b"),
+    100978: (BOSSES, "boss_graboid_b"),
+    101324: (CHARACTERS, "admiral_3"),
+    101326: (BOSSES, "boss_shadow_beast_b"),
+    102366: (CHARACTERS, "vampire_lord_3"),
+    102776: (BOSSES, "exp_boss_balock"),
+    102801: (BOSSES, "exp_boss_salamandra"),
+    103295: (BOSSES, "exp_boss_ungoliant"),
+    103712: (BOSSES, "boss_fallen_queen_p2"),
     100142: (BOSSES, "boss_evil_fairy_b"),
     100855: (BOSSES, "dark_magician"),
     101806: (BOSSES, "cyborg_erina"),
@@ -21,18 +37,40 @@ _FRAMES = {
     105664: (CHARACTERS, "first_bishop_myth"),
 }
 _BUNDLES = {
-    102494: "v2_39_demonshire/characters/boss_half_vampire",
-    103515: "expedition/characters/exp_boss_frostqueen",
-    103711: "v2_65_queencastle/characters/boss_fallen_queen_p1",
-    104503: "v2_86_laboseworld/characters/boss_plaguedoctor_phase1",
-    104504: "v2_86_laboseworld/characters/boss_plaguedoctor_phase2",
-    104505: "v2_86_laboseworld/characters/boss_plaguedoctor_phase3",
-    104608: "v2_94_nightmare_demonshire/characters/anubis_werebeast",
-    104640: "v3_00_pixyworld/characters/boss_oberon_phase1",
-    104641: "v3_00_pixyworld/characters/boss_oberon_phase2",
-    104966: "v3_21_waterworld/characters/boss_calypso",
-    105019: "v3_18_nightmare_queencastle/characters/qc_nightmare_boss_kaden_ai",
+    100945: "ondemand/v2_3_futurecastle/characters/super_invader",
+    102495: "ondemand/v2_39_demonshire/characters/boss_governor_daughter",
+    103642: "ondemand/expedition/characters/exp_boss_icedragon",
+    104146: "ondemand/expedition/characters/exp_boss_inquisitor",
+    104148: "ondemand/expedition/characters/exp_boss_clara_phase1",
+    104149: "ondemand/expedition/characters/exp_boss_clara_phase2",
+    104317: "ondemand/v2_75_civilwar/characters/boss_blackflower",
+    104481: "ondemand/short_story_shuran/characters/sr_boss_jungpa_master",
+    104491: "ondemand/short_story_shuran/characters/sr_boss_jungpa_master",
+    104482: "characters/knight_male_fake_android",
+    104483: "characters/knight_male_fake_android",
+    104484: "characters/knight_male_fake_android",
+    104718: "ondemand/v3_10_dreamvillage/characters/boss_dreamer",
+    104719: "ondemand/v3_10_dreamvillage/characters/boss_dreamer",
+    101878: "ondemand/castletown/characters/seigram",
+    101881: "ondemand/castletown/characters/gaav",
+    101882: "ondemand/castletown/characters/phibrizzo",
+    104591: "ondemand/short_story_slime/characters/boss_clayman",
+    103381: "ondemand/short_story_dai/characters/dq_hyunckel_armored",
+    103382: "ondemand/short_story_dai/characters/dq_boss_chouma",
+    102494: "ondemand/v2_39_demonshire/characters/boss_half_vampire",
+    103515: "ondemand/expedition/characters/exp_boss_frostqueen",
+    103711: "ondemand/v2_65_queencastle/characters/boss_fallen_queen_p1",
+    104503: "ondemand/v2_86_laboseworld/characters/boss_plaguedoctor_phase1",
+    104504: "ondemand/v2_86_laboseworld/characters/boss_plaguedoctor_phase2",
+    104505: "ondemand/v2_86_laboseworld/characters/boss_plaguedoctor_phase3",
+    104608: "ondemand/v2_94_nightmare_demonshire/characters/anubis_werebeast",
+    104640: "ondemand/v3_00_pixyworld/characters/boss_oberon_phase1",
+    104641: "ondemand/v3_00_pixyworld/characters/boss_oberon_phase2",
+    104966: "ondemand/v3_21_waterworld/characters/boss_calypso",
+    105019: "ondemand/v3_18_nightmare_queencastle/characters/qc_nightmare_boss_kaden_ai",
 }
+
+_SKINS = {104718: "boss_dreamer_phase1", 104719: "boss_dreamer_phase2"}
 
 _REGION = re.compile(
     r"^(\S+)\n  rotate: (true|false|90|180|270)\n  xy: (\d+), (\d+)\n  size: (\d+), (\d+)\n"
@@ -80,8 +118,8 @@ def _mesh(uv, points):
     return (points[0] - dx * a.real - dy * a.imag, dx, dy)
 
 
-def _layers(raw):
-    """Read the default skin and setup pose from a local Spine 3.8 character."""
+def _layers(raw, skin=None):
+    """Read the selected skin and setup pose from a local Spine 3.8 character."""
     stream = BytesIO(raw)
 
     def take(size):
@@ -157,48 +195,66 @@ def _layers(raw):
                     number()
             take(size)
     layers = {}
-    for _ in range(number()):
-        index = number()
-        bone, visible, alpha = slots[index]
+
+    def attachments(keep=True):
         for _ in range(number()):
-            key = names[number()]
-            name = names[number()] or key
-            kind = take(1)[0]
-            mesh = None
-            if kind == 0:
-                path = names[number()] or name
-                rotation, x, y, sx, sy, w, h = floats(7)
-                origin, u, v = _transform(bone, rotation, x, y, sx * w, -sy * h)
-                matrix = (origin - (u + v) / 2, u, v)
-                take(4)
-            elif kind == 2:
-                path = names[number()] or name
-                take(4)
-                n = number()
-                uv = [complex(*floats(2)) for _ in range(n)]
-                count = number()
-                triangles = unpack(">" + str(count) + "H", take(count * 2))
-                mesh = uv, triangles
-                matrix = _mesh(uv, vertices(n, bone))
-                number()
-                if extra:
-                    take(2 * number() + 8)
-            elif kind in (1, 4, 6):
-                if kind == 4:
-                    take(2)
-                if kind == 6:
-                    number()
-                n = number()
-                vertices(n, bone)
-                if kind == 4:
-                    take(4 * (n // 3))
-                if extra:
+            index = number()
+            bone, visible, alpha = slots[index]
+            for _ in range(number()):
+                key = names[number()]
+                name = names[number()] or key
+                kind = take(1)[0]
+                mesh = None
+                if kind == 0:
+                    path = names[number()] or name
+                    rotation, x, y, sx, sy, w, h = floats(7)
+                    origin, u, v = _transform(bone, rotation, x, y, sx * w, -sy * h)
+                    matrix = (origin - (u + v) / 2, u, v)
                     take(4)
-                continue
-            else:
-                raise ValueError("Unsupported attachment")
-            if key == visible and alpha and matrix:
-                layers[index] = (path, matrix, mesh)
+                elif kind == 2:
+                    path = names[number()] or name
+                    take(4)
+                    n = number()
+                    uv = [complex(*floats(2)) for _ in range(n)]
+                    count = number()
+                    triangles = unpack(">" + str(count) + "H", take(count * 2))
+                    mesh = uv, triangles
+                    matrix = _mesh(uv, vertices(n, bone))
+                    number()
+                    if extra:
+                        take(2 * number() + 8)
+                elif kind in (1, 4, 6):
+                    if kind == 4:
+                        take(2)
+                    if kind == 6:
+                        number()
+                    n = number()
+                    vertices(n, bone)
+                    if kind == 4:
+                        take(4 * (n // 3))
+                    if extra:
+                        take(4)
+                    continue
+                else:
+                    raise ValueError("Unsupported attachment")
+                if keep and key == visible and alpha and matrix:
+                    layers[index] = (path, matrix, mesh)
+
+    attachments()
+    if skin:
+        # Named Spine 3.8 skins follow the default skin. Skip their bone
+        # and constraint indices, then overlay the selected setup attachments.
+        for _ in range(number()):
+            label = names[number()]
+            for _ in range(4):
+                for _ in range(number()):
+                    number()
+            if label == skin:
+                attachments()
+                break
+            attachments(keep=False)
+        else:
+            raise ValueError("Missing boss skin")
     return [layers[i] for i in sorted(layers)]
 
 
@@ -238,18 +294,24 @@ def _place(canvas, patch, matrix, ow, oh, dx, dy):
     )
 
 
-def _render(path):
+def _render(path, skin=None):
     import UnityPy
     from PIL import Image
 
     assets = UnityPy.load(str(path)).objects
     texts = {o.peek_name(): o.read().m_Script for o in assets if o.type.name == "TextAsset"}
-    texture = next(o.read().image.convert("RGBA") for o in assets if o.type.name == "Texture2D")
+    # Crossover bundles also contain effect textures before the character.
+    texture = (
+        next(o for o in assets if o.type.name == "Texture2D" and o.peek_name() == path.name)
+        .read()
+        .image.convert("RGBA")
+    )
     sheet = texts[path.name + ".atlas"].replace("\r", "")
     raw = texts.get(path.name + "_front.skel") or texts[path.name + ".skel"]
     pieces = {m[1]: m for m in _REGION.finditer(sheet)}
-    result = Image.new("RGBA", (768, 768))
-    for name, matrix, mesh in _layers(raw.encode("utf-8", "surrogateescape")):
+    # Large winged bosses extend well beyond the usual 384px half-width.
+    result = Image.new("RGBA", (1536, 1536))
+    for name, matrix, mesh in _layers(raw.encode("utf-8", "surrogateescape"), skin):
         region = pieces.get(name)
         if region is None:
             continue
@@ -297,15 +359,16 @@ def read(references, *, ident):
         return atlas.read(references, frame=frame)
     if ident not in _BUNDLES:
         raise FileNotFoundError("Unknown boss")
-    base = references.directory.parent / "resources/files/AssetBundles/Android/ondemand"
+    base = references.directory.parent / "resources/files/AssetBundles/Android"
     path = base / _BUNDLES[ident]
+    skin = _SKINS.get(ident)
     with _lock:
         try:
             return cached_art(
                 path,
-                "tower-boss",
+                ("tower-boss", 2, skin),
                 (path.stat().st_mtime_ns, path.stat().st_size),
-                lambda: _render(path),
+                lambda: _render(path, skin),
             )
         except (ImportError, IndexError, KeyError, StopIteration, ValueError) as exc:
             raise FileNotFoundError("Boss preview unavailable") from exc

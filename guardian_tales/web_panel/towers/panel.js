@@ -4,13 +4,14 @@ function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towe
 const types = {elite: "Elite", boss: "Boss", puzzle: "Puzzle", battle: "Battle", run: "Run", battlepuzzle: "Battle & puzzle"};
 let data, selected;
 let busy = false;
+let bossCategory = "All";
 let customView = location.hash === "#custom";
 
 function bossName(boss) {
   return boss.name + (boss.phase ? " · Phase " + boss.phase : "");
 }
 
-const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", basic: "Basic"};
+const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", earth: "Earth", basic: "Basic"};
 const originalBoss = {id: 100142, name: "Evil Fairy", element: "dark"};
 
 function bossSprite(image, boss) {
@@ -23,7 +24,8 @@ function bossCard(boss) {
   const active = data.customBoss.active === boss.id;
   const name = bossName(boss);
   card.dataset.element = boss.element;
-  card.dataset.search = (name + " " + elements[boss.element]).toLowerCase();
+  card.dataset.search = [name, elements[boss.element], boss.category, boss.id,
+    boss.phase ? "p" + boss.phase : ""].join(" ").toLowerCase();
   card.title = name + " · " + elements[boss.element];
   const radio = document.createElement("input");
   radio.type = "radio";
@@ -43,6 +45,12 @@ function bossCard(boss) {
   title.className = "boss-name";
   title.textContent = boss.name;
   card.append(radio, icon, sprite, title);
+  if (active) {
+    const badge = document.createElement("span");
+    badge.className = "boss-active";
+    badge.textContent = "Active";
+    card.append(badge);
+  }
   if (boss.phase) {
     const phase = document.createElement("small");
     phase.textContent = "P" + boss.phase;
@@ -51,15 +59,62 @@ function bossCard(boss) {
   return card;
 }
 
+function buildGallery(choices) {
+  const groups = new Map();
+  for (const boss of choices) {
+    if (!groups.has(boss.category)) groups.set(boss.category, []);
+    groups.get(boss.category).push(boss);
+  }
+  if (!groups.has(bossCategory)) bossCategory = "All";
+  const categories = $("boss-categories");
+  categories.replaceChildren();
+  $("boss-choices").replaceChildren();
+  for (const [category, rows] of [["All", choices], ...groups]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.category = category;
+    const total = document.createElement("span");
+    total.textContent = rows.length;
+    button.append(category, total);
+    button.onclick = () => {
+      bossCategory = category;
+      filterBosses();
+    };
+    categories.append(button);
+    if (category === "All") continue;
+    const group = document.createElement("section");
+    group.dataset.category = category;
+    const heading = document.createElement("h3");
+    heading.textContent = category;
+    const grid = document.createElement("div");
+    grid.className = "boss-grid";
+    grid.append(...rows.map(bossCard));
+    group.append(heading, grid);
+    $("boss-choices").append(group);
+  }
+}
+
 function filterBosses() {
-  const query = $("boss-search").value.trim().toLowerCase();
+  const terms = $("boss-search").value.toLowerCase().replace(/\bphase\s*(\d+)\b/g, "p$1").trim().split(/\s+/);
+  const all = bossCategory === "All";
   let count = 0;
-  for (const card of $("boss-choices").children) {
-    card.hidden = !card.dataset.search.includes(query);
-    if (!card.hidden) count++;
+  for (const button of $("boss-categories").children) {
+    button.setAttribute("aria-pressed", button.dataset.category === bossCategory);
+  }
+  for (const group of $("boss-choices").children) {
+    const included = all || group.dataset.category === bossCategory;
+    let visible = 0;
+    for (const card of group.querySelectorAll("label")) {
+      card.hidden = !included || !terms.every(term => card.dataset.search.includes(term));
+      if (!card.hidden) visible++;
+    }
+    group.hidden = !visible;
+    group.querySelector("h3").hidden = !all;
+    count += visible;
   }
   $("boss-count").textContent = count + " / " + data.customBoss.choices.length;
   $("boss-empty").hidden = count > 0;
+  $("boss-options").scrollTop = 0;
   checkBoss();
 }
 
@@ -74,10 +129,12 @@ function renderBoss() {
   $("custom-view").setAttribute("aria-pressed", customView);
   $("floors-view").disabled = $("custom-view").disabled = busy;
   if (!customView) return;
-  $("boss-choices").replaceChildren(...config.choices.map(bossCard));
+  const scroll = $("boss-options").scrollTop;
+  buildGallery(config.choices);
   $("boss-options").disabled = busy;
   $("boss-restore").disabled = busy || !config.active;
   filterBosses();
+  $("boss-options").scrollTop = scroll;
 }
 
 function checkBoss() {
@@ -90,7 +147,7 @@ function checkBoss() {
   $("boss-context").textContent = pending ? "Preview · Floor 40" : "Active · Floor 40 · Lv. " + selected.level;
   $("boss-title").textContent = pending ? bossName(preview) : activeName;
   $("boss-details").textContent = elements[preview.element]
-    + (preview === originalBoss ? " · Original" : "")
+    + " · " + (preview.category || "Original")
     + (pending ? " · Active: " + activeName : "");
   $("boss-stage").dataset.element = preview.element;
   bossSprite($("boss-preview"), preview);
@@ -355,6 +412,7 @@ $("tower").onchange = () => {
   history.replaceState(null, "", location.pathname);
   $("tower-views").hidden = true;
   $("boss-search").value = "";
+  bossCategory = "All";
   $("scope-floor").checked = true;
   selected = null;
   data = null;

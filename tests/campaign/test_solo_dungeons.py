@@ -5,6 +5,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -16,6 +17,7 @@ from guardian_tales.modes.guild.raid_static import compress, digest, record_byte
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet
+from guardian_tales.web_panel.towers import boss_art
 from tests.account.test_snapshots import request, synthetic_snapshot
 
 
@@ -185,8 +187,16 @@ class SoloDungeonTests(unittest.TestCase):
             return tower_levels.state(self.store.references)["customBoss"]["choices"]
 
         choices = gallery()
-        self.assertEqual(len(choices), 17)
-        self.assertEqual(len({entry["name"] for entry in choices}), 14)
+        self.assertEqual(len(choices), 53)
+        self.assertEqual(
+            Counter(entry["category"] for entry in choices),
+            {"Story": 18, "Tower": 12, "Expedition": 10, "Special": 7, "Collabs": 6},
+        )
+        self.assertEqual(len({(entry["name"], entry["phase"]) for entry in choices}), len(choices))
+        self.assertEqual(
+            set(boss_art._FRAMES) | set(boss_art._BUNDLES),
+            set(tower_boss.OPTIONS) | {tower_boss.SLOT},
+        )
         self.assertEqual({entry["id"] for entry in choices}, set(tower_boss.OPTIONS))
         phases = {(entry["name"], entry["phase"]) for entry in choices if entry["phase"]}
         self.assertEqual(
@@ -197,6 +207,13 @@ class SoloDungeonTests(unittest.TestCase):
                 ("Plague Doctor", 3),
                 ("Oberon", 1),
                 ("Oberon", 2),
+                ("Hero Camilla", 2),
+                ("Clara", 1),
+                ("Clara", 2),
+                ("Jungpa Master", 1),
+                ("Jungpa Master", 2),
+                ("Baku", 1),
+                ("Baku", 2),
             },
         )
         # A reused numeric ID with a different combat class must not be selectable.
@@ -207,6 +224,22 @@ class SoloDungeonTests(unittest.TestCase):
                 self.store.references,
                 dict(stage=tower_boss.STAGE, boss=monsters[-1]["Id"], revision=0),
             )
+
+    def test_baku_phases_use_different_skins_and_cache_entries(self):
+        cache = {}
+
+        def render_once(path, variant, revision, render):
+            if variant not in cache:
+                cache[variant] = render()
+            return cache[variant]
+
+        with (
+            patch.object(boss_art, "cached_art", side_effect=render_once),
+            patch.object(boss_art, "_render", side_effect=lambda path, skin: skin),
+            patch.object(Path, "stat"),
+        ):
+            for ident, skin in ((104718, "boss_dreamer_phase1"), (104719, "boss_dreamer_phase2")):
+                self.assertEqual(boss_art.read(self.store.references, ident=ident), skin)
 
     def test_floor_40_boss_and_levels_restore_independently(self):
         floor = dict(
