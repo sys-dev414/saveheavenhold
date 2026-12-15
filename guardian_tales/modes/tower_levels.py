@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.stage_levels import pack_stage_levels
+from guardian_tales.modes import tower_boss
 from guardian_tales.modes.guild.punchking_static import atomic_write
 from guardian_tales.modes.guild.raid_static import decode, records, source_tables
 from guardian_tales.modes.solo_dungeons import available, region
@@ -42,12 +43,12 @@ class LevelChanged(ValueError):
 
 def selection(refs):
     if not (refs.directory / SELECTION).exists():
-        return (), 0
+        return ((), None), 0
     data = refs.json(SELECTION)
     if not isinstance(data, dict) or not integer(data.get("revision"), minimum=1):
         raise ValueError("Invalid Tower settings revision")
     if set(data) == {"revision", "enabled"} and type(data["enabled"]) is bool:
-        return (((202010050, 130),) if data["enabled"] else ()), data["revision"]
+        return ((((202010050, 130),) if data["enabled"] else ()), None), data["revision"]
     overrides = data.get("levels")
     if not isinstance(overrides, dict) or any(
         not key.isascii()
@@ -57,7 +58,10 @@ def selection(refs):
         for key, value in overrides.items()
     ):
         raise ValueError("Invalid Tower floor levels")
-    return tuple(sorted((int(k), v) for k, v in overrides.items())), data["revision"]
+    boss = data.get("boss")
+    if boss is not None and (type(boss) is not int or (boss and boss not in tower_boss.OPTIONS)):
+        raise ValueError("Invalid Normal Tower boss")
+    return (tuple(sorted((int(k), v) for k, v in overrides.items())), boss), data["revision"]
 
 
 @lru_cache(maxsize=2)
@@ -137,7 +141,8 @@ def _floors(stages, tables):
 
 
 @lru_cache(maxsize=2)
-def prepare(body, levels, revision):
+def prepare(body, settings, revision):
+    levels, boss = settings
     overrides = dict(levels)
     lines, tables = records(decode(body))
     content = tables["stages"][1]
@@ -149,7 +154,13 @@ def prepare(body, levels, revision):
             if row["Id"] in overrides:
                 row["StandardLevel"]["KakaoGlobal"] = overrides[row["Id"]] - 1
         content = json.dumps(stages, ensure_ascii=False, separators=(",", ":"))
-    return pack_stage_levels(lines, tables, content, revision, b"local-tower-floor-50-v1")
+    namespace = b"local-tower-floor-50-v1"
+    if boss is not None:
+        if boss and boss not in {choice["id"] for choice in tower_boss.choices(body)}:
+            raise ValueError("Selected boss unavailable for Normal Tower floor 40")
+        tower_boss.replace(lines, tables, boss, revision)
+        namespace += f"-boss-{boss}".encode()
+    return pack_stage_levels(lines, tables, content, revision, namespace)
 
 
 def _tower_floors(source, tower):
@@ -160,12 +171,18 @@ def _tower_floors(source, tower):
 
 
 def state(refs, *, tower=NORMAL_TOWER):
-    pairs, revision = selection(refs)
+    (pairs, boss), revision = selection(refs)
     overrides = dict(pairs)
     source = refs.read_bytes("static_data_get.bin")
     floors = _tower_floors(source, tower)
     installed = {key // 10000 for key in catalog(source)}
+    custom = {}
+    if tower == NORMAL_TOWER and tower_boss.STAGE in floors:
+        choices = tower_boss.choices(source)
+        if choices or boss:
+            custom["customBoss"] = dict(stage=tower_boss.STAGE, active=boss or 0, choices=choices)
     return {
+        **custom,
         "heroTowers": [
             dict(id=ident, name=name, theme=theme, sprite=sprite)
             for ident, (name, theme, sprite) in HERO_TOWERS.items()
@@ -181,10 +198,14 @@ def state(refs, *, tower=NORMAL_TOWER):
 
 
 def set_level(refs, stage, level, *, tower=NORMAL_TOWER, expected_revision=None):
+    return _save(refs, stage, level, tower, expected_revision)
+
+
+def _save(refs, stage, level, tower, expected_revision, *, new_boss=None):
     with StateLock(refs.directory, filename=".tower_floor_50.lock"):
-        pairs, revision = selection(refs)
+        (pairs, boss), revision = selection(refs)
         if expected_revision is not None and revision != expected_revision:
-            raise LevelChanged("Tower levels changed. Review the current floor and try again.")
+            raise LevelChanged("Tower settings changed. Review the current floor and try again.")
         source = refs.read_bytes("static_data_get.bin")
         floors = _tower_floors(source, tower)
         if stage != "all" and (not integer(stage, minimum=1) or stage not in floors):
@@ -192,18 +213,34 @@ def set_level(refs, stage, level, *, tower=NORMAL_TOWER, expected_revision=None)
         if level is not None and not integer(level, MAX_LEVEL, 1):
             raise ValueError("Choose an enemy level from 1 to 180")
         overrides = dict(pairs)
-        for target in floors if stage == "all" else (stage,):
-            if level is None or level == floors[target]["original"]:
-                overrides.pop(target, None)
-            else:
-                overrides[target] = level
+        if new_boss is not None:
+            if (
+                tower != NORMAL_TOWER
+                or stage != tower_boss.STAGE
+                or type(new_boss) is not int
+                or (new_boss and new_boss not in {c["id"] for c in tower_boss.choices(source)})
+            ):
+                raise ValueError("Choose an available boss for Normal Tower floor 40")
+            if new_boss == (boss or 0):
+                return revision
+        else:
+            for target in floors if stage == "all" else (stage,):
+                if level is None or level == floors[target]["original"]:
+                    overrides.pop(target, None)
+                else:
+                    overrides[target] = level
         updated = tuple(sorted(overrides.items()))
-        if updated != pairs:
+        if updated != pairs or new_boss is not None:
             revision += 1
-            prepare(source, updated, revision)
+            if new_boss is not None:
+                boss = new_boss
+            prepare(source, (updated, boss), revision)
+            saved = dict(revision=revision, levels=overrides)
+            if boss is not None:
+                saved["boss"] = boss
             atomic_write(
                 refs.directory / SELECTION,
-                json.dumps({"revision": revision, "levels": overrides}).encode(),
+                json.dumps(saved).encode(),
             )
         return revision
 
@@ -211,6 +248,11 @@ def set_level(refs, stage, level, *, tower=NORMAL_TOWER, expected_revision=None)
 def apply(refs, body, *, tower=NORMAL_TOWER):
     if not isinstance(body, dict) or not integer(body.get("revision")):
         raise ValueError("Reload Towers before editing")
+    if body.keys() == {"stage", "boss", "revision"}:
+        if body["boss"] is None:
+            raise ValueError("Choose a boss or restore the original")
+        _save(refs, body["stage"], None, tower, body["revision"], new_boss=body["boss"])
+        return
     if body.keys() == {"stage", "level", "revision"} and integer(body["level"], MAX_LEVEL, 1):
         level = body["level"]
     elif body.keys() == {"stage", "restore", "revision"} and body["restore"] is True:

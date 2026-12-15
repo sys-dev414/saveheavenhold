@@ -9,9 +9,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from guardian_tales.modes import tower_levels, tower_trial
+from guardian_tales.content.native_rows import binary_rows, pack_rows
+from guardian_tales.modes import tower_boss, tower_levels, tower_trial
 from guardian_tales.modes.expedition import unexplored
-from guardian_tales.modes.guild.raid_static import compress, digest, source_tables
+from guardian_tales.modes.guild.raid_static import compress, digest, record_bytes, source_tables
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet
@@ -141,8 +142,8 @@ class SoloDungeonTests(unittest.TestCase):
     def write_tables(self, tables):
         lines = []
         for name, value in tables.items():
-            raw = json.dumps(value)
-            lines.extend([name, raw, "1", digest(raw.encode())])
+            raw = value if name.endswith("-bin") else json.dumps(value)
+            lines.extend([name, raw, "1", digest(record_bytes(name, raw))])
         (self.root / "static_data_get.bin").write_bytes(
             compress(("\n".join(lines) + "\n").encode())
         )
@@ -155,6 +156,135 @@ class SoloDungeonTests(unittest.TestCase):
 
     def login(self):
         self.call("/auth/sign-in", {"AuthKind": 0, "AccessToken": "local", "Reconnect": False})
+
+    def test_floor_40_gallery_matches_installed_combat_variants(self):
+        floor = dict(
+            Id=tower_boss.STAGE,
+            StageNo=40,
+            Event=["Tower"],
+            StandardLevel={"Default": 53},
+            Tilemap={"Default": "tower_boss_6"},
+        )
+        monsters = [dict(Id=tower_boss.SLOT, Name="bad_fairy", Class="original")]
+        monsters.extend(
+            dict(Id=i, Name=row[0], Class=row[1]) for i, row in tower_boss.OPTIONS.items()
+        )
+
+        def gallery():
+            native = pack_rows(
+                [(row["Id"], n, json.dumps(row).encode()) for n, row in enumerate(monsters)]
+            )
+            self.write_tables(
+                {
+                    "stages": [floor],
+                    "monsters": monsters,
+                    "monsters-bin": native,
+                    "__checksum__": "stock",
+                }
+            )
+            return tower_levels.state(self.store.references)["customBoss"]["choices"]
+
+        choices = gallery()
+        self.assertEqual(len(choices), 17)
+        self.assertEqual(len({entry["name"] for entry in choices}), 14)
+        self.assertEqual({entry["id"] for entry in choices}, set(tower_boss.OPTIONS))
+        phases = {(entry["name"], entry["phase"]) for entry in choices if entry["phase"]}
+        self.assertEqual(
+            phases,
+            {
+                ("Plague Doctor", 1),
+                ("Plague Doctor", 2),
+                ("Plague Doctor", 3),
+                ("Oberon", 1),
+                ("Oberon", 2),
+            },
+        )
+        # A reused numeric ID with a different combat class must not be selectable.
+        monsters[-1]["Class"] = "different"
+        self.assertNotIn(monsters[-1]["Id"], {entry["id"] for entry in gallery()})
+        with self.assertRaises(ValueError):
+            tower_levels.apply(
+                self.store.references,
+                dict(stage=tower_boss.STAGE, boss=monsters[-1]["Id"], revision=0),
+            )
+
+    def test_floor_40_boss_and_levels_restore_independently(self):
+        floor = dict(
+            Id=202010040,
+            StageNo=40,
+            Event=["Tower"],
+            StandardLevel={"Default": 53},
+            Tilemap={"Default": "tower_boss_6"},
+        )
+        other = dict(floor, Id=202010050, StageNo=50, Tilemap={"Default": "tower_boss_9"})
+        monsters = [
+            dict(Id=100142, Name="bad_fairy", Class="original", Hp=1),
+            dict(Id=104966, Name="boss_calypso", Class="monster_boss_calypso", Hp=2),
+            dict(
+                Id=104505,
+                Name="boss_plaguedoctor_phasethree",
+                Class="monster_boss_plague_doctor_phase3",
+                Hp=3,
+            ),
+        ]
+        rows = [(m["Id"], i + 100, json.dumps(m).encode()) for i, m in enumerate(monsters)]
+        self.write_tables(
+            {
+                "stages": [floor, other],
+                "monsters": monsters,
+                "monsters-bin": pack_rows(rows),
+                "__checksum__": "stock",
+            }
+        )
+        refs = self.store.references
+
+        def read():
+            return source_tables(self.session.handle(request("/static-data/get", {})).body)
+
+        stock = read()
+        config = tower_levels.state(refs)["customBoss"]
+        self.assertEqual([o["id"] for o in config["choices"]], [104966, 104505])
+        edit = dict(stage=floor["Id"], boss=104966, revision=0)
+        for invalid in [
+            dict(stage="all"),
+            dict(stage=other["Id"]),
+            dict(boss=0.0),
+            dict(boss=True),
+            dict(boss=None),
+            dict(boss=104503),
+            dict(level=60),
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                tower_levels.apply(refs, {**edit, **invalid})
+        tower_levels.apply(refs, edit)
+        with self.assertRaises(tower_levels.LevelChanged):
+            tower_levels.apply(refs, edit)
+        one = read()
+        self.assertEqual(one["stages"][1], stock["stages"][1])
+        self.assertNotEqual(one["__checksum__"][1], stock["__checksum__"][1])
+        for table in ("monsters", "monsters-bin"):
+            self.assertNotEqual(one[table][1], stock[table][1])
+        tower_levels.apply(refs, dict(edit, boss=104505, revision=1))
+        tower_levels.apply(refs, dict(stage=floor["Id"], level=180, revision=2))
+        two = read()
+        expected = dict(monsters[2], Id=100142, Name="bad_fairy")
+        self.assertEqual(json.loads(two["monsters"][1]), [expected, *monsters[1:]])
+        result = binary_rows(two["monsters-bin"][1])
+        self.assertEqual(result[0][:2], rows[0][:2])
+        self.assertEqual(json.loads(result[0][2]), expected)
+        self.assertEqual(result[1:], rows[1:])
+        self.assertEqual(json.loads(two["stages"][1])[0]["StandardLevel"]["KakaoGlobal"], 179)
+        self.assertEqual(json.loads(two["stages"][1])[1], other)
+        tower_levels.apply(refs, dict(stage="all", restore=True, revision=3))
+        self.assertEqual(tower_levels.state(refs)["customBoss"]["active"], 104505)
+        tower_levels.apply(refs, dict(stage=floor["Id"], level=60, revision=4))
+        tower_levels.apply(refs, dict(edit, boss=0, revision=5))
+        restored = read()
+        self.assertEqual(tower_levels.state(refs)["customBoss"]["active"], 0)
+        self.assertEqual(json.loads(restored["stages"][1])[0]["StandardLevel"]["KakaoGlobal"], 59)
+        for table in ("monsters", "monsters-bin"):
+            self.assertEqual(restored[table][1], stock[table][1])
+            self.assertGreater(restored[table][2], two[table][2])
 
     def test_tower_floor_50_trial_and_restore_renew_only_the_selected_stage(self):
         target = dict(

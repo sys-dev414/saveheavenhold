@@ -46,7 +46,7 @@ from .raid import adapter as raid
 from .tetis import sprites as tetis_sprites
 from .tetis.adapter import TetisChanged, TetisEditor
 from .towers import artwork as tower_art
-from .towers import hero_map
+from .towers import boss_art, hero_map
 
 ROOT = Path(__file__).parent
 
@@ -279,6 +279,9 @@ MEDIA = {
 
 
 def media_resource(path):
+    boss = re.fullmatch(r"/towers/bosses/([0-9]{6})\.png", path)
+    if boss:
+        return partial(boss_art.read, ident=int(boss[1])), "image/png"
     reward = re.fullmatch(r"/towers/rewards/([a-zA-Z0-9_-]{1,100})\.png", path)
     if reward:
         atlas = UI if reward[1] == "ic_drone_controller_2" else ITEM_ICONS

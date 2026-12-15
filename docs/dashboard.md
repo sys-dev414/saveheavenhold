@@ -158,6 +158,12 @@ The tested catalog has **505 floors across 14 towers**. Editing enemy levels lea
 
 Open **Game modes → Towers**, choose **Normal Tower**, **Heavenhold Tower**, an element under **Tower of Horizon**, or a hero under **Hero Towers**, and click a numbered pedestal on the isometric map to inspect its floor. Use the arrows, swipe across the map, or jump straight to any floor with the dropdown. The chest displays the first reward icon and quantity. Select the floor to see all its rewards. Close the game and use **Edit levels for** to select the current floor or every floor in the selected tower. Enter a level from 1 to 180, then use the **Set** button. The **Restore** button shows the original level for one floor or restores each floor to its own level in the whole-tower view. Reopen Guardian Tales to load the change. [Tower enemy levels](reference-data.md#tower-enemy-levels)
 
+#### Custom bosses on Normal Tower floor 40
+
+With Guardian Tales closed, select **Normal Tower → Custom**. Browse 17 encounters across 14 bosses. Search by name, element or phase. Each phase has its own entry. Selecting a sprite previews that boss. The **Active** label shows the saved encounter until you click **Apply**. The gallery reads sprites from local bundles and falls back to elemental icons when artwork is missing. Use **Restore original boss** to bring back the original encounter. Enemy level controls in Custom apply only to floor 40. Changing or restoring levels leaves the boss selection intact. Reopen the game after saving. This setting belongs to the local server configuration and does not unlock floors or change rewards.
+
+The experimental selector requires the matching floor and monster records. Many bosses may behave unexpectedly or have unbalanced stats on this floor. Some encounters require mechanics from their original stages and may fail to start or finish. If that happens, close the game and use **Restore original boss**. Automated tests cover the server data and independent restoration. The effect of different levels on damage and health still needs comparison in combat.
+
 ### Orbital Lift
 
 Orbital Lift has 15 in-game team slots with the matching static data. Older data can fall back to five. Existing teams keep their IDs. Restart the backend and fully reopen the game after changing the data.

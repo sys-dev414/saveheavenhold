@@ -4,6 +4,119 @@ function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towe
 const types = {elite: "Elite", boss: "Boss", puzzle: "Puzzle", battle: "Battle", run: "Run", battlepuzzle: "Battle & puzzle"};
 let data, selected;
 let busy = false;
+let customView = location.hash === "#custom";
+
+function bossName(boss) {
+  return boss.name + (boss.phase ? " · Phase " + boss.phase : "");
+}
+
+const elements = {water: "Water", dark: "Dark", light: "Light", fire: "Fire", basic: "Basic"};
+const originalBoss = {id: 100142, name: "Evil Fairy", element: "dark"};
+
+function bossSprite(image, boss) {
+  setArtwork(image, "/towers/bosses/" + boss.id + ".png");
+  image.onerror = () => setArtwork(image, "/elements/" + boss.element + ".png");
+}
+
+function bossCard(boss) {
+  const card = document.createElement("label");
+  const active = data.customBoss.active === boss.id;
+  const name = bossName(boss);
+  card.dataset.element = boss.element;
+  card.dataset.search = (name + " " + elements[boss.element]).toLowerCase();
+  card.title = name + " · " + elements[boss.element];
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "boss";
+  radio.value = boss.id;
+  radio.checked = active;
+  radio.setAttribute("aria-label", card.title + (active ? " · Active" : ""));
+  const icon = document.createElement("img");
+  icon.alt = "";
+  icon.className = "boss-element";
+  setArtwork(icon, "/elements/" + boss.element + ".png");
+  const sprite = document.createElement("img");
+  sprite.className = "boss-sprite";
+  sprite.alt = "";
+  bossSprite(sprite, boss);
+  const title = document.createElement("span");
+  title.className = "boss-name";
+  title.textContent = boss.name;
+  card.append(radio, icon, sprite, title);
+  if (boss.phase) {
+    const phase = document.createElement("small");
+    phase.textContent = "P" + boss.phase;
+    card.append(phase);
+  }
+  return card;
+}
+
+function filterBosses() {
+  const query = $("boss-search").value.trim().toLowerCase();
+  let count = 0;
+  for (const card of $("boss-choices").children) {
+    card.hidden = !card.dataset.search.includes(query);
+    if (!card.hidden) count++;
+  }
+  $("boss-count").textContent = count + " / " + data.customBoss.choices.length;
+  $("boss-empty").hidden = count > 0;
+  checkBoss();
+}
+
+function renderBoss() {
+  const config = data.customBoss;
+  customView = Boolean(customView && config);
+  $("tower-views").hidden = !config;
+  $("floor-panel").hidden = customView;
+  $("scope").hidden = customView;
+  $("custom-panel").hidden = !customView;
+  $("floors-view").setAttribute("aria-pressed", !customView);
+  $("custom-view").setAttribute("aria-pressed", customView);
+  $("floors-view").disabled = $("custom-view").disabled = busy;
+  if (!customView) return;
+  $("boss-choices").replaceChildren(...config.choices.map(bossCard));
+  $("boss-options").disabled = busy;
+  $("boss-restore").disabled = busy || !config.active;
+  filterBosses();
+}
+
+function checkBoss() {
+  const {active, choices} = data.customBoss;
+  const radio = $("boss-choices").querySelector("label:not([hidden]) input:checked");
+  const current = choices.find(boss => boss.id === active);
+  const preview = choices.find(boss => boss.id === Number(radio?.value)) || current || originalBoss;
+  const pending = preview !== current && preview !== originalBoss;
+  const activeName = active ? (current ? bossName(current) : "Unavailable boss") : originalBoss.name;
+  $("boss-context").textContent = pending ? "Preview · Floor 40" : "Active · Floor 40 · Lv. " + selected.level;
+  $("boss-title").textContent = pending ? bossName(preview) : activeName;
+  $("boss-details").textContent = elements[preview.element]
+    + (preview === originalBoss ? " · Original" : "")
+    + (pending ? " · Active: " + activeName : "");
+  $("boss-stage").dataset.element = preview.element;
+  bossSprite($("boss-preview"), preview);
+  $("boss-apply").disabled = busy || !pending;
+  $("boss-apply").textContent = pending ? "Apply " + bossName(preview) : "Apply boss";
+}
+
+$("boss-search").oninput = filterBosses;
+$("boss-options").onchange = checkBoss;
+$("boss-apply").onclick = () => {
+  const choice = $("boss-choices").querySelector("label:not([hidden]) input:checked");
+  if (choice && customView) save({boss: Number(choice.value)});
+};
+$("boss-restore").onclick = () => save({boss: 0});
+$("custom-view").onclick = () => {
+  if (busy || customView) return;
+  customView = true;
+  history.replaceState(null, "", "#custom");
+  choose(data.floors.find(row => row.id === data.customBoss.stage));
+};
+$("floors-view").onclick = () => {
+  if (busy || !customView) return;
+  customView = false;
+  history.replaceState(null, "", location.pathname);
+  choose(selected);
+};
 
 function art(row) {
   const tower = $("tower").value;
@@ -120,7 +233,8 @@ function levelRange(rows, key) {
 }
 
 function render() {
-  renderMap();
+  renderBoss();
+  if (!customView) renderMap();
   const all = $("scope-all").checked;
   const rows = all ? data.floors : [selected];
   const count = data.floors.filter(row => row.custom).length;
@@ -149,6 +263,7 @@ async function refresh(message = "", warning = false) {
   busy = true;
   $("tower").disabled = true;
   $("retry").hidden = true;
+  $("floors-view").disabled = $("custom-view").disabled = true;
   try {
     const response = await fetch("/api" + towerPath(), {cache: "no-store"});
     const latest = await response.json();
@@ -166,7 +281,8 @@ async function refresh(message = "", warning = false) {
     $("tower").value = value;
     $("jump").replaceChildren(...data.floors.map(row => new Option(
       "Floor " + row.floor + (row.custom ? " · Lv. " + row.level : ""), row.id)));
-    selected = data.floors.find(row => row.id === selected?.id) ||
+    const target = customView && data.customBoss ? data.customBoss.stage : selected?.id;
+    selected = data.floors.find(row => row.id === target) ||
       data.floors.find(row => row.custom) || data.floors[0];
     busy = false;
     render();
@@ -187,9 +303,14 @@ async function save(change) {
   if (busy || !selected) return;
   busy = true;
   $("tower").disabled = true;
+  const draftLevel = $("level").value;
+  const draftBoss = $("boss-options").querySelector("input:checked")?.value;
   const body = {stage: $("scope-all").checked ? "all" : selected.id, revision: data.revision, ...change};
   $("controls").disabled = true;
-  renderMap();
+  $("floors-view").disabled = $("custom-view").disabled = true;
+  $("boss-options").disabled = $("boss-apply").disabled = $("boss-restore").disabled = true;
+  if (!customView) renderMap();
+  feedback("Saving changes…");
   try {
     const response = await fetch("/api" + towerPath(), {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
@@ -200,8 +321,21 @@ async function save(change) {
       return;
     }
     const scope = body.stage === "all" ? "All " + data.floors.length + " floors in " + $("tower").selectedOptions[0].textContent : "Floor " + selected.floor;
-    const message = change.restore ? scope + " restored." : scope + " set to level " + change.level + ".";
+    const message = "boss" in change ?
+      (change.boss ? bossName(data.customBoss.choices.find(boss => boss.id === change.boss)) + " applied to floor 40." :
+        "Original boss restored on floor 40.") : change.restore ? scope + " restored." : scope + " set to level " + change.level + ".";
     await refresh(message + " Reopen Guardian Tales to load the changes.");
+    // Saving one control should not discard a pending edit in the other.
+    if (!busy && customView) {
+      if ("boss" in change) {
+        $("level").value = draftLevel;
+        checkLevel();
+      } else if (draftBoss) {
+        const radio = Array.from($("boss-options").elements).find(input => input.value === draftBoss);
+        if (radio) radio.checked = true;
+        checkBoss();
+      }
+    }
   } catch (error) {
     await refresh(error.message, true);
   }
@@ -217,6 +351,10 @@ $("scope").onchange = () => {
   render();
 };
 $("tower").onchange = () => {
+  customView = false;
+  history.replaceState(null, "", location.pathname);
+  $("tower-views").hidden = true;
+  $("boss-search").value = "";
   $("scope-floor").checked = true;
   selected = null;
   data = null;

@@ -4,6 +4,10 @@
       <h1 id="page-title">Towers</h1>
       <p id="summary" class="tower-summary" role="status">Loading floors…</p>
     </div>
+    <div id="tower-views" role="group" aria-label="Normal Tower view" hidden>
+      <button type="button" id="floors-view" aria-pressed="true">Floors</button>
+      <button type="button" id="custom-view" aria-pressed="false">Custom</button>
+    </div>
     <label class="tower-choice" for="tower">Tower
       <select id="tower">
         <option value="normal">Normal Tower</option>
@@ -21,7 +25,38 @@
     </label>
   </section>
   <div class="tower-layout" id="tower-layout" hidden>
-    <section class="surface" aria-labelledby="floors-title">
+    <section id="custom-panel" class="surface" aria-labelledby="custom-title" hidden>
+      <header class="panel-heading"><span class="section-icon stack" aria-hidden="true"></span>
+        <h2 id="custom-title">Custom boss</h2>
+      </header>
+      <div class="boss-body">
+        <p class="boss-notice"><strong>Experimental</strong> Many bosses may behave unexpectedly or have unbalanced stats on this floor.</p>
+        <div class="boss-stage" id="boss-stage">
+          <div class="boss-copy" aria-live="polite">
+            <span id="boss-context"></span>
+            <strong id="boss-title"></strong>
+            <small id="boss-details"></small>
+          </div>
+          <img id="boss-preview" alt="" hidden>
+        </div>
+        <div class="boss-toolbar">
+          <label class="sr" for="boss-search">Find a boss</label>
+          <input type="search" id="boss-search" placeholder="Search bosses…" autocomplete="off">
+          <span id="boss-count" role="status"></span>
+        </div>
+        <fieldset id="boss-options">
+          <legend class="sr">Choose a boss for floor 40</legend>
+          <div id="boss-choices"></div>
+          <p id="boss-empty" hidden>No matches. Try a different name, element or phase.</p>
+        </fieldset>
+        <div class="boss-actions">
+          <button type="button" class="primary-action" id="boss-apply">Apply boss</button>
+          <button type="button" id="boss-restore">Restore original boss</button>
+        </div>
+        <p class="tower-help">Restoring the original boss keeps your floor level.</p>
+      </div>
+    </section>
+    <section id="floor-panel" class="surface" aria-labelledby="floors-title">
       <header class="panel-heading"><span class="section-icon stack" aria-hidden="true"></span><h2 id="floors-title">Tower map</h2>
         <label class="sr" for="jump">Jump to floor</label><select id="jump" disabled></select>
       </header>
