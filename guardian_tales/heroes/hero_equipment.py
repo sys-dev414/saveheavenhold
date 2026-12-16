@@ -11,6 +11,7 @@ from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 
 from .characters import hero_resource as resource
+from .experimental_static import playable_portrait
 
 EQUIP_COSTUME = "/user/change-equip-costume"
 EQUIP_PARTY = "/user/change-characters-equipments"
@@ -98,7 +99,7 @@ def validate_item(field, row, kind, item, hero, costume_weapon_type=None):
     if kind != expected:
         raise ValueError("Equipment is in the wrong inventory")
     item_type = item.get("Type")
-    compatible = hero.get("CompatibleWeapons")
+    compatible = playable_portrait(hero).get("CompatibleWeapons")
     allowed = compatible.get("default") if isinstance(compatible, dict) else None
     if field in ("Weapon1", "Weapon2", "Accessory1"):
         weapon_type = item.get("WeaponType")

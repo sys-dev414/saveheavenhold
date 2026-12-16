@@ -6,7 +6,7 @@ from collections import Counter
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.administration.admin_test_items import save_profile
-from guardian_tales.heroes import mystery_cyborg
+from guardian_tales.heroes import experimental_static
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.heroes.hero_equipment import (
     COSTUME_WEAPON_TYPES,
@@ -27,14 +27,17 @@ SPECIAL_FORMS = {
     287: ("slime_knight", 1, "Slime Knight"),
     288: ("succubus_researcher_escort", 4, "Succubus Researcher"),
     295: ("super_gnome", 1, "Super Gnome"),
-    mystery_cyborg.FINAL: ("mystery_cyborg_5", 4, "Mystery Cyborg"),
+    experimental_static.PORTRAIT: ("npc_portrait", 0, "Boss Portrait"),
+    experimental_static.FINAL: ("mystery_cyborg_5", 4, "Mystery Cyborg"),
 }
 
 
 def experimental_name(spec):
     form = SPECIAL_FORMS.get(spec.get("Id"))
-    if spec.get("Id") == mystery_cyborg.FINAL:
-        return form[2] if mystery_cyborg.matches(spec) else None
+    if spec.get("Id") == experimental_static.PORTRAIT:
+        return form[2] if experimental_static.matches_portrait(spec) else None
+    if spec.get("Id") == experimental_static.FINAL:
+        return form[2] if experimental_static.matches_cyborg(spec) else None
     if (
         form
         and (spec.get("Name"), spec.get("Rank")) == form[:2]
@@ -87,6 +90,7 @@ def assignments(db, profile):
 
 
 def main_types(spec, hero):
+    spec = experimental_static.playable_portrait(spec)
     compatible = (spec.get("CompatibleWeapons") or {}).get("default") or []
     # Never clear a second slot to make room for a different weapon.
     return [
@@ -245,9 +249,15 @@ class ExperimentalHeroes(HeroGrants):
             heroes = []
             for spec in SPECIAL_FORMS:
                 if (
-                    spec == mystery_cyborg.FINAL
+                    spec == experimental_static.PORTRAIT
                     and spec not in owned
-                    and (not self.editor.cyborg_supported or mystery_cyborg.ORIGIN in origins)
+                    and not self.editor.portrait_supported
+                ):
+                    continue
+                if (
+                    spec == experimental_static.FINAL
+                    and spec not in owned
+                    and (not self.editor.cyborg_supported or experimental_static.ORIGIN in origins)
                 ):
                     continue
                 if experimental_name(self.editor.specs.get(spec, {})):
@@ -352,7 +362,9 @@ class ExperimentalHeroes(HeroGrants):
             return self.remove(db, profile, body, heroes)
         spec = body["spec"]
         if action == "add":
-            if spec == mystery_cyborg.FINAL and not self.editor.cyborg_supported:
+            if spec == experimental_static.PORTRAIT and not self.editor.portrait_supported:
+                raise ValueError("This catalog does not support Boss Portrait.")
+            if spec == experimental_static.FINAL and not self.editor.cyborg_supported:
                 raise ValueError("This catalog does not support Mystery Cyborg.")
             if self.editor.specs[spec]["OriginId"] in origins:
                 raise ValueError("This hero is already in the roster.")

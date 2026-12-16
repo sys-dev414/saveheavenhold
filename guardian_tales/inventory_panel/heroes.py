@@ -10,6 +10,7 @@ from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
 from guardian_tales.heroes import (
     awakening_catalog,
+    experimental_static,
     hero_ascent,
     hero_awakening,
     hero_blessing,
@@ -18,7 +19,6 @@ from guardian_tales.heroes import (
     hero_myth,
     hero_reset,
     imported_training,
-    mystery_cyborg,
 )
 from guardian_tales.heroes.characters import owned_character
 from guardian_tales.settlement.village import MAX_REVISION, integer
@@ -53,7 +53,12 @@ class HeroEditor(GameSaveEditor):
         self.specs = (
             {h["Id"]: h for h in json.loads(tables["heroes"][1])} if "heroes" in tables else {}
         )
-        self.cyborg_supported = mystery_cyborg.supported(self.specs, tables)
+        self.cyborg_supported = experimental_static.supported(
+            self.specs, tables, experimental_static.FINAL
+        )
+        self.portrait_supported = experimental_static.supported(
+            self.specs, tables, experimental_static.PORTRAIT
+        )
         growth = json.loads(tables["exps2"][1]) if "exps2" in tables else {}
         constants = json.loads(tables["constants"][1]) if "constants" in tables else {}
         self.ascent_rank = constants.get("AscentCharacterRank")
@@ -75,6 +80,7 @@ class HeroEditor(GameSaveEditor):
         experimental = experimental_name(spec)
         if experimental and not spec.get("SpriteName"):
             sprite = fallback
+        portrait = experimental_static.matches_portrait(spec)
         name = experimental or self.catalog.equipment.hero_names.get(spec_id)
         name = (
             name
@@ -87,7 +93,11 @@ class HeroEditor(GameSaveEditor):
             "spec": spec_id,
             "name": name,
             **({"experimental": True} if experimental else {}),
-            "sprite": f"/heroes/sprites/{sprite}.png" if sprite else None,
+            "sprite": (
+                "/towers/bosses/100091.png"
+                if portrait
+                else (f"/heroes/sprites/{sprite}.png" if sprite else None)
+            ),
             "spriteFallback": (
                 f"/heroes/sprites/{fallback}.png" if fallback and fallback != sprite else None
             ),

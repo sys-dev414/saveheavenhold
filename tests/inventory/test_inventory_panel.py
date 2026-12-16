@@ -25,7 +25,7 @@ from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
 from guardian_tales.content.native_rows import binary_rows, pack_rows
 from guardian_tales.content.reference import ReferenceData
-from guardian_tales.heroes import mystery_cyborg
+from guardian_tales.heroes import experimental_static
 from guardian_tales.heroes.awakening_catalog import Node, Tree
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.inventory_panel import server
@@ -1396,7 +1396,73 @@ class InventoryPanelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "experimental"):
             self.server.inventory.experimental_heroes.write(dict(add, version=fresh["version"]))
 
-    def test_experimental_cyborg_is_opt_in_and_keeps_both_catalogs_in_sync(self):
+    def portrait_spec(self):
+        return dict(
+            Id=98,
+            OriginId=98,
+            Name="npc_portrait",
+            Rank=0,
+            Playable=False,
+            SortingNumber=-1,
+            EvolveTo=0,
+            SummonCategory="None",
+            Class=None,
+            CompatibleWeapons={"default": None},
+            SpineAssetName={"default": "boss_portrait"},
+        )
+
+    def test_portrait_requires_supported_catalog_and_uses_owned_staff(self):
+        editor, profile = self.seed_experimental_heroes()
+        editor.specs[98] = self.portrait_spec()
+        panel = self.server.inventory.experimental_heroes
+        self.assertNotIn(98, [h["spec"] for h in panel.info()["heroes"]])
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            panel.write(dict(action="add", spec=98, version=panel.info()["version"]))
+        editor.portrait_supported = True
+        profile["User"]["ItemWeapons"] = []
+        for i, kind in [(501, "staff"), (502, "bow")]:
+            editor.catalog.specs[9000000 + i] = dict(
+                Id=9000000 + i,
+                Type="weapon",
+                WeaponType=kind,
+                Rarity=4,
+                Damage=0,
+                DarknessDamage=25,
+            )
+            profile["User"]["ItemWeapons"].append(
+                dict(Id=i, ItemId=9000000 + i, Amount=1, Experience=0)
+            )
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+
+        def edit(action, **kw):
+            return panel.write(dict(action=action, spec=98, version=panel.info()["version"], **kw))
+
+        self.assertEqual(edit("add")[0], 200)
+
+        def entry():
+            return next(h for h in panel.info()["heroes"] if h["spec"] == 98)
+
+        hero = entry()
+        self.assertEqual(
+            (hero["name"], hero["types"], hero["stars"], hero["weapon"]),
+            ("Boss Portrait", ["staff"], 1, None),
+        )
+        self.assertEqual(hero["sprite"], "/towers/bosses/100091.png")
+        with self.assertRaisesRegex(ValueError, "compatible"):
+            edit("equip", id=hero["id"], current=None, weapon=502, item=9000502, fromHero=None)
+        self.assertEqual(
+            edit("equip", id=hero["id"], current=None, weapon=501, item=9000501, fromHero=None)[0],
+            200,
+        )
+        self.assertEqual(entry()["weapon"], 501)
+        self.assertEqual(edit("unequip", id=hero["id"], current=501)[0], 200)
+        self.assertIsNone(entry()["weapon"])
+        self.assertEqual(edit("remove", id=hero["id"])[0], 200)
+        self.assertFalse(entry()["owned"])
+        self.assertEqual(editor.specs[98], self.portrait_spec())
+
+    def test_experimental_cyborg_and_portrait_keep_both_catalogs_in_sync(self):
         editor, profile = self.seed_experimental_heroes()
         panel = self.server.inventory.experimental_heroes
         family = [
@@ -1415,12 +1481,27 @@ class InventoryPanelTests(unittest.TestCase):
             )
             for i in range(264, 269)
         ]
-        rows = family + [dict(Id=292, Name="other", Playable=False)]
+        portrait = self.portrait_spec()
+        rows = family + [portrait, dict(Id=292, Name="other", Playable=False)]
         binary = pack_rows([(h["Id"], 0, json.dumps(h).encode()) for h in rows])
         lines = []
         for name, value in (
             ("heroes", json.dumps(rows)),
             ("heroes-bin", binary),
+            (
+                "battlestyles",
+                json.dumps(
+                    {
+                        "BattleStyles": [
+                            dict(
+                                Class="monster_boss_portrait",
+                                Ai="BossPortrait",
+                                BattleActions=["BossPortraitMeteor"],
+                            )
+                        ]
+                    }
+                ),
+            ),
             ("__checksum__", "stock"),
         ):
             lines.extend([name, value, "1", digest(raid_static.record_bytes(name, value))])
@@ -1430,10 +1511,12 @@ class InventoryPanelTests(unittest.TestCase):
         add = dict(action="add", spec=268, version=panel.info()["version"])
         with self.assertRaisesRegex(ValueError, "catalog"):
             panel.write(add)
-        editor.cyborg_supported = mystery_cyborg.supported(editor.specs, tables)
+        editor.cyborg_supported = experimental_static.supported(editor.specs, tables, 268)
         self.assertTrue(editor.cyborg_supported)
         self.assertFalse(
-            mystery_cyborg.supported({**editor.specs, 268: dict(family[-1], Class="other")}, tables)
+            experimental_static.supported(
+                {**editor.specs, 268: dict(family[-1], Class="other")}, tables, 268
+            )
         )
         entry = panel.info()["heroes"][-1]
         self.assertEqual(
@@ -1443,7 +1526,7 @@ class InventoryPanelTests(unittest.TestCase):
         def fetch(filename="static_data_get.bin", request=None):
             with panel.reader() as db:
                 account = AccountStore(db, self.root, initialize=False)
-                return mystery_cyborg.bootstrap_seed(
+                return experimental_static.bootstrap_seed(
                     account, account.references, filename, request, lambda *_: source
                 )
 
@@ -1458,7 +1541,7 @@ class InventoryPanelTests(unittest.TestCase):
             )
         )
         result = raid_static.records(raid_static.decode(fetch()))[1]
-        expected = [dict(h, Playable=True) for h in family] + [rows[-1]]
+        expected = [dict(h, Playable=True) for h in family] + rows[-2:]
         self.assertEqual(json.loads(result["heroes"][1]), expected)
         self.assertEqual(
             [json.loads(r) for _, _, r in binary_rows(result["heroes-bin"][1])], expected
@@ -1468,8 +1551,43 @@ class InventoryPanelTests(unittest.TestCase):
                 json.loads(fetch("static_data_check.bin", {"Checksum": checksum}))["UpToDate"],
                 current,
             )
+        editor.specs[98] = portrait
+        editor.portrait_supported = experimental_static.supported(editor.specs, tables, 98)
+        self.assertTrue(editor.portrait_supported)
+        self.assertFalse(
+            experimental_static.supported(
+                editor.specs, dict(tables, battlestyles=(0, '{"BattleStyles":[]}')), 98
+            )
+        )
+        self.assertFalse(
+            experimental_static.supported({**editor.specs, 98: dict(portrait, Atk=2)}, tables, 98)
+        )
+        self.assertEqual(
+            panel.write(dict(action="add", spec=98, version=panel.info()["version"]))[0], 200
+        )
+        both = raid_static.records(raid_static.decode(fetch()))[1]
+        self.assertNotEqual(both["__checksum__"][1], result["__checksum__"][1])
+        expected[-2] = dict(
+            portrait,
+            Playable=True,
+            Class="monster_boss_portrait",
+            PortraitAssetName="dummy_beast",
+            BattleClass={"default": ["staff"]},
+            CompatibleWeapons={"default": ["staff"]},
+        )
+        self.assertEqual(json.loads(both["heroes"][1]), expected)
+        self.assertEqual(
+            [json.loads(r) for _, _, r in binary_rows(both["heroes-bin"][1])], expected
+        )
+        self.assertEqual(both["battlestyles"], tables["battlestyles"])
         self.assertEqual(
             panel.write(dict(action="remove", spec=268, id=39, version=panel.info()["version"]))[0],
+            200,
+        )
+        only = raid_static.records(raid_static.decode(fetch()))[1]
+        self.assertEqual(json.loads(only["heroes"][1]), family + expected[-2:])
+        self.assertEqual(
+            panel.write(dict(action="remove", spec=98, id=40, version=panel.info()["version"]))[0],
             200,
         )
         self.assertEqual(fetch(), source)

@@ -55,6 +55,7 @@ from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.heroes import (
     equipment_repair,
+    experimental_static,
     guardian_level,
     hero_ascent,
     hero_awakening,
@@ -65,7 +66,6 @@ from guardian_tales.heroes import (
     hero_reset,
     hero_revert,
     knight_training,
-    mystery_cyborg,
     training_room,
     training_unlock,
 )
@@ -1575,7 +1575,7 @@ class BootstrapSession:
                 def calendar_seed(references, name, value):
                     return meteor_calendar.bootstrap_seed(references, name, value, tower_seed)
 
-                seed = mystery_cyborg.bootstrap_seed(
+                seed = experimental_static.bootstrap_seed(
                     self.store.account, self.store.references, filename, body, calendar_seed
                 )
             except ValueError as exc:

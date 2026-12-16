@@ -4,6 +4,7 @@ export function heroCatalog(json, heroTile, onChanged) {
   const dialog = $("hero-catalog"), grid = $("missing-heroes"), add = $("recruit-hero");
   const search = $("missing-search");
   const api = "/api/game/heroes";
+  const warning = $("experimental-warning"), defaultWarning = warning.textContent;
   const removeAll = $("remove-all-experimental");
   const ownedHeroes = () => candidates.filter(h => h.owned);
   function linked(heroes) {
@@ -15,7 +16,7 @@ export function heroCatalog(json, heroTile, onChanged) {
   const gear = $("experimental-gear"), apply = $("weapon-apply"), unequip = $("weapon-unequip");
   const query = $("weapon-search"), include = $("weapon-equipped"), list = $("weapon-choices");
   const types = { onehandsword: "One-handed sword", twohandsword: "Two-handed sword",
-    assaultrifle: "Rifle", bow: "Bow", basket: "Basket", shield: "Shield" };
+    assaultrifle: "Rifle", bow: "Bow", basket: "Basket", staff: "Staff", shield: "Shield" };
   let weapons = [], choice = null, shield = false;
   const equippedId = () => shield ? selected.shield.current : selected.weapon;
   const slotName = () => shield ? "shield" : "weapon";
@@ -39,6 +40,9 @@ export function heroCatalog(json, heroTile, onChanged) {
   }
 
   function showWeapons() {
+    warning.textContent = experimental && selected?.spec === 98
+      ? "Boss Portrait attacks automatically as a teammate. As leader, it can only use the staff skill. Equip a staff in each saved preset too."
+      : defaultWarning;
     gear.hidden = apply.hidden = !(experimental && selected?.owned);
     choice = null;
     query.value = "";
@@ -56,7 +60,7 @@ export function heroCatalog(json, heroTile, onChanged) {
       !shield && offhand.current ? "Unequip the shield first to use other weapon types." :
       shield && !offhand.enabled ? "Unequip this shield to fix the incompatible loadout." :
       shield && main ? "Main weapon · " + main.name : "One-handed sword equipped";
-    $("weapon-heading").textContent = shield ? "Shield" : "Main weapon";
+    $("weapon-heading").textContent = shield ? "Shield" : selected.spec === 98 ? "Main weapon · Staff" : "Main weapon";
     $("weapon-hero").textContent = selected.name;
     const slot = $("weapon-current");
     slot.replaceChildren();
@@ -119,7 +123,10 @@ export function heroCatalog(json, heroTile, onChanged) {
     try {
       await json(api + "/experimental", body);
       await refresh(false, body.spec);
-      if (version) message = weapon ? weapon.name + " equipped." : removed + " returned to inventory.";
+      if (version) {
+        message = weapon ? weapon.name + " equipped." : removed + " returned to inventory.";
+        if (selected?.presets?.length) message += " Saved presets keep their own equipment.";
+      }
     } catch (error) {
       if (error.status === 409) await refresh(true, body.spec);
       else if (error.status === 423) { writable = false; message = ""; }
