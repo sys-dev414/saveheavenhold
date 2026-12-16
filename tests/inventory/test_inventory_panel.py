@@ -1497,6 +1497,98 @@ class InventoryPanelTests(unittest.TestCase):
                 preset,
             )
 
+    def test_knight_zaco_shield_requires_sword_and_preserves_both_loadouts(self):
+        editor, profile = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        user = profile["User"]
+        editor.specs[284]["CompatibleWeapons"] = {
+            "default": ["onehandsword", "shield", "twohandsword"]
+        }
+        # An erroneous compatibility flag must not enable shields on another form.
+        editor.specs[287]["CompatibleWeapons"] = editor.specs[284]["CompatibleWeapons"]
+        user["Characters"].extend([new_character(37, 287, 107), new_character(38, 284)])
+        user["Characters"][0].update(Weapon1=106, Weapon2=104)
+        user["ItemWeapons"] = []
+        for number, kind in enumerate(
+            (
+                "onehandsword",
+                "twohandsword",
+                "shield",
+                "shield",
+                "shield",
+                "onehandsword",
+                "onehandsword",
+            ),
+            101,
+        ):
+            key = 9000000 + number
+            editor.catalog.specs[key] = dict(
+                Id=key,
+                Type="weapon",
+                WeaponType=kind,
+                Rarity=4,
+                Defense=30 if number in (103, 104) else 0,
+                Damage=0 if kind == "shield" else 10,
+            )
+            user["ItemWeapons"].append(dict(Id=number, ItemId=key, Amount=1, Experience=0))
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+
+        def change(copy_id, current=None, shield=False, **extra):
+            req = dict(
+                action="equip" if copy_id else "unequip",
+                id=38,
+                spec=284,
+                version=panel.info()["version"],
+                current=current,
+            )
+            if shield:
+                req["slot"] = "shield"
+            if copy_id:
+                req.update(weapon=copy_id, item=9000000 + copy_id, fromHero=None)
+            req.update(extra)
+            return panel.write(req)[0]
+
+        state = panel.info()
+        self.assertFalse(state["heroes"][0]["shield"]["enabled"])
+        self.assertIsNone(state["heroes"][1]["shield"])
+        with self.assertRaises(ValueError):
+            change(103, shield=True)
+        with self.assertRaises(ValueError):
+            change(103, shield=True, id=37, spec=287)
+        self.assertEqual(change(102), 200)
+        with self.assertRaises(ValueError):
+            change(103, shield=True)
+        self.assertEqual(change(101, 102), 200)
+        self.assertTrue(panel.info()["heroes"][0]["shield"]["enabled"])
+        for copy_id, current, shield in ((103, 101, False), (102, None, True), (105, None, True)):
+            with self.assertRaises(ValueError):
+                change(copy_id, current, shield)
+        self.assertEqual(change(103, shield=True), 200)
+        self.assertEqual(panel.info()["heroes"][0]["shield"]["current"], 103)
+        with self.assertRaises(ValueError):
+            change(102, 101)
+        with self.assertRaises(ValueError):
+            change(None, 101)
+        with self.assertRaises(ValueError):
+            change(106, 101, fromHero=27)
+        self.assertEqual(change(104, 103, True), 409)
+        self.assertEqual(change(104, None, True, fromHero=27), 409)
+        self.assertEqual(change(104, 103, True, fromHero=27), 200)
+        user["Characters"][0]["Weapon2"] = None
+        user["Characters"][-1].update(Weapon1=101, Weapon2=104)
+        user["Cas"] += 4
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+        # Removal must work even when the catalog no longer has the shield.
+        del editor.catalog.specs[9000104]
+        self.assertEqual(change(None, 104, True), 200)
+        self.assertEqual(change(102, 101), 200)
+        user["Characters"][-1].update(Weapon1=102, Weapon2=None)
+        user["Cas"] += 2
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+
     def test_experimental_removal_rechecks_assignments_without_editing_presets(self):
         editor, profile = self.seed_experimental_heroes()
         panel = self.server.inventory.experimental_heroes

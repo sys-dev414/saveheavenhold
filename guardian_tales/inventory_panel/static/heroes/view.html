@@ -56,6 +56,13 @@
       <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="missing-search" type="search" placeholder="Search by name or ID" aria-label="Search missing heroes by name or ID"></label>
       <div id="missing-heroes" role="group" aria-label="Available heroes"></div>
       <section id="experimental-gear" aria-labelledby="weapon-heading" hidden>
+        <div id="gear-slots" hidden>
+          <div role="group" aria-label="Equipment slot">
+            <button type="button" id="slot-main" aria-pressed="true">Main weapon</button>
+            <button type="button" id="slot-shield" aria-pressed="false">Shield</button>
+          </div>
+          <small id="shield-hint"></small>
+        </div>
         <div class="weapon-line">
           <div><small id="weapon-heading">Main weapon</small><h3 id="weapon-hero"></h3></div>
           <div id="weapon-current"></div>

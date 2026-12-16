@@ -29,6 +29,11 @@
 #hero-catalog.experimental .tile-stars { display:none; }
 #experimental-gear { margin-top:14px; }
 .weapon-line, .weapon-tools, #weapon-current, .weapon-choice { display:flex; align-items:center; gap:10px; min-width:0; }
+#gear-slots, #gear-slots [role=group] { display:flex; align-items:center; gap:5px; }
+#gear-slots { justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+#gear-slots button { border:1px solid #526985; background:#24354a; color:#d5e5f6; border-radius:5px; padding:6px 12px; font-size:.82rem; font-weight:650; }
+#gear-slots button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#393744; }
+#shield-hint { color:var(--muted); font-size:.79rem; overflow-wrap:anywhere; }
 .weapon-line { padding:10px 12px; background:#101e31; border:1px solid #3c526a; border-radius:6px; }
 #weapon-heading { font-size:.72rem; color:#9fd5ef; }
 #weapon-hero { font-size:.96rem; margin:2px 0 0; }

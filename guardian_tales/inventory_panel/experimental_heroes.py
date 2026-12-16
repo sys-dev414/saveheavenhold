@@ -20,8 +20,9 @@ from .equipment_grants import HIDDEN_EQUIPMENT
 from .hero_grants import HeroGrants
 
 # The client uses placeholder display names. Match the actual form before offering it.
+KNIGHT_ZACO = 284
 SPECIAL_FORMS = {
-    284: ("knight_zaco_5", 4, "Knight Zaco"),
+    KNIGHT_ZACO: ("knight_zaco_5", 4, "Knight Zaco"),
     287: ("slime_knight", 1, "Slime Knight"),
     288: ("succubus_researcher_escort", 4, "Succubus Researcher"),
     295: ("super_gnome", 1, "Super Gnome"),
@@ -107,12 +108,39 @@ def main_types(spec, hero):
     ]
 
 
+def shield_slot(spec, hero, copies):
+    """Allow shield removal even if a saved loadout no longer has a valid sword."""
+    if spec["Id"] != KNIGHT_ZACO:
+        return None
+    compatible = (spec.get("CompatibleWeapons") or {}).get("default") or []
+    supported = "shield" in compatible and "onehandsword" in compatible
+    if not supported and not hero.get("Weapon2"):
+        return None
+    sword = any(
+        w["id"] == hero.get("Weapon1") and w["owner"] == hero["Id"] and w["kind"] == "onehandsword"
+        for w in copies
+    )
+    return {"current": hero.get("Weapon2"), "enabled": supported and sword}
+
+
+def combat_stat(spec):
+    if spec["WeaponType"] == "shield":
+        defense = spec.get("Defense")
+        return type(defense) in (int, float) and defense > 0
+    return any(k.endswith("Damage") and type(v) in (int, float) and v > 0 for k, v in spec.items())
+
+
 def weapons(editor, db, user):
-    """Offer owned combat copies only. Never transfer an ambiguous or secondary slot."""
+    """Only offer copies held in their correct slot, with an unambiguous owner."""
     catalog = editor.catalog
     pending = editor.pending_items(db, "weapon_option_proposals")
     training = {slot.get("ItemId") for slot in user.get("TrainingSlots", {}).values()}
-    owners = {h["Weapon1"]: h for h in user["Characters"] if h.get("Weapon1")}
+    owners = {
+        (slot, h[slot]): h
+        for h in user["Characters"]
+        for slot in ("Weapon1", "Weapon2")
+        if h.get(slot)
+    }
     refs = Counter(row[field] for row, field in gear_slots(user["Characters"]))
     ids = Counter(
         row["Id"]
@@ -122,14 +150,14 @@ def weapons(editor, db, user):
     for item in user.get("ItemWeapons", []):
         ident, key = item["Id"], item["ItemId"]
         spec = catalog.specs.get(key, {})
-        owner = owners.get(ident)
+        shield = spec.get("WeaponType") == "shield"
+        owner = owners.get(("Weapon2" if shield else "Weapon1", ident))
         if (
             not integer(ident, minimum=1)
             or ids[ident] != 1
             or not integer(item.get("Amount"), 1, 1)
             or spec.get("Type") != "weapon"
             or spec.get("WeaponType") not in COSTUME_WEAPON_TYPES.values()
-            or spec["WeaponType"] == "shield"
             or refs[ident] != int(owner is not None)
         ):
             continue
@@ -140,10 +168,7 @@ def weapons(editor, db, user):
                 not hidden
                 or (key in HIDDEN_EQUIPMENT and HIDDEN_EQUIPMENT[key] == spec.get("Name"))
             )
-            and any(
-                k.endswith("Damage") and isinstance(v, (int, float)) and v > 0
-                for k, v in spec.items()
-            )
+            and combat_stat(spec)
         )
         if not usable and not owner:
             continue
@@ -159,14 +184,27 @@ def weapons(editor, db, user):
             hidden=hidden,
             owner=owner["Id"] if owner else None,
             wearer=editor.summary(owner)["name"] if owner else None,
-            selectable=usable and not (owner and owner.get("Weapon2")),
+            selectable=usable and (shield or not owner or not owner.get("Weapon2")),
         )
 
 
 def change_weapon(editor, db, profile, hero, body):
     user = profile["User"]
     action = body["action"]
-    if body.get("current") != hero.get("Weapon1") or (
+    shield = body.get("slot") == "shield"
+    field = "Weapon2" if shield else "Weapon1"
+    spec = editor.specs[hero["CharacterId"]]
+    copies = list(weapons(editor, db, user)) if action == "equip" else []
+    if shield:
+        slot = shield_slot(spec, hero, copies)
+        if not slot or (action == "equip" and not slot["enabled"]):
+            raise ValueError("Knight Zaco needs a one-handed sword to equip a shield.")
+        allowed = ["shield"]
+    else:
+        if action == "unequip" and hero.get("Weapon2"):
+            raise ValueError("Unequip the shield first.")
+        allowed = main_types(spec, hero)
+    if body.get("current") != hero.get(field) or (
         body.get("current") is not None and not integer(body["current"])
     ):
         return 409, {"error": "The equipped weapon changed. Reload the roster."}
@@ -177,27 +215,26 @@ def change_weapon(editor, db, profile, hero, body):
             not integer(weapon, minimum=1)
             or not integer(body["item"], minimum=1)
             or (source is not None and not integer(source, minimum=1))
-            or weapon == hero.get("Weapon1")
+            or weapon == hero.get(field)
         ):
             raise ValueError("Select another owned weapon.")
-        selected = next((w for w in weapons(editor, db, user) if w["id"] == weapon), None)
-        spec = editor.specs[hero["CharacterId"]]
+        selected = next((w for w in copies if w["id"] == weapon), None)
         if (
             not selected
             or not selected["selectable"]
             or selected["spec"] != body["item"]
-            or selected["kind"] not in main_types(spec, hero)
+            or selected["kind"] not in allowed
         ):
             raise ValueError("Choose an available, compatible weapon.")
         if selected["owner"] != source:
             return 409, {"error": "The weapon owner changed. Review the transfer."}
         item = next(row for row in user["ItemWeapons"] if row["Id"] == weapon)
-        validate_item("Weapon1", item, "ItemWeapons", editor.catalog.specs[item["ItemId"]], spec)
-    elif not hero.get("Weapon1"):
+        validate_item(field, item, "ItemWeapons", editor.catalog.specs[item["ItemId"]], spec)
+    elif not hero.get(field):
         raise ValueError("This hero has no weapon equipped.")
     if user["Cas"] == MAX_REVISION:
         raise ValueError("The save has reached its revision limit.")
-    set_equipment_slots(user["Characters"], hero, {"Weapon1": weapon})
+    set_equipment_slots(user["Characters"], hero, {field: weapon})
     save_profile(db, profile)
     return 200, {"id": hero["Id"], "weapon": weapon}
 
@@ -210,6 +247,7 @@ class ExperimentalHeroes(HeroGrants):
             self.owned_origins(user)
             owned = {hero["CharacterId"]: hero for hero in user["Characters"]}
             blocked = assignments(db, profile) if owned.keys() & SPECIAL_FORMS.keys() else {}
+            copies = list(weapons(self.editor, db, user))
             heroes = []
             for spec in SPECIAL_FORMS:
                 if experimental_name(self.editor.specs.get(spec, {})):
@@ -221,12 +259,13 @@ class ExperimentalHeroes(HeroGrants):
                             owned=spec in owned,
                             blocked=reason,
                             weapon=hero.get("Weapon1"),
+                            shield=shield_slot(self.editor.specs[spec], hero, copies),
                             types=main_types(self.editor.specs[spec], hero),
                         )
                     )
             return {
                 "heroes": heroes,
-                "weapons": list(weapons(self.editor, db, user)),
+                "weapons": copies,
                 "version": self.inventory_version(user),
                 **self.status(),
             }
@@ -245,6 +284,8 @@ class ExperimentalHeroes(HeroGrants):
             keys.add("id")
         if action in ("equip", "unequip"):
             keys.add("current")
+            if body.get("slot") == "shield":
+                keys.add("slot")
         if action == "equip":
             keys.update(("weapon", "item", "fromHero"))
         if body.keys() != keys or (action != "add" and not integer(body["id"], minimum=1)):

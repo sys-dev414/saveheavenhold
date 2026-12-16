@@ -10,8 +10,18 @@ export function heroCatalog(json, heroTile, onChanged) {
   const gear = $("experimental-gear"), apply = $("weapon-apply"), unequip = $("weapon-unequip");
   const query = $("weapon-search"), include = $("weapon-equipped"), list = $("weapon-choices");
   const types = { onehandsword: "One-handed sword", twohandsword: "Two-handed sword",
-    assaultrifle: "Rifle", bow: "Bow", basket: "Basket" };
-  let weapons = [], choice = null;
+    assaultrifle: "Rifle", bow: "Bow", basket: "Basket", shield: "Shield" };
+  let weapons = [], choice = null, shield = false;
+  const equippedId = () => shield ? selected.shield.current : selected.weapon;
+  const slotName = () => shield ? "shield" : "weapon";
+
+  function switchSlot(offhand) {
+    shield = offhand;
+    message = "";
+    showWeapons();
+  }
+  $("slot-main").onclick = () => switchSlot(false);
+  $("slot-shield").onclick = () => switchSlot(true);
 
   function describe(row, weapon) {
     const art = image("/icon/" + weapon.spec + ".png");
@@ -29,19 +39,33 @@ export function heroCatalog(json, heroTile, onChanged) {
     query.value = "";
     include.checked = false;
     if (gear.hidden) return;
+    const offhand = selected.shield;
+    const canOpen = offhand?.enabled || offhand?.current;
+    if (!canOpen) shield = false;
+    $("gear-slots").hidden = !offhand;
+    $("slot-shield").disabled = !canOpen;
+    $("slot-main").setAttribute("aria-pressed", String(!shield));
+    $("slot-shield").setAttribute("aria-pressed", String(shield));
+    const main = weapons.find(w => w.id === selected.weapon);
+    $("shield-hint").textContent = !canOpen ? "Equip a one-handed sword to use a shield." :
+      !shield && offhand.current ? "Unequip the shield first to use other weapon types." :
+      shield && !offhand.enabled ? "Unequip this shield to fix the incompatible loadout." :
+      shield && main ? "Main weapon · " + main.name : "One-handed sword equipped";
+    $("weapon-heading").textContent = shield ? "Shield" : "Main weapon";
     $("weapon-hero").textContent = selected.name;
     const slot = $("weapon-current");
     slot.replaceChildren();
-    const current = weapons.find(w => w.id === selected.weapon);
+    const current = weapons.find(w => w.id === equippedId());
     if (current) describe(slot, current);
-    else slot.textContent = selected.weapon ? "Copy #" + selected.weapon : "No weapon equipped";
+    else slot.textContent = equippedId() ? "Copy #" + equippedId() : "No " + slotName() + " equipped";
     drawWeapons();
   }
 
   function drawWeapons() {
     const term = query.value.trim().toLowerCase().replace(/^#/, "");
-    const available = weapons.filter(w => w.selectable && selected.types.includes(w.kind)
-      && w.id !== selected.weapon && (!w.owner || include.checked)
+    const allowed = shield ? (selected.shield.enabled ? ["shield"] : []) : selected.types;
+    const available = weapons.filter(w => w.selectable && allowed.includes(w.kind)
+      && w.id !== equippedId() && (!w.owner || include.checked)
       && [w.name, w.kind, types[w.kind], w.id, w.spec, w.wearer || ""].some(v => String(v).toLowerCase().includes(term)));
     if (!available.includes(choice)) choice = null;
     list.replaceChildren(...available.map(w => {
@@ -56,8 +80,10 @@ export function heroCatalog(json, heroTile, onChanged) {
     }));
     list.scrollTop = 0;
     $("weapon-empty").hidden = available.length > 0;
-    $("weapon-empty").textContent = term ? "No compatible weapons match your search." :
-      include.checked ? "No other compatible weapons in inventory." : "No other free weapons. Try Include equipped.";
+    const noun = slotName() + "s";
+    $("weapon-empty").textContent = shield && !selected.shield.enabled ?
+      "Equip a one-handed sword before choosing another shield." : term ? "No compatible " + noun + " match your search." :
+      include.checked ? "No other compatible " + noun + " in inventory." : "No other free " + noun + ". Try Include equipped.";
     controls();
   }
 
@@ -74,19 +100,21 @@ export function heroCatalog(json, heroTile, onChanged) {
   async function changeWeapon(weapon) {
     if (busy || !writable || !version || !selected?.owned) return;
     const body = {action: weapon ? "equip" : "unequip", spec: selected.spec, id: selected.id,
-      current: selected.weapon, version};
+      current: equippedId(), version};
+    if (shield) body.slot = "shield";
     if (weapon) {
       if (weapon.owner && !window.confirm("Move " + weapon.name + " (#" + weapon.id + ") from " +
-          weapon.wearer + " to " + selected.name + "? " + weapon.wearer + " will lose their main weapon. Saved presets stay unchanged.")) return;
+          weapon.wearer + " to " + selected.name + "? " + weapon.wearer + " will lose their " + (shield ? "shield" : "main weapon") + ". Saved presets stay unchanged.")) return;
       Object.assign(body, {weapon: weapon.id, item: weapon.spec, fromHero: weapon.owner});
     }
+    const removed = shield ? "Shield" : "Weapon";
     busy = true;
-    message = "Saving weapon…";
+    message = "Saving " + slotName() + "…";
     controls();
     try {
       await json(api + "/experimental", body);
       await refresh(false, body.spec);
-      if (version) message = weapon ? weapon.name + " equipped." : "Weapon returned to inventory.";
+      if (version) message = weapon ? weapon.name + " equipped." : removed + " returned to inventory.";
     } catch (error) {
       if (error.status === 409) await refresh(true, body.spec);
       else if (error.status === 423) { writable = false; message = ""; }
@@ -108,8 +136,9 @@ export function heroCatalog(json, heroTile, onChanged) {
       : experimental ? "Select a hero" : "Add to roster";
     gear.inert = busy;
     apply.disabled = busy || !writable || !version || !choice;
-    apply.textContent = choice ? (choice.owner ? "Transfer " : "Equip ") + choice.name : "Equip weapon";
-    unequip.disabled = busy || !writable || !version || !selected?.weapon;
+    apply.textContent = choice ? (choice.owner ? "Transfer " : "Equip ") + choice.name : "Equip " + slotName();
+    unequip.disabled = busy || !writable || !version || !selected?.owned || !equippedId()
+      || (!shield && !!selected.shield?.current);
     $("catalog-close").disabled = busy;
     grid.inert = busy;
     search.disabled = busy;
@@ -172,6 +201,7 @@ export function heroCatalog(json, heroTile, onChanged) {
   function openCatalog(special) {
     if (dialog.open || busy) return;
     experimental = special;
+    shield = false;
     dialog.classList.toggle("experimental", special);
     $("hero-catalog-heading").textContent = special ? "Experimental heroes" : "Missing heroes";
     $("experimental-warning").hidden = !special;
@@ -188,6 +218,7 @@ export function heroCatalog(json, heroTile, onChanged) {
   grid.onclick = event => {
     const button = event.target.closest("button[data-id]");
     if (!button || busy) return;
+    shield = false;
     selected = candidates.find(h => h.spec === Number(button.dataset.id));
     message = "";
     showWeapons();
