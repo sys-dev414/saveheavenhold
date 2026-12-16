@@ -55,9 +55,25 @@
       <p id="experimental-warning" hidden>These special characters may have placeholder names, visual glitches or limited upgrades in game. Try them on a copy of your save first.</p>
       <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="missing-search" type="search" placeholder="Search by name or ID" aria-label="Search missing heroes by name or ID"></label>
       <div id="missing-heroes" role="group" aria-label="Available heroes"></div>
+      <section id="experimental-gear" aria-labelledby="weapon-heading" hidden>
+        <div class="weapon-line">
+          <div><small id="weapon-heading">Main weapon</small><h3 id="weapon-hero"></h3></div>
+          <div id="weapon-current"></div>
+          <button type="button" id="weapon-unequip">Unequip</button>
+        </div>
+        <div class="weapon-tools">
+          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="weapon-search" type="search" placeholder="Search by name, type or ID" aria-label="Search compatible weapons"></label>
+          <label><input id="weapon-equipped" type="checkbox"> Include equipped</label>
+        </div>
+        <div id="weapon-choices" role="group" aria-label="Compatible weapons"></div>
+        <p id="weapon-empty" hidden></p>
+      </section>
       <p id="hero-catalog-status" role="status"></p>
     </div>
-    <footer><button id="recruit-hero" type="button" class="apply-button" disabled>Add to roster</button></footer>
+    <footer>
+      <button id="recruit-hero" type="button" class="apply-button" disabled>Add to roster</button>
+      <button id="weapon-apply" type="button" class="apply-button" disabled hidden>Equip weapon</button>
+    </footer>
   </dialog>
   <dialog class="item-catalog delete-dialog" id="reset-dialog" aria-labelledby="reset-heading" aria-describedby="reset-result reset-explanation">
     <header class="section-bar"><h2 id="reset-heading">Hero Reset</h2></header>

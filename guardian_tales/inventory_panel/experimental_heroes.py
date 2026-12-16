@@ -2,13 +2,21 @@
 """Opt-in roster edits for the four special characters tried on a local save."""
 
 import json
+from collections import Counter
 
 from guardian_tales.accounts.snapshots import PRESET_OVERLAYS, preserved_read
 from guardian_tales.administration.admin_test_items import save_profile
 from guardian_tales.heroes.characters import new_character
+from guardian_tales.heroes.hero_equipment import (
+    COSTUME_WEAPON_TYPES,
+    set_equipment_slots,
+    validate_item,
+)
+from guardian_tales.inventory.item_sell import gear_slots
 from guardian_tales.modes.expedition.coop_presets import ROLES
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
+from .equipment_grants import HIDDEN_EQUIPMENT
 from .hero_grants import HeroGrants
 
 # The client uses placeholder display names. Match the actual form before offering it.
@@ -87,6 +95,113 @@ def assignments(db, profile):
     return reasons
 
 
+def main_types(spec, hero):
+    compatible = (spec.get("CompatibleWeapons") or {}).get("default") or []
+    # Never clear a second slot to make room for a different weapon.
+    return [
+        kind
+        for kind in compatible
+        if kind in COSTUME_WEAPON_TYPES.values()
+        and kind != "shield"
+        and (not hero.get("Weapon2") or kind == "onehandsword")
+    ]
+
+
+def weapons(editor, db, user):
+    """Offer owned combat copies only. Never transfer an ambiguous or secondary slot."""
+    catalog = editor.catalog
+    pending = editor.pending_items(db, "weapon_option_proposals")
+    training = {slot.get("ItemId") for slot in user.get("TrainingSlots", {}).values()}
+    owners = {h["Weapon1"]: h for h in user["Characters"] if h.get("Weapon1")}
+    refs = Counter(row[field] for row, field in gear_slots(user["Characters"]))
+    ids = Counter(
+        row["Id"]
+        for key in ("ItemWeapons", "ItemMiscs", "ItemStackables")
+        for row in user.get(key, [])
+    )
+    for item in user.get("ItemWeapons", []):
+        ident, key = item["Id"], item["ItemId"]
+        spec = catalog.specs.get(key, {})
+        owner = owners.get(ident)
+        if (
+            not integer(ident, minimum=1)
+            or ids[ident] != 1
+            or not integer(item.get("Amount"), 1, 1)
+            or spec.get("Type") != "weapon"
+            or spec.get("WeaponType") not in COSTUME_WEAPON_TYPES.values()
+            or spec["WeaponType"] == "shield"
+            or refs[ident] != int(owner is not None)
+        ):
+            continue
+        hidden = spec.get("SortingNumber") == -1
+        usable = (
+            ident not in pending
+            and (
+                not hidden
+                or (key in HIDDEN_EQUIPMENT and HIDDEN_EQUIPMENT[key] == spec.get("Name"))
+            )
+            and any(
+                k.endswith("Damage") and isinstance(v, (int, float)) and v > 0
+                for k, v in spec.items()
+            )
+        )
+        if not usable and not owner:
+            continue
+        facts = catalog.equipment.facts(item, spec, training)
+        yield dict(
+            id=ident,
+            spec=key,
+            kind=spec["WeaponType"],
+            name=catalog.names.get(key)
+            or spec.get("NameWithoutRarity", f"Item {key}").replace("_", " ").title(),
+            level=facts["level"],
+            stars=facts["stars"],
+            hidden=hidden,
+            owner=owner["Id"] if owner else None,
+            wearer=editor.summary(owner)["name"] if owner else None,
+            selectable=usable and not (owner and owner.get("Weapon2")),
+        )
+
+
+def change_weapon(editor, db, profile, hero, body):
+    user = profile["User"]
+    action = body["action"]
+    if body.get("current") != hero.get("Weapon1") or (
+        body.get("current") is not None and not integer(body["current"])
+    ):
+        return 409, {"error": "The equipped weapon changed. Reload the roster."}
+    weapon = None
+    if action == "equip":
+        weapon, source = body["weapon"], body["fromHero"]
+        if (
+            not integer(weapon, minimum=1)
+            or not integer(body["item"], minimum=1)
+            or (source is not None and not integer(source, minimum=1))
+            or weapon == hero.get("Weapon1")
+        ):
+            raise ValueError("Select another owned weapon.")
+        selected = next((w for w in weapons(editor, db, user) if w["id"] == weapon), None)
+        spec = editor.specs[hero["CharacterId"]]
+        if (
+            not selected
+            or not selected["selectable"]
+            or selected["spec"] != body["item"]
+            or selected["kind"] not in main_types(spec, hero)
+        ):
+            raise ValueError("Choose an available, compatible weapon.")
+        if selected["owner"] != source:
+            return 409, {"error": "The weapon owner changed. Review the transfer."}
+        item = next(row for row in user["ItemWeapons"] if row["Id"] == weapon)
+        validate_item("Weapon1", item, "ItemWeapons", editor.catalog.specs[item["ItemId"]], spec)
+    elif not hero.get("Weapon1"):
+        raise ValueError("This hero has no weapon equipped.")
+    if user["Cas"] == MAX_REVISION:
+        raise ValueError("The save has reached its revision limit.")
+    set_equipment_slots(user["Characters"], hero, {"Weapon1": weapon})
+    save_profile(db, profile)
+    return 200, {"id": hero["Id"], "weapon": weapon}
+
+
 class ExperimentalHeroes(HeroGrants):
     def info(self):
         with self.reader() as db:
@@ -101,23 +216,38 @@ class ExperimentalHeroes(HeroGrants):
                     hero = owned.get(spec) or new_character(spec, spec)
                     reason = blocked.get(hero["Id"]) if spec in owned else None
                     heroes.append(
-                        dict(self.editor.summary(hero), owned=spec in owned, blocked=reason)
+                        dict(
+                            self.editor.summary(hero),
+                            owned=spec in owned,
+                            blocked=reason,
+                            weapon=hero.get("Weapon1"),
+                            types=main_types(self.editor.specs[spec], hero),
+                        )
                     )
-            return {"heroes": heroes, "version": self.inventory_version(user), **self.status()}
+            return {
+                "heroes": heroes,
+                "weapons": list(weapons(self.editor, db, user)),
+                "version": self.inventory_version(user),
+                **self.status(),
+            }
 
     def apply_locked(self, db, body):
         if (
             not isinstance(body, dict)
-            or body.get("action") not in ("add", "remove")
+            or body.get("action") not in ("add", "remove", "equip", "unequip")
             or not integer(body.get("spec"), minimum=1)
             or not experimental_name(self.editor.specs.get(body["spec"], {}))
         ):
             raise ValueError("Select an experimental hero.")
-        remove = body["action"] == "remove"
+        action = body["action"]
         keys = {"action", "version", "spec"}
-        if remove:
+        if action != "add":
             keys.add("id")
-        if body.keys() != keys or (remove and not integer(body["id"], minimum=1)):
+        if action in ("equip", "unequip"):
+            keys.add("current")
+        if action == "equip":
+            keys.update(("weapon", "item", "fromHero"))
+        if body.keys() != keys or (action != "add" and not integer(body["id"], minimum=1)):
             raise ValueError("Invalid experimental hero selection.")
         profile = self.profile(db)
         user = profile["User"]
@@ -125,14 +255,18 @@ class ExperimentalHeroes(HeroGrants):
             return 409, {"error": "The roster has changed."}
         origins = self.owned_origins(user)
         spec = body["spec"]
-        if not remove:
+        if action == "add":
             if spec in origins:
                 raise ValueError("This hero is already in the roster.")
             return self.recruit(db, profile, spec)
 
         roster = user["Characters"]
         hero = next((h for h in roster if h["Id"] == body["id"]), None)
-        if not hero or hero["CharacterId"] != spec or len(roster) == 1:
+        if not hero or hero["CharacterId"] != spec:
+            raise ValueError("Select an owned experimental hero.")
+        if action in ("equip", "unequip"):
+            return change_weapon(self.editor, db, profile, hero, body)
+        if len(roster) == 1:
             raise ValueError("Select an owned experimental hero and keep at least one other hero.")
         if user["Cas"] == MAX_REVISION:
             raise ValueError("The save has reached its revision limit.")

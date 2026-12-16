@@ -24,14 +24,53 @@
 #hero-catalog { width:min(700px, 94vw); }
 #open-experimental { margin-left:0; color:#ffdb8d; background:#393343; border-color:#967950; }
 #open-experimental:hover:enabled { background:#514048; }
-#hero-catalog.experimental { width:min(580px, 94vw); }
+#hero-catalog.experimental { width:min(700px, 94vw); }
+#hero-catalog.experimental #missing-heroes .tile { height:119px; aspect-ratio:auto; grid-template-rows:17px minmax(0,1fr) 32px; }
+#hero-catalog.experimental .tile-stars { display:none; }
+#experimental-gear { margin-top:14px; }
+.weapon-line, .weapon-tools, #weapon-current, .weapon-choice { display:flex; align-items:center; gap:10px; min-width:0; }
+.weapon-line { padding:10px 12px; background:#101e31; border:1px solid #3c526a; border-radius:6px; }
+#weapon-heading { font-size:.72rem; color:#9fd5ef; }
+#weapon-hero { font-size:.96rem; margin:2px 0 0; }
+#weapon-current { margin-left:auto; color:var(--muted); font-size:.85rem; }
+#weapon-current strong { color:var(--gold); }
+#weapon-unequip { background:#283c51; border:1px solid #56718c; border-radius:5px; padding:7px 10px; font-size:.83rem; font-weight:650; }
+.weapon-tools { margin:12px 0 8px; justify-content:space-between; }
+.weapon-tools label { display:flex; align-items:center; gap:5px; font-size:.82rem; }
+.weapon-tools .search { flex:1; min-width:0; }
+.weapon-tools input[type=search] { width:100%; min-width:0; }
+#weapon-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:clamp(135px,26dvh,250px); overflow:auto; }
+.weapon-choice { padding:7px 9px; text-align:left; color:inherit; background:#223349; border:1px solid #3f536b; border-radius:5px; }
+.weapon-choice:hover, #weapon-unequip:enabled:hover { background:#2e4661; }
+.weapon-choice[aria-pressed=true] { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); background:#393744; }
+.weapon-choice:focus-visible { outline-offset:-3px; }
+#experimental-gear img { height:43px; width:43px; flex:none; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 2px 2px #09132388); }
+.weapon-caption { display:grid; gap:3px; font-size:.87rem; overflow-wrap:anywhere; }
+.weapon-caption small, #weapon-empty { color:var(--muted); font-size:.76rem; }
+.weapon-caption .weapon-note { color:#ffdb8d; }
+#hero-catalog.experimental footer { flex-wrap:wrap; gap:8px; }
+#hero-catalog.experimental #recruit-hero.delete-copy-button { margin-right:auto; font-size:.8rem; }
+#hero-catalog.experimental #weapon-apply { max-width:100%; overflow-wrap:anywhere; }
+@media(max-width:620px) {
+  .weapon-line { flex-wrap:wrap; gap:7px; }
+  .weapon-line > div:first-child { width:100%; display:flex; align-items:center; justify-content:space-between; }
+  #weapon-current { margin-left:0; flex:1; }
+  #weapon-choices { grid-template-columns:minmax(0,1fr); }
+  .weapon-tools { flex-wrap:wrap; }
+  .weapon-tools .search { flex-basis:100%; }
+  #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  #hero-catalog.experimental #missing-heroes .tile { padding:4px; height:103px; }
+  #hero-catalog.experimental .tile-name { font-size:.67rem; }
+  #hero-catalog.experimental .tile-header .element-icon { display:none; }
+  #hero-catalog.experimental footer { justify-content:stretch; }
+  #hero-catalog.experimental footer button { flex:1; padding-inline:7px; }
+}
 #hero-catalog [hidden] { display:none; }
 #experimental-warning { margin:0; padding:9px 12px; border-left:3px solid var(--gold); background:#34313a; color:#ffe2ae; font-size:.86rem; line-height:1.45; }
 #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #missing-heroes [data-owned="true"] .tile-level { background:#163f40; color:#9cf4d7; }
 #recruit-hero.delete-copy-button { padding:8px 14px; }
 @media (max-width:510px) {
-  #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .collection-bar { gap:6px; padding-inline:9px; }
   .collection-bar::before { display:none; }
   #roster-heading { width:100%; }

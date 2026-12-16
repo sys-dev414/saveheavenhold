@@ -1394,6 +1394,109 @@ class InventoryPanelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "experimental"):
             self.server.inventory.experimental_heroes.write(dict(add, version=fresh["version"]))
 
+    def test_experimental_weapons_validate_owners_and_keep_presets(self):
+        editor, profile = self.seed_experimental_heroes()
+        api = "/api/game/heroes/experimental"
+        editor.specs[287]["CompatibleWeapons"] = {"default": ["assaultrifle", "accessory"]}
+        user = profile["User"]
+        user["Characters"].append(new_character(38, 287))
+        user["Characters"][0]["Weapon1"] = 501
+        user["ItemWeapons"] = []
+        for ident, kind in enumerate(
+            ("assaultrifle", "assaultrifle", "bow", "assaultrifle", "shield", "assaultrifle"), 501
+        ):
+            item_id = 9000000 + ident
+            editor.catalog.specs[item_id] = dict(
+                Id=item_id,
+                Type="weapon",
+                WeaponType=kind,
+                Rarity=4,
+                Damage=0,
+                IceDamage=0 if ident == 504 else 10,
+            )
+            user["ItemWeapons"].append(dict(Id=ident, ItemId=item_id, Amount=1, Experience=0))
+        preset = {
+            "Presets": [{"Id": 901, "Parties": [{"Characters": [{"Id": 38, "Weapon1": 502}]}]}]
+        }
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE multi_party_preset_state (id INTEGER PRIMARY KEY, value TEXT)")
+            db.execute("INSERT INTO multi_party_preset_state VALUES (1,?)", (json.dumps(preset),))
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS weapon_option_proposals (item_id INTEGER PRIMARY KEY)"
+            )
+            db.execute("INSERT INTO weapon_option_proposals (item_id) VALUES (506)")
+        state = self.call(api)
+        hero = state["heroes"][1]
+        self.assertIn("#901", hero["blocked"])
+        self.assertEqual(hero["types"], ["assaultrifle"])
+        self.assertEqual(
+            {w["id"]: w["owner"] for w in state["weapons"]}, {501: 27, 502: None, 503: None}
+        )
+        equip = dict(
+            action="equip",
+            spec=287,
+            id=38,
+            weapon=502,
+            item=9000502,
+            current=None,
+            fromHero=None,
+            version=state["version"],
+        )
+        with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+            self.call(api, equip)
+        self.assertEqual(locked.exception.code, 423)
+        locked.exception.close()
+        for change, code in (
+            (dict(spec=2, id=27), 400),
+            (dict(id=27), 400),
+            (dict(weapon=True), 400),
+            (dict(weapon=501, item=9000501), 409),
+            (dict(fromHero=27), 409),
+            (dict(item=9000501), 400),
+            (dict(current=501), 409),
+            (dict(weapon=999), 400),
+            (dict(weapon=503, item=9000503), 400),
+            (dict(weapon=504, item=9000504), 400),
+            (dict(weapon=505, item=9000505), 400),
+            (dict(weapon=506, item=9000506), 400),
+        ):
+            with self.subTest(change=change), self.assertRaises(HTTPError) as rejected:
+                self.call(api, dict(equip, **change))
+            self.assertEqual(rejected.exception.code, code)
+            rejected.exception.close()
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+        self.assertEqual(self.call(api, equip), dict(id=38, weapon=502))
+        with self.assertRaises(HTTPError) as stale:
+            self.call(api, equip)
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        current = self.call(api)
+        self.assertEqual(current["heroes"][1]["weapon"], 502)
+        transfer = dict(
+            equip, version=current["version"], weapon=501, item=9000501, fromHero=27, current=502
+        )
+        self.assertEqual(self.call(api, transfer), dict(id=38, weapon=501))
+        with editor.reader() as db:
+            self.assertEqual(
+                [c["Weapon1"] for c in editor.profile(db)["User"]["Characters"]], [None, 501]
+            )
+        # Unequip must still work when an obsolete weapon is no longer offered.
+        del editor.catalog.specs[9000501]
+        remove = dict(
+            action="unequip", id=38, spec=287, current=501, version=self.call(api)["version"]
+        )
+        self.assertEqual(self.call(api, remove), dict(id=38, weapon=None))
+        user["Characters"][0]["Weapon1"] = None
+        user["Cas"] += 3
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+            self.assertEqual(
+                json.loads(db.execute("SELECT value FROM multi_party_preset_state").fetchone()[0]),
+                preset,
+            )
+
     def test_experimental_removal_rechecks_assignments_without_editing_presets(self):
         editor, profile = self.seed_experimental_heroes()
         panel = self.server.inventory.experimental_heroes
