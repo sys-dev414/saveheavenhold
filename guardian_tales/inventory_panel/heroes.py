@@ -59,6 +59,11 @@ class HeroEditor(GameSaveEditor):
         self.portrait_supported = experimental_static.supported(
             self.specs, tables, experimental_static.PORTRAIT
         )
+        if self.portrait_supported:
+            experimental_static.add_raid_specs(self.specs, body)
+        # Keep a way to remove saved local IDs after a catalog change.
+        for ident in experimental_static.FAMILIES:
+            self.specs.setdefault(ident, dict(Id=ident, OriginId=ident, removal_only=True))
         growth = json.loads(tables["exps2"][1]) if "exps2" in tables else {}
         constants = json.loads(tables["constants"][1]) if "constants" in tables else {}
         self.ascent_rank = constants.get("AscentCharacterRank")
@@ -80,7 +85,7 @@ class HeroEditor(GameSaveEditor):
         experimental = experimental_name(spec)
         if experimental and not spec.get("SpriteName"):
             sprite = fallback
-        portrait = experimental_static.matches_portrait(spec)
+        art = experimental_static.boss_art(spec_id) if experimental else None
         name = experimental or self.catalog.equipment.hero_names.get(spec_id)
         name = (
             name
@@ -93,9 +98,10 @@ class HeroEditor(GameSaveEditor):
             "spec": spec_id,
             "name": name,
             **({"experimental": True} if experimental else {}),
+            **({"raidBoss": True} if art else {}),
             "sprite": (
-                "/towers/bosses/100091.png"
-                if portrait
+                f"/towers/bosses/{art}.png"
+                if art
                 else (f"/heroes/sprites/{sprite}.png" if sprite else None)
             ),
             "spriteFallback": (
@@ -136,7 +142,9 @@ class HeroEditor(GameSaveEditor):
         if not progress["StageStates"].get(str(FIRST_STAGE_ID), 0) & STAGE_CLEARED:
             return (), 0
         if imported:
-            if not policy or hero["CharacterId"] not in policy["character_ids"]:
+            if not policy or not imported_training.trainable(
+                policy, hero["CharacterId"], self.catalog.refs
+            ):
                 return (), 0
             cap = 1 + imported_training.hero_cap(
                 policy, imported_training.story_cap(policy, progress), hero
@@ -165,6 +173,8 @@ class HeroEditor(GameSaveEditor):
             "version": self.inventory_version(user),
         }
         spec = hero["CharacterId"]
+        if self.specs.get(spec, {}).get("removal_only"):
+            return detail
         if not self.specs.get(spec, {}).get("Playable") and not summary.get("experimental"):
             return detail
         slots = [s for s in user.get("TrainingSlots", {}).values() if s.get("CharacterId") == ident]

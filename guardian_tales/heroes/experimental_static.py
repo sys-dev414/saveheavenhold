@@ -14,10 +14,13 @@ from guardian_tales.modes.guild.raid_static import (
     selected_static_seed,
 )
 
+from .raid_companions import FAMILIES, PRIMARY_CLASSES, companions
+
 PORTRAIT = 98
 ORIGIN = 264
 FINAL = 268
 FORMS = range(ORIGIN, FINAL + 1)
+BOSSES = frozenset((*FAMILIES, PORTRAIT))
 
 
 def matches_cyborg(hero):
@@ -60,8 +63,8 @@ def playable_portrait(hero):
         Playable=True,
         Class="monster_boss_portrait",
         PortraitAssetName="dummy_beast",
-        CompatibleWeapons={"default": ["staff"]},
-        BattleClass={"default": ["staff"]},
+        CompatibleWeapons={"default": list(PRIMARY_CLASSES)},
+        BattleClass={"default": list(PRIMARY_CLASSES.values())},
     )
 
 
@@ -69,7 +72,7 @@ def verified_rows(heroes, encoded, selected):
     expected = {}
     if FINAL in selected:
         expected.update(dict.fromkeys(FORMS, matches_cyborg))
-    if PORTRAIT in selected:
+    if not BOSSES.isdisjoint(selected):
         expected[PORTRAIT] = matches_portrait
     family = [h for h in heroes if h["Id"] in expected]
     if len(family) != len(expected) or not all(expected[h["Id"]](h) for h in family):
@@ -104,6 +107,34 @@ def supported(specs, tables, ident):
 
 
 @lru_cache(maxsize=1)
+def raid_forms(body):
+    tables = records(decode(body))[1]
+    specs = {h["Id"]: h for h in json.loads(tables["heroes"][1])}
+    if not supported(specs, tables, PORTRAIT):
+        return {}
+    try:
+        rows = binary_rows(tables["heroes-bin"][1])
+        return companions(playable_portrait(specs[PORTRAIT]), tables, rows)
+    except (ValueError, KeyError, TypeError):
+        return {}
+
+
+def boss_art(ident):
+    if ident == PORTRAIT:
+        return 100091
+    if ident == 9505:
+        return 100942  # Ancient Demon's standard sprite is available in Towers.
+    if ident in FAMILIES:
+        return FAMILIES[ident][0]
+    return None
+
+
+def add_raid_specs(specs, body):
+    for ident, (spec, _) in raid_forms(body).items():
+        specs[ident] = spec
+
+
+@lru_cache(maxsize=1)
 def prepare(body, selected, revision):
     lines, tables = records(decode(body))
     heroes = json.loads(tables["heroes"][1])
@@ -119,6 +150,15 @@ def prepare(body, selected, revision):
         else:
             continue
         changed[hero["Id"]] = json.dumps(heroes[index], separators=(",", ":")).encode()
+    for ident in selected:
+        if ident not in FAMILIES:
+            continue
+        entry = raid_forms(body).get(ident)
+        if entry is None:
+            raise ValueError("This catalog cannot load the selected Raid boss.")
+        spec, key = entry
+        heroes.append(spec)
+        rows.append((ident, key, json.dumps(spec, separators=(",", ":")).encode()))
     updates = {
         "heroes": json.dumps(heroes, ensure_ascii=False, separators=(",", ":")),
         "heroes-bin": pack_rows([(i, key, changed.get(i, raw)) for i, key, raw in rows]),
@@ -148,7 +188,7 @@ def bootstrap_seed(account, references, filename, request, parent):
     def selected(_refs):
         roster = account.profile()["User"]["Characters"]
         owned = {h.get("CharacterId") for h in roster}
-        forms = tuple(i for i in (FINAL, PORTRAIT) if i in owned)
+        forms = tuple(i for i in (FINAL, PORTRAIT, *FAMILIES) if i in owned)
         return forms, int(bool(forms))
 
     return selected_static_seed(references, filename, request, parent, selected, prepare)

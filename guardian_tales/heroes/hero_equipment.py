@@ -11,7 +11,7 @@ from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 
 from .characters import hero_resource as resource
-from .experimental_static import playable_portrait
+from .experimental_static import add_raid_specs, playable_portrait
 
 EQUIP_COSTUME = "/user/change-equip-costume"
 EQUIP_PARTY = "/user/change-characters-equipments"
@@ -61,6 +61,8 @@ def catalog(body):
         ):
             raise ValueError("Hero equipment requires matching unambiguous hero/item tables")
         result.append({r["Id"]: r for r in rows})
+    if "heroes-bin" in tables:
+        add_raid_specs(result[0], body)
     return tuple(result)
 
 

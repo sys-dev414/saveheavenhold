@@ -1411,7 +1411,7 @@ class InventoryPanelTests(unittest.TestCase):
             SpineAssetName={"default": "boss_portrait"},
         )
 
-    def test_portrait_requires_supported_catalog_and_uses_owned_staff(self):
+    def test_portrait_requires_supported_catalog_and_uses_primary_weapons(self):
         editor, profile = self.seed_experimental_heroes()
         editor.specs[98] = self.portrait_spec()
         panel = self.server.inventory.experimental_heroes
@@ -1420,7 +1420,7 @@ class InventoryPanelTests(unittest.TestCase):
             panel.write(dict(action="add", spec=98, version=panel.info()["version"]))
         editor.portrait_supported = True
         profile["User"]["ItemWeapons"] = []
-        for i, kind in [(501, "staff"), (502, "bow")]:
+        for i, kind in enumerate(["shield", *experimental_static.PRIMARY_CLASSES], start=500):
             editor.catalog.specs[9000000 + i] = dict(
                 Id=9000000 + i,
                 Type="weapon",
@@ -1446,21 +1446,121 @@ class InventoryPanelTests(unittest.TestCase):
         hero = entry()
         self.assertEqual(
             (hero["name"], hero["types"], hero["stars"], hero["weapon"]),
-            ("Boss Portrait", ["staff"], 1, None),
+            ("Boss Portrait", list(experimental_static.PRIMARY_CLASSES), 1, None),
         )
         self.assertEqual(hero["sprite"], "/towers/bosses/100091.png")
         with self.assertRaisesRegex(ValueError, "compatible"):
-            edit("equip", id=hero["id"], current=None, weapon=502, item=9000502, fromHero=None)
-        self.assertEqual(
-            edit("equip", id=hero["id"], current=None, weapon=501, item=9000501, fromHero=None)[0],
-            200,
-        )
-        self.assertEqual(entry()["weapon"], 501)
-        self.assertEqual(edit("unequip", id=hero["id"], current=501)[0], 200)
-        self.assertIsNone(entry()["weapon"])
+            edit("equip", id=hero["id"], current=None, weapon=500, item=9000500, fromHero=None)
+        for i, kind in enumerate(experimental_static.PRIMARY_CLASSES, start=501):
+            with self.subTest(kind=kind):
+                status, _ = edit(
+                    "equip", id=hero["id"], current=None, weapon=i, item=9000000 + i, fromHero=None
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(entry()["weapon"], i)
+                self.assertEqual(edit("unequip", id=hero["id"], current=i)[0], 200)
+                self.assertIsNone(entry()["weapon"])
         self.assertEqual(edit("remove", id=hero["id"])[0], 200)
         self.assertFalse(entry()["owned"])
         self.assertEqual(editor.specs[98], self.portrait_spec())
+
+    def test_experimental_raid_boss_is_opt_in_and_removal_is_scoped(self):
+        editor, _ = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        portrait = self.portrait_spec()
+        monster = dict(
+            Id=790091,
+            Name="erina_guild_v2_light",
+            Class="erina",
+            SpineAssetName={"default": "erina"},
+            ElementalType="Light",
+        )
+
+        def source(*, ai="Erina", key=123, native=monster):
+            def packed(row, ident):
+                return pack_rows([(row["Id"], ident, json.dumps(row).encode())])
+
+            lines = []
+            for name, value in (
+                ("heroes", json.dumps([portrait])),
+                ("heroes-bin", packed(portrait, 100)),
+                ("monsters", json.dumps([monster])),
+                ("monsters-bin", packed(native, key)),
+                ("battleais", json.dumps([dict(Name=ai)])),
+                (
+                    "battlestyles",
+                    json.dumps(
+                        {
+                            "BattleStyles": [
+                                dict(
+                                    Class="monster_boss_portrait",
+                                    Ai="BossPortrait",
+                                    BattleActions=["meteor"],
+                                ),
+                                dict(Class="erina", Ai="Erina", BattleActions=["attack"]),
+                            ]
+                        }
+                    ),
+                ),
+                ("__checksum__", "stock"),
+            ):
+                lines.extend([name, value, "1", digest(raid_static.record_bytes(name, value))])
+            return compress(("\n".join(lines) + "\n").encode())
+
+        self.assertFalse(experimental_static.raid_forms(source(ai="other")))
+        self.assertFalse(experimental_static.raid_forms(source(key=100)))
+        self.assertFalse(
+            experimental_static.raid_forms(source(native=dict(monster, Class="other")))
+        )
+        body = source()
+        experimental_static.add_raid_specs(editor.specs, body)
+        self.assertNotIn(
+            9501, [h["spec"] for h in self.server.inventory.hero_grants.info()["heroes"]]
+        )
+
+        def edit(**kwargs):
+            return panel.write(dict(version=panel.info()["version"], **kwargs))
+
+        self.assertEqual(edit(action="add", spec=295)[0], 200)
+        self.assertEqual(edit(action="add", spec=9501)[0], 200)
+        owned = {h["spec"]: h for h in panel.info()["heroes"] if h["owned"]}
+        boss = owned[9501]
+        self.assertTrue(boss["raidBoss"])
+        self.assertEqual(boss["sprite"], "/towers/bosses/790091.png")
+        self.assertEqual(
+            set(boss["types"]),
+            {
+                "staff",
+                "onehandsword",
+                "twohandsword",
+                "assaultrifle",
+                "bow",
+                "basket",
+                "gauntlet",
+                "claw",
+            },
+        )
+        result, _ = experimental_static.prepare(body, (9501,), 1)
+        tables = raid_static.records(raid_static.decode(result))[1]
+        heroes = json.loads(tables["heroes"][1])
+        self.assertEqual(heroes, [portrait, editor.specs[9501]])
+        self.assertEqual(binary_rows(tables["heroes-bin"][1])[-1][:2], (9501, 123))
+        self.assertEqual(
+            [json.loads(r) for _, _, r in binary_rows(tables["heroes-bin"][1])], heroes
+        )
+        self.assertEqual(
+            edit(action="remove_bosses", ids=sorted(h["id"] for h in owned.values()), presets=[])[
+                0
+            ],
+            409,
+        )
+        editor.specs[9501] = dict(Id=9501, OriginId=9501, removal_only=True)
+        self.assertTrue(next(h for h in panel.info()["heroes"] if h["spec"] == 9501)["removalOnly"])
+        self.assertEqual(edit(action="remove_bosses", ids=[boss["id"]], presets=[])[0], 200)
+        with self.assertRaisesRegex(ValueError, "only supports removing"):
+            edit(action="add", spec=9501)
+        self.assertNotIn(9501, [h["spec"] for h in panel.info()["heroes"]])
+        self.assertEqual([h["spec"] for h in panel.info()["heroes"] if h["owned"]], [295])
 
     def test_experimental_cyborg_and_portrait_keep_both_catalogs_in_sync(self):
         editor, profile = self.seed_experimental_heroes()
@@ -1572,8 +1672,8 @@ class InventoryPanelTests(unittest.TestCase):
             Playable=True,
             Class="monster_boss_portrait",
             PortraitAssetName="dummy_beast",
-            BattleClass={"default": ["staff"]},
-            CompatibleWeapons={"default": ["staff"]},
+            BattleClass={"default": list(experimental_static.PRIMARY_CLASSES.values())},
+            CompatibleWeapons={"default": list(experimental_static.PRIMARY_CLASSES)},
         )
         self.assertEqual(json.loads(both["heroes"][1]), expected)
         self.assertEqual(

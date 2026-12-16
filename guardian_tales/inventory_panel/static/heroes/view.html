@@ -53,28 +53,39 @@
       <button id="catalog-close" type="button" aria-label="Close hero catalog">×</button></header>
     <div class="catalog-body">
       <p id="experimental-warning" hidden>These special characters may have placeholder names, visual glitches or limited upgrades in game. Try them on a copy of your save first.</p>
-      <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="missing-search" type="search" placeholder="Search by name or ID" aria-label="Search missing heroes by name or ID"></label>
-      <div id="missing-heroes" role="group" aria-label="Available heroes"></div>
-      <section id="experimental-gear" aria-labelledby="weapon-heading" hidden>
-        <div id="gear-slots" hidden>
-          <div role="group" aria-label="Equipment slot">
-            <button type="button" id="slot-main" aria-pressed="true">Main weapon</button>
-            <button type="button" id="slot-shield" aria-pressed="false">Shield</button>
+      <div class="hero-tools">
+        <div id="hero-groups" role="group" aria-label="Experimental roster" hidden>
+          <button type="button" data-group="all" aria-pressed="true">All</button>
+          <button type="button" data-group="heroes" aria-pressed="false">Heroes</button>
+          <button type="button" data-group="bosses" aria-pressed="false">Raid bosses</button>
+        </div>
+        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="missing-search" type="search" placeholder="Search by name or ID" aria-label="Search heroes by name or ID"></label>
+      </div>
+      <div class="hero-picker">
+        <div id="missing-heroes" role="group" aria-label="Available heroes"></div>
+        <div id="hero-preview" hidden></div>
+        <section id="experimental-gear" aria-labelledby="weapon-heading" hidden>
+          <div id="gear-slots" hidden>
+            <div role="group" aria-label="Equipment slot">
+              <button type="button" id="slot-main" aria-pressed="true">Main weapon</button>
+              <button type="button" id="slot-shield" aria-pressed="false">Shield</button>
+            </div>
+            <small id="shield-hint"></small>
           </div>
-          <small id="shield-hint"></small>
-        </div>
-        <div class="weapon-line">
-          <div><small id="weapon-heading">Main weapon</small><h3 id="weapon-hero"></h3></div>
-          <div id="weapon-current"></div>
-          <button type="button" id="weapon-unequip">Unequip</button>
-        </div>
-        <div class="weapon-tools">
-          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="weapon-search" type="search" placeholder="Search by name, type or ID" aria-label="Search compatible weapons"></label>
-          <label><input id="weapon-equipped" type="checkbox"> Include equipped</label>
-        </div>
-        <div id="weapon-choices" role="group" aria-label="Compatible weapons"></div>
-        <p id="weapon-empty" hidden></p>
-      </section>
+          <div class="weapon-line">
+            <div><small id="weapon-heading">Main weapon</small><h3 id="weapon-hero"></h3></div>
+            <div id="weapon-current"></div>
+            <button type="button" id="weapon-unequip">Unequip</button>
+          </div>
+          <div class="weapon-tools">
+            <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="weapon-search" type="search" placeholder="Search by name, type or ID" aria-label="Search compatible weapons"></label>
+            <select id="weapon-type" aria-label="Weapon type" hidden></select>
+            <label><input id="weapon-equipped" type="checkbox"> Include equipped</label>
+          </div>
+          <div id="weapon-choices" role="group" aria-label="Compatible weapons"></div>
+          <p id="weapon-empty" hidden></p>
+        </section>
+      </div>
       <p id="hero-catalog-status" role="status"></p>
       <div id="bulk-hero-removal" hidden>
         <span id="bulk-hero-note"></span>

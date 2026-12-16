@@ -23,6 +23,7 @@ from .hero_grants import HeroGrants
 # The client uses placeholder display names. Match the actual form before offering it.
 KNIGHT_ZACO = 284
 SPECIAL_FORMS = {
+    **{i: (name, 0, label) for i, (_, name, label) in experimental_static.FAMILIES.items()},
     KNIGHT_ZACO: ("knight_zaco_5", 4, "Knight Zaco"),
     287: ("slime_knight", 1, "Slime Knight"),
     288: ("succubus_researcher_escort", 4, "Succubus Researcher"),
@@ -34,6 +35,8 @@ SPECIAL_FORMS = {
 
 def experimental_name(spec):
     form = SPECIAL_FORMS.get(spec.get("Id"))
+    if form and spec.get("removal_only"):
+        return form[2]
     if spec.get("Id") == experimental_static.PORTRAIT:
         return form[2] if experimental_static.matches_portrait(spec) else None
     if spec.get("Id") == experimental_static.FINAL:
@@ -248,6 +251,9 @@ class ExperimentalHeroes(HeroGrants):
             copies = list(weapons(self.editor, db, user))
             heroes = []
             for spec in SPECIAL_FORMS:
+                unavailable = self.editor.specs.get(spec, {}).get("removal_only", False)
+                if unavailable and spec not in owned:
+                    continue
                 if (
                     spec == experimental_static.PORTRAIT
                     and spec not in owned
@@ -267,6 +273,7 @@ class ExperimentalHeroes(HeroGrants):
                         dict(
                             self.editor.summary(hero),
                             owned=spec in owned,
+                            removalOnly=unavailable,
                             blocked=reason,
                             presets=[
                                 link
@@ -319,7 +326,7 @@ class ExperimentalHeroes(HeroGrants):
         if not isinstance(body, dict):
             raise ValueError("Select an experimental hero.")
         action = body.get("action")
-        if action == "remove_all":
+        if action in ("remove_all", "remove_bosses"):
             if (
                 body.keys() != {"action", "version", "ids", "presets"}
                 or not isinstance(body["ids"], list)
@@ -351,16 +358,19 @@ class ExperimentalHeroes(HeroGrants):
         if body["version"] != self.inventory_version(user):
             return 409, {"error": "The roster has changed."}
         origins = self.owned_origins(user)
-        if action == "remove_all":
+        if action in ("remove_all", "remove_bosses"):
             heroes = [
                 h
                 for h in user["Characters"]
                 if experimental_name(self.editor.specs.get(h["CharacterId"], {}))
+                and (action == "remove_all" or h["CharacterId"] in experimental_static.BOSSES)
             ]
             if body["ids"] != sorted(h["Id"] for h in heroes):
                 return 409, {"error": "The experimental roster changed."}
             return self.remove(db, profile, body, heroes)
         spec = body["spec"]
+        if action != "remove" and self.editor.specs[spec].get("removal_only"):
+            raise ValueError("This catalog only supports removing this boss.")
         if action == "add":
             if spec == experimental_static.PORTRAIT and not self.editor.portrait_supported:
                 raise ValueError("This catalog does not support Boss Portrait.")

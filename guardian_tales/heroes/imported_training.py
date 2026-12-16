@@ -6,6 +6,7 @@ import json
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
 
 from .characters import hero_transaction
+from .experimental_static import FAMILIES, PORTRAIT, raid_forms
 
 MAX_INT = 0x7FFFFFFF
 MAX_REVISION = 0x7FFFFFFFFFFFFFFF
@@ -73,6 +74,15 @@ def load_catalog(references):
     return catalog
 
 
+def trainable(catalog, ident, references):
+    allowed = catalog["character_ids"]
+    return ident in allowed or (
+        ident in FAMILIES
+        and PORTRAIT in allowed
+        and ident in raid_forms(references.read_bytes("static_data_get.bin"))
+    )
+
+
 def story_cap(catalog, progress):
     cap = catalog["caps"][0]["max_level"]
     for row in catalog["caps"][1:]:
@@ -121,7 +131,7 @@ def train(account, body, operation_id):
     if len(characters) != len(user["Characters"]) or any(
         key not in characters
         or not integer(characters[key].get("CharacterId"), 1)
-        or characters[key]["CharacterId"] not in catalog["character_ids"]
+        or not trainable(catalog, characters[key]["CharacterId"], account.references)
         or not integer(characters[key].get("Experience"))
         or not integer(characters[key].get("LimitBreaks", 0), 0, catalog["max_limit_breaks"])
         or not integer(characters[key].get("BlessLevel", 0), 0, catalog["max_bless_level"])

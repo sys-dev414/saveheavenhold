@@ -24,10 +24,36 @@
 #hero-catalog { width:min(700px, 94vw); }
 #open-experimental { margin-left:0; color:#ffdb8d; background:#393343; border-color:#967950; }
 #open-experimental:hover:enabled { background:#514048; }
-#hero-catalog.experimental { width:min(700px, 94vw); }
+#hero-catalog.experimental { width:min(1100px, 96vw); }
+.experimental .hero-tools, #hero-groups { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.experimental .hero-tools { justify-content:space-between; margin-block:12px; }
+.experimental .hero-tools .search { flex:1; max-width:360px; min-width:min(100%,200px); }
+.experimental .hero-tools input { width:100%; }
+#hero-groups button { background:#263b53; border:1px solid #485e78; padding:8px 12px; border-radius:5px; font-size:.86rem; font-weight:650; }
+#hero-groups button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#393744; }
+#hero-groups button:hover { border-color:#92bbd9; }
+.experimental .hero-picker { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:16px; }
+#hero-preview { display:grid; justify-items:center; align-content:center; border-radius:7px; background:radial-gradient(ellipse at 50% 35%,#263f59,#101d30); padding:14px; text-align:center; }
+#hero-preview img { width:140px; height:130px; object-fit:contain; filter:drop-shadow(0 6px 5px #0005); image-rendering:pixelated; margin-bottom:16px; }
+#hero-preview small { font-weight:700; color:var(--gold); }
+#hero-preview h3 { margin:5px 0; }
+#hero-preview p { margin:4px 0; color:var(--muted); font-size:.88rem; }
+#weapon-type { max-width:140px; font-size:.84rem; }
+#hero-catalog.experimental #missing-heroes { margin:0; align-content:start; height:clamp(245px,50dvh,500px); padding-right:4px; }
+@media (min-width:951px) {
+  #hero-catalog.experimental #weapon-choices { max-height:clamp(150px,calc(50dvh - 124px),375px); }
+}
+@media (max-width:950px) {
+  #hero-catalog.experimental { width:min(700px,96vw); }
+  .experimental .hero-picker { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #hero-catalog.experimental #missing-heroes { height:clamp(180px,31dvh,310px); }
+  #hero-preview img { display:none; }
+  #hero-groups button { padding:7px; font-size:.77rem; }
+  .experimental .hero-tools .search { max-width:none; }
+}
 #hero-catalog.experimental #missing-heroes .tile { height:119px; aspect-ratio:auto; grid-template-rows:17px minmax(0,1fr) 32px; }
 #hero-catalog.experimental .tile-stars { display:none; }
-#experimental-gear { margin-top:14px; }
+#experimental-gear { min-width:0; }
 .weapon-line, .weapon-tools, #weapon-current, .weapon-choice { display:flex; align-items:center; gap:10px; min-width:0; }
 #gear-slots, #gear-slots [role=group] { display:flex; align-items:center; gap:5px; }
 #gear-slots { justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
@@ -72,7 +98,7 @@
 }
 #hero-catalog [hidden] { display:none; }
 #experimental-warning { margin:0; padding:9px 12px; border-left:3px solid var(--gold); background:#34313a; color:#ffe2ae; font-size:.86rem; line-height:1.45; }
-#hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr)); }
+#hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr)); }
 @media(max-width:620px) {
   #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
