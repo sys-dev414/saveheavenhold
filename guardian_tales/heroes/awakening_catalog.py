@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from guardian_tales.settlement.village import integer
 
+from . import mystery_cyborg
 from .hero_catalog import growth_tables
 
 
@@ -140,7 +141,7 @@ def catalog(body):
         heroes = {
             h["Id"]: (trees[h["OriginId"]], h["Rank"])
             for h in read("heroes")
-            if h.get("Playable") is True and h["OriginId"] in trees
+            if (h.get("Playable") is True or mystery_cyborg.matches(h)) and h["OriginId"] in trees
         }
         discount = read("constants")["AccountBuffValue"]["AwakeningDc"]
         if type(discount) not in (int, float) or not 0 <= discount <= 1:

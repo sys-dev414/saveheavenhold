@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Opt-in roster edits for the four special characters tried on a local save."""
+"""Opt-in roster edits for the special characters tried on a local save."""
 
 import json
 from collections import Counter
 
-from guardian_tales.accounts.snapshots import PRESET_OVERLAYS, preserved_read
+from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.heroes import mystery_cyborg
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.heroes.hero_equipment import (
     COSTUME_WEAPON_TYPES,
@@ -13,10 +14,10 @@ from guardian_tales.heroes.hero_equipment import (
     validate_item,
 )
 from guardian_tales.inventory.item_sell import gear_slots
-from guardian_tales.modes.expedition.coop_presets import ROLES
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .equipment_grants import HIDDEN_EQUIPMENT
+from .experimental_presets import linked_presets
 from .hero_grants import HeroGrants
 
 # The client uses placeholder display names. Match the actual form before offering it.
@@ -26,11 +27,14 @@ SPECIAL_FORMS = {
     287: ("slime_knight", 1, "Slime Knight"),
     288: ("succubus_researcher_escort", 4, "Succubus Researcher"),
     295: ("super_gnome", 1, "Super Gnome"),
+    mystery_cyborg.FINAL: ("mystery_cyborg_5", 4, "Mystery Cyborg"),
 }
 
 
 def experimental_name(spec):
     form = SPECIAL_FORMS.get(spec.get("Id"))
+    if spec.get("Id") == mystery_cyborg.FINAL:
+        return form[2] if mystery_cyborg.matches(spec) else None
     if (
         form
         and (spec.get("Name"), spec.get("Rank")) == form[:2]
@@ -65,20 +69,6 @@ def assignments(db, profile):
                 return json.loads(row[0])
         return fallback or {}
 
-    # Fresh saves can have local preset tables without a captured startup response.
-    presets = preserved_read(db, "/preset/get-presets") or {}
-    for table, key in PRESET_OVERLAYS:
-        group = current(table, presets.get(key))
-        if key == "CoopExpeditionSlots":
-            for slot in group.values():
-                check_party({"Characters": [slot.get(role) for role in ROLES]}, "Co-op Expedition")
-            continue
-        for preset in group.get("Presets", []):
-            for party in preset.get("Parties", [preset]):
-                name = preset.get("Name") or "preset"
-                check_party(party, f"{name} (#{preset.get('Id')})")
-    for party in profile.get("UserPartyPreset", {}).get("Presets", []):
-        check_party(party, "the saved party presets")
     defense = current("colosseum_defense", profile.get("UserColosseum", {}).get("DefensePartyInfo"))
     check_party(defense.get("Preset"), "Colosseum defense")
     village = preserved_read(db, "/lobby-village/enter") or {}
@@ -244,12 +234,22 @@ class ExperimentalHeroes(HeroGrants):
         with self.reader() as db:
             profile = self.profile(db)
             user = profile["User"]
-            self.owned_origins(user)
+            origins = self.owned_origins(user)
             owned = {hero["CharacterId"]: hero for hero in user["Characters"]}
-            blocked = assignments(db, profile) if owned.keys() & SPECIAL_FORMS.keys() else {}
+            targets = {
+                h["Id"] for i, h in owned.items() if experimental_name(self.editor.specs.get(i, {}))
+            }
+            blocked = assignments(db, profile) if targets else {}
+            links = linked_presets(db, profile, targets) if targets else []
             copies = list(weapons(self.editor, db, user))
             heroes = []
             for spec in SPECIAL_FORMS:
+                if (
+                    spec == mystery_cyborg.FINAL
+                    and spec not in owned
+                    and (not self.editor.cyborg_supported or mystery_cyborg.ORIGIN in origins)
+                ):
+                    continue
                 if experimental_name(self.editor.specs.get(spec, {})):
                     hero = owned.get(spec) or new_character(spec, spec)
                     reason = blocked.get(hero["Id"]) if spec in owned else None
@@ -258,6 +258,11 @@ class ExperimentalHeroes(HeroGrants):
                             self.editor.summary(hero),
                             owned=spec in owned,
                             blocked=reason,
+                            presets=[
+                                link
+                                for link in links
+                                if spec in owned and hero["Id"] in link["members"]
+                            ],
                             weapon=hero.get("Weapon1"),
                             shield=shield_slot(self.editor.specs[spec], hero, copies),
                             types=main_types(self.editor.specs[spec], hero),
@@ -270,34 +275,86 @@ class ExperimentalHeroes(HeroGrants):
                 **self.status(),
             }
 
+    def remove(self, db, profile, body, heroes):
+        user = profile["User"]
+        ids = {h["Id"] for h in heroes}
+        if not ids or len(ids) >= len(user["Characters"]):
+            raise ValueError("Select an experimental hero and keep at least one other hero.")
+        if user["Cas"] == MAX_REVISION:
+            raise ValueError("The save has reached its revision limit.")
+        blocked = assignments(db, profile)
+        for hero in heroes:
+            if hero["Id"] in blocked:
+                raise ValueError(blocked[hero["Id"]])
+
+        links = linked_presets(db, profile, ids)
+        if links and "presets" not in body:
+            raise ValueError(f"Confirm deletion of {links[0]['label']} first.")
+        if body.get("presets", []) != sorted(link["token"] for link in links):
+            return 409, {"error": "Linked presets changed. Review the removal again."}
+        if links:
+            linked_presets(db, profile, ids, delete=True)
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='free_awakening_nodes'"
+        ).fetchone():
+            db.executemany("DELETE FROM free_awakening_nodes WHERE hero=?", [(i,) for i in ids])
+        # Gear stays in the inventory and copy IDs are never recycled.
+        user["Characters"] = [h for h in user["Characters"] if h["Id"] not in ids]
+        save_profile(db, profile)
+        if body["action"] == "remove":
+            return 200, {"removed": body["id"], "spec": body["spec"]}
+        return 200, {"removed": sorted(ids), "deletedPresets": len(links)}
+
     def apply_locked(self, db, body):
-        if (
-            not isinstance(body, dict)
-            or body.get("action") not in ("add", "remove", "equip", "unequip")
-            or not integer(body.get("spec"), minimum=1)
-            or not experimental_name(self.editor.specs.get(body["spec"], {}))
-        ):
+        if not isinstance(body, dict):
             raise ValueError("Select an experimental hero.")
-        action = body["action"]
-        keys = {"action", "version", "spec"}
-        if action != "add":
-            keys.add("id")
-        if action in ("equip", "unequip"):
-            keys.add("current")
-            if body.get("slot") == "shield":
-                keys.add("slot")
-        if action == "equip":
-            keys.update(("weapon", "item", "fromHero"))
-        if body.keys() != keys or (action != "add" and not integer(body["id"], minimum=1)):
-            raise ValueError("Invalid experimental hero selection.")
+        action = body.get("action")
+        if action == "remove_all":
+            if (
+                body.keys() != {"action", "version", "ids", "presets"}
+                or not isinstance(body["ids"], list)
+                or not all(integer(i, minimum=1) for i in body["ids"])
+            ):
+                raise ValueError("Confirm the complete experimental roster.")
+        else:
+            if (
+                action not in ("add", "remove", "equip", "unequip")
+                or not integer(body.get("spec"), minimum=1)
+                or not experimental_name(self.editor.specs.get(body["spec"], {}))
+            ):
+                raise ValueError("Select an experimental hero.")
+            keys = {"action", "version", "spec"}
+            if action != "add":
+                keys.add("id")
+            if action == "remove" and "presets" in body:
+                keys.add("presets")
+            if action in ("equip", "unequip"):
+                keys.add("current")
+                if body.get("slot") == "shield":
+                    keys.add("slot")
+            if action == "equip":
+                keys.update(("weapon", "item", "fromHero"))
+            if body.keys() != keys or (action != "add" and not integer(body["id"], minimum=1)):
+                raise ValueError("Invalid experimental hero selection.")
         profile = self.profile(db)
         user = profile["User"]
         if body["version"] != self.inventory_version(user):
             return 409, {"error": "The roster has changed."}
         origins = self.owned_origins(user)
+        if action == "remove_all":
+            heroes = [
+                h
+                for h in user["Characters"]
+                if experimental_name(self.editor.specs.get(h["CharacterId"], {}))
+            ]
+            if body["ids"] != sorted(h["Id"] for h in heroes):
+                return 409, {"error": "The experimental roster changed."}
+            return self.remove(db, profile, body, heroes)
         spec = body["spec"]
         if action == "add":
-            if spec in origins:
+            if spec == mystery_cyborg.FINAL and not self.editor.cyborg_supported:
+                raise ValueError("This catalog does not support Mystery Cyborg.")
+            if self.editor.specs[spec]["OriginId"] in origins:
                 raise ValueError("This hero is already in the roster.")
             return self.recruit(db, profile, spec)
 
@@ -307,14 +364,4 @@ class ExperimentalHeroes(HeroGrants):
             raise ValueError("Select an owned experimental hero.")
         if action in ("equip", "unequip"):
             return change_weapon(self.editor, db, profile, hero, body)
-        if len(roster) == 1:
-            raise ValueError("Select an owned experimental hero and keep at least one other hero.")
-        if user["Cas"] == MAX_REVISION:
-            raise ValueError("The save has reached its revision limit.")
-        reason = assignments(db, profile).get(hero["Id"])
-        if reason:
-            raise ValueError(reason)
-        # Gear belongs to the inventory. Drop only the hero, never recycle its copy ID.
-        roster.remove(hero)
-        save_profile(db, profile)
-        return 200, {"removed": hero["Id"], "spec": spec}
+        return self.remove(db, profile, body, [hero])

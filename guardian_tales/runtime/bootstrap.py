@@ -65,6 +65,7 @@ from guardian_tales.heroes import (
     hero_reset,
     hero_revert,
     knight_training,
+    mystery_cyborg,
     training_room,
     training_unlock,
 )
@@ -1571,8 +1572,11 @@ class BootstrapSession:
                         tower_levels.prepare,
                     )
 
-                seed = meteor_calendar.bootstrap_seed(
-                    self.store.references, filename, body, tower_seed
+                def calendar_seed(references, name, value):
+                    return meteor_calendar.bootstrap_seed(references, name, value, tower_seed)
+
+                seed = mystery_cyborg.bootstrap_seed(
+                    self.store.account, self.store.references, filename, body, calendar_seed
                 )
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc

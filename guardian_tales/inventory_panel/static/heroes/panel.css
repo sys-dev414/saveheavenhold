@@ -63,7 +63,7 @@
   #weapon-choices { grid-template-columns:minmax(0,1fr); }
   .weapon-tools { flex-wrap:wrap; }
   .weapon-tools .search { flex-basis:100%; }
-  #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  #hero-catalog.experimental #missing-heroes { gap:4px; }
   #hero-catalog.experimental #missing-heroes .tile { padding:4px; height:103px; }
   #hero-catalog.experimental .tile-name { font-size:.67rem; }
   #hero-catalog.experimental .tile-header .element-icon { display:none; }
@@ -72,7 +72,10 @@
 }
 #hero-catalog [hidden] { display:none; }
 #experimental-warning { margin:0; padding:9px 12px; border-left:3px solid var(--gold); background:#34313a; color:#ffe2ae; font-size:.86rem; line-height:1.45; }
-#hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr)); }
+@media(max-width:620px) {
+  #hero-catalog.experimental #missing-heroes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 #missing-heroes [data-owned="true"] .tile-level { background:#163f40; color:#9cf4d7; }
 #recruit-hero.delete-copy-button { padding:8px 14px; }
 @media (max-width:510px) {
@@ -84,6 +87,8 @@
 #missing-heroes { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)); gap:8px; margin-top:10px; max-height:54dvh; overflow-y:auto; }
 #hero-catalog-status { font-size:.88rem; color:var(--muted); margin:10px 0 0; }
 #hero-catalog-status:empty { display:none; }
+#bulk-hero-removal { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border,#41546e); font-size:.82rem; color:var(--muted); }
+#remove-all-experimental { flex:none; padding:7px 10px; }
 #hero-catalog footer { justify-content:flex-end; }
 .tile-level { padding:3px 5px; border-radius:3px; background:#20242ede; color:#fff; }
 .tile-name { color:#fff; text-shadow:0 1px 3px #151b25; }

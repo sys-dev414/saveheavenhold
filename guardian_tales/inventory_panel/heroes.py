@@ -18,6 +18,7 @@ from guardian_tales.heroes import (
     hero_myth,
     hero_reset,
     imported_training,
+    mystery_cyborg,
 )
 from guardian_tales.heroes.characters import owned_character
 from guardian_tales.settlement.village import MAX_REVISION, integer
@@ -52,6 +53,7 @@ class HeroEditor(GameSaveEditor):
         self.specs = (
             {h["Id"]: h for h in json.loads(tables["heroes"][1])} if "heroes" in tables else {}
         )
+        self.cyborg_supported = mystery_cyborg.supported(self.specs, tables)
         growth = json.loads(tables["exps2"][1]) if "exps2" in tables else {}
         constants = json.loads(tables["constants"][1]) if "constants" in tables else {}
         self.ascent_rank = constants.get("AscentCharacterRank")
@@ -153,7 +155,7 @@ class HeroEditor(GameSaveEditor):
             "version": self.inventory_version(user),
         }
         spec = hero["CharacterId"]
-        if not self.specs.get(spec, {}).get("Playable"):
+        if not self.specs.get(spec, {}).get("Playable") and not summary.get("experimental"):
             return detail
         slots = [s for s in user.get("TrainingSlots", {}).values() if s.get("CharacterId") == ident]
         locked = {key for s in slots for key, on in s.items() if on is True}
@@ -269,6 +271,8 @@ class HeroEditor(GameSaveEditor):
         return detail
 
     def reset_preview(self, account, user, hero):
+        if experimental_name(self.specs.get(hero["CharacterId"], {})):
+            return {"reason": "Hero Reset is unavailable for experimental heroes."}
         if account.needs_prologue():
             return {"reason": "Complete the prologue before resetting a hero."}
         try:

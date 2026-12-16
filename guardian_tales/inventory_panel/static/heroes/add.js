@@ -4,6 +4,11 @@ export function heroCatalog(json, heroTile, onChanged) {
   const dialog = $("hero-catalog"), grid = $("missing-heroes"), add = $("recruit-hero");
   const search = $("missing-search");
   const api = "/api/game/heroes";
+  const removeAll = $("remove-all-experimental");
+  const ownedHeroes = () => candidates.filter(h => h.owned);
+  function linked(heroes) {
+    return new Map(heroes.flatMap(h => (h.presets || []).map(p => [p.token, p.label])));
+  }
   let candidates = [], selected = null, version = null, writable = false;
   let busy = false, generation = 0, message = "";
   let experimental = false;
@@ -130,6 +135,15 @@ export function heroCatalog(json, heroTile, onChanged) {
 
   function controls() {
     const removing = !!selected?.owned;
+    const owned = experimental ? ownedHeroes() : [];
+    const blocked = owned.find(h => h.blocked);
+    const count = linked(owned).size;
+    $("bulk-hero-removal").hidden = !owned.length;
+    removeAll.disabled = busy || !writable || !version || !!blocked;
+    removeAll.textContent = "Remove all (" + owned.length + ")";
+    $("bulk-hero-note").textContent = blocked ? blocked.name + " · " + blocked.blocked :
+      count ? "Also deletes " + count + " linked preset" + (count === 1 ? "" : "s") + ". Review before confirming." :
+      "Remove all owned experimental heroes. Equipment stays in inventory.";
     add.disabled = busy || !writable || !version || !selected || !!selected.blocked;
     add.className = removing ? "delete-copy-button" : "apply-button";
     add.textContent = selected ? (removing ? "Remove " : "Add ") + selected.name.trim()
@@ -225,19 +239,33 @@ export function heroCatalog(json, heroTile, onChanged) {
     for (const card of grid.children) card.setAttribute("aria-pressed", String(card === button));
     controls();
   };
-  add.onclick = async () => {
+  removeAll.onclick = () => {
+    if (!removeAll.disabled) confirmRemoval(ownedHeroes(), true);
+  };
+  function confirmRemoval(heroes, all) {
+    const presets = linked(heroes);
+    const names = heroes.map(h => h.name).join(", ");
+    const warning = presets.size ? "\n\nThe following presets will be deleted in full. Other heroes in those presets will lose their saved loadouts.\n" +
+      [...presets.values()].map(label => "• " + label).join("\n") : "";
+    const title = all && heroes.length > 1 ? "Remove all " + heroes.length + " experimental heroes?\n" + names : "Remove " + names + "?";
+    if (!window.confirm(title + warning + "\n\nHero progress will be lost without a refund. Equipment stays in inventory. This cannot be undone.")) return;
+    const body = all ? {action: "remove_all", ids: heroes.map(h => h.id).sort((a, b) => a - b)} :
+      {action: "remove", spec: heroes[0].spec, id: heroes[0].id};
+    saveRoster({...body, version, presets: [...presets.keys()].sort()}, all ? "Removing experimental heroes…" : "Removing " + names + "…");
+  }
+  add.onclick = () => {
     if (add.disabled) return;
     const body = {spec: selected.spec, version};
     if (experimental) {
-      body.action = selected.owned ? "remove" : "add";
-      if (selected.owned) body.id = selected.id;
-      const prompt = selected.owned
-        ? "Remove " + selected.name + "? This deletes their progress without a refund. Equipment stays in your inventory."
-        : "Add " + selected.name + " at level 1? This experimental hero may behave unexpectedly in game.";
-      if (!window.confirm(prompt)) return;
+      if (selected.owned) return confirmRemoval([selected], false);
+      body.action = "add";
+      if (!window.confirm("Add " + selected.name + " at level 1? This experimental hero may behave unexpectedly in game.")) return;
     }
+    saveRoster(body, "Adding " + selected.name.trim() + "…");
+  };
+  async function saveRoster(body, progress) {
     busy = true;
-    message = (selected.owned ? "Removing " : "Adding ") + selected.name.trim() + "…";
+    message = progress;
     controls();
     try {
       const result = await json(api + (experimental ? "/experimental" : "/add"), body);
@@ -257,6 +285,6 @@ export function heroCatalog(json, heroTile, onChanged) {
       busy = false;
       controls();
     }
-  };
+  }
   return { setWritable(value) { writable = value; if (dialog.open) controls(); } };
 }

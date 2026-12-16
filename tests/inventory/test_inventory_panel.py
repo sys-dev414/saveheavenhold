@@ -21,9 +21,11 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
-from guardian_tales.content.native_rows import pack_rows
+from guardian_tales.content.native_rows import binary_rows, pack_rows
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.heroes import mystery_cyborg
 from guardian_tales.heroes.awakening_catalog import Node, Tree
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.inventory_panel import server
@@ -1394,6 +1396,195 @@ class InventoryPanelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "experimental"):
             self.server.inventory.experimental_heroes.write(dict(add, version=fresh["version"]))
 
+    def test_experimental_cyborg_is_opt_in_and_keeps_both_catalogs_in_sync(self):
+        editor, profile = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        family = [
+            dict(
+                Id=i,
+                Name=f"mystery_cyborg_{i-263}",
+                OriginId=264,
+                Rank=i - 264,
+                EvolveTo=i + 1 if i < 268 else 0,
+                Playable=False,
+                SummonCategory="None",
+                SortingNumber=-1,
+                Class="rifle_weak",
+                CompatibleWeapons={"default": ["assaultrifle"]},
+                SpineAssetName={"default": "mystery_cyborg"},
+            )
+            for i in range(264, 269)
+        ]
+        rows = family + [dict(Id=292, Name="other", Playable=False)]
+        binary = pack_rows([(h["Id"], 0, json.dumps(h).encode()) for h in rows])
+        lines = []
+        for name, value in (
+            ("heroes", json.dumps(rows)),
+            ("heroes-bin", binary),
+            ("__checksum__", "stock"),
+        ):
+            lines.extend([name, value, "1", digest(raid_static.record_bytes(name, value))])
+        source = compress(("\n".join(lines) + "\n").encode())
+        tables = raid_static.records(raid_static.decode(source))[1]
+        editor.specs.update({h["Id"]: h for h in family})
+        add = dict(action="add", spec=268, version=panel.info()["version"])
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            panel.write(add)
+        editor.cyborg_supported = mystery_cyborg.supported(editor.specs, tables)
+        self.assertTrue(editor.cyborg_supported)
+        self.assertFalse(
+            mystery_cyborg.supported({**editor.specs, 268: dict(family[-1], Class="other")}, tables)
+        )
+        entry = panel.info()["heroes"][-1]
+        self.assertEqual(
+            (entry["name"], entry["stars"], entry["types"]), ("Mystery Cyborg", 5, ["assaultrifle"])
+        )
+
+        def fetch(filename="static_data_get.bin", request=None):
+            with panel.reader() as db:
+                account = AccountStore(db, self.root, initialize=False)
+                return mystery_cyborg.bootstrap_seed(
+                    account, account.references, filename, request, lambda *_: source
+                )
+
+        self.assertEqual(fetch(), source)
+        self.assertEqual(panel.write(add)[0], 200)
+        with self.assertRaisesRegex(ValueError, "already"):
+            panel.write(dict(add, version=panel.info()["version"]))
+        self.assertFalse(
+            any(
+                h["spec"] in range(264, 269)
+                for h in self.server.inventory.hero_grants.info()["heroes"]
+            )
+        )
+        result = raid_static.records(raid_static.decode(fetch()))[1]
+        expected = [dict(h, Playable=True) for h in family] + [rows[-1]]
+        self.assertEqual(json.loads(result["heroes"][1]), expected)
+        self.assertEqual(
+            [json.loads(r) for _, _, r in binary_rows(result["heroes-bin"][1])], expected
+        )
+        for checksum, current in (("stock", False), (result["__checksum__"][1], True)):
+            self.assertEqual(
+                json.loads(fetch("static_data_check.bin", {"Checksum": checksum}))["UpToDate"],
+                current,
+            )
+        self.assertEqual(
+            panel.write(dict(action="remove", spec=268, id=39, version=panel.info()["version"]))[0],
+            200,
+        )
+        self.assertEqual(fetch(), source)
+
+    def test_experimental_bulk_removal_confirms_presets_and_keeps_other_heroes(self):
+        editor, profile = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        user = profile["User"]
+        user["Characters"].extend([new_character(37, 284, 11), new_character(38, 287)])
+        user["SelectedPresetId"] = {"Tower": 500, "Expedition": 901, "GuildRaidAndConquest": 700}
+        group = {
+            "Cas": 4,
+            "Presets": [
+                {"Id": 500, "Name": "Shared", "Characters": [{"Id": 37}, {"Id": 38}, {"Id": 27}]},
+                {"Id": 700, "Characters": [{"Id": 27}]},
+            ],
+        }
+        multi = {
+            "Cas": 3,
+            "Presets": [{"Id": 901, "Parties": [{"Characters": []}, {"Characters": [{"Id": 38}]}]}],
+        }
+        captured = {
+            "UserPartyPreset2": group,
+            "UserMultiPartyPreset": multi,
+            "CoopExpeditionSlots": {"0": {"Dealer": {"Id": 37}}},
+        }
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute(
+                "UPDATE imported_account SET startup_reads=?",
+                (json.dumps({"/preset/get-presets": {"value": captured}}),),
+            )
+            db.execute("CREATE TABLE free_awakening_nodes (hero INTEGER,node INTEGER)")
+            db.executemany("INSERT INTO free_awakening_nodes VALUES(?,1)", [(27,), (37,)])
+        state = panel.info()
+        tokens = sorted({p["token"] for h in state["heroes"] for p in h["presets"]})
+        self.assertEqual(len(tokens), 3)
+        body = dict(action="remove_all", ids=[37, 38], presets=tokens, version=state["version"])
+        for invalid in (
+            dict(ids=[37]),
+            dict(ids=[27, 37, 38]),
+            dict(presets=[]),
+            dict(version="stale"),
+        ):
+            self.assertEqual(panel.write(body | invalid)[0], 409)
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            self.assertEqual(panel.profile(db), profile)
+            self.assertEqual(preserved_read(db, "/preset/get-presets"), captured)
+            user["Party"] = {"Characters": [38]}
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        with self.assertRaisesRegex(ValueError, "active party"):
+            panel.write(body)
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            self.assertEqual(panel.profile(db), profile)
+            user.pop("Party")
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        self.assertEqual(panel.write(body), (200, {"removed": [37, 38], "deletedPresets": 3}))
+        with panel.reader() as db:
+            user["Characters"] = user["Characters"][:1]
+            user["SelectedPresetId"].update(Tower=0, Expedition=0)
+            user["Cas"] += 1
+            self.assertEqual(panel.profile(db), profile)
+            actual = preserved_read(db, "/preset/get-presets")
+            self.assertEqual(
+                actual["UserPartyPreset2"], {"Cas": 5, "Presets": group["Presets"][1:]}
+            )
+            self.assertEqual(actual["UserMultiPartyPreset"], {"Cas": 4, "Presets": []})
+            self.assertIsNone(actual["CoopExpeditionSlots"]["0"]["Dealer"])
+            self.assertEqual(
+                db.execute("SELECT hero FROM free_awakening_nodes").fetchall(), [(27,)]
+            )
+
+    def test_experimental_single_removal_rechecks_linked_presets_and_keeps_defense(self):
+        editor, profile = self.seed_experimental_heroes()
+        panel = self.server.inventory.experimental_heroes
+        user = profile["User"]
+        user["Characters"].append(new_character(38, 287))
+        user["SelectedPresetId"] = {"ColosseumAttack": 600}
+        defense = {"Preset": {"Id": 600, "Characters": [{"Id": 27}]}}
+        profile["UserColosseum"] = {"Formations": {"600": [2]}, "DefensePartyInfo": defense}
+        group = {"Cas": 2, "Presets": [{"Id": 600, "Characters": [{"Id": 38}]}]}
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE party_preset_state (id INTEGER PRIMARY KEY, value TEXT)")
+            db.execute("INSERT INTO party_preset_state VALUES (1,?)", (json.dumps(group),))
+            db.execute("CREATE TABLE colosseum_attack_formations (preset_id INTEGER)")
+            db.execute("INSERT INTO colosseum_attack_formations VALUES (600)")
+        state = panel.info()
+        body = dict(
+            action="remove",
+            spec=287,
+            id=38,
+            version=state["version"],
+            presets=[state["heroes"][1]["presets"][0]["token"]],
+        )
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            group["Presets"][0]["Characters"].append({"Id": 27})
+            db.execute("UPDATE party_preset_state SET value=?", (json.dumps(group),))
+        self.assertEqual(panel.write(body)[0], 409)
+        body["presets"] = [panel.info()["heroes"][1]["presets"][0]["token"]]
+        self.assertEqual(panel.write(body)[0], 200)
+        with panel.reader() as db:
+            saved = panel.profile(db)
+            self.assertEqual(
+                saved["UserColosseum"], {"Formations": {}, "DefensePartyInfo": defense}
+            )
+            self.assertEqual(saved["User"]["SelectedPresetId"]["ColosseumAttack"], 0)
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM colosseum_attack_formations").fetchone()[0], 0
+            )
+            self.assertEqual(
+                json.loads(db.execute("SELECT value FROM party_preset_state").fetchone()[0]),
+                {"Cas": 3, "Presets": []},
+            )
+
     def test_experimental_weapons_validate_owners_and_keep_presets(self):
         editor, profile = self.seed_experimental_heroes()
         api = "/api/game/heroes/experimental"
@@ -1428,7 +1619,7 @@ class InventoryPanelTests(unittest.TestCase):
             db.execute("INSERT INTO weapon_option_proposals (item_id) VALUES (506)")
         state = self.call(api)
         hero = state["heroes"][1]
-        self.assertIn("#901", hero["blocked"])
+        self.assertIn("#901", hero["presets"][0]["label"])
         self.assertEqual(hero["types"], ["assaultrifle"])
         self.assertEqual(
             {w["id"]: w["owner"] for w in state["weapons"]}, {501: 27, 502: None, 503: None}
@@ -1599,7 +1790,7 @@ class InventoryPanelTests(unittest.TestCase):
             db.execute("CREATE TABLE multi_party_preset_state (id INTEGER PRIMARY KEY, value TEXT)")
             group = {"Presets": [{"Id": 901, "Parties": [{"Characters": [{"Id": 38}]}]}]}
             db.execute("INSERT INTO multi_party_preset_state VALUES (1,?)", (json.dumps(group),))
-        self.assertIn("#901", panel.info()["heroes"][1]["blocked"])
+        self.assertIn("#901", panel.info()["heroes"][1]["presets"][0]["label"])
         with self.assertRaisesRegex(ValueError, "#901"):
             panel.write(body)
         with closing(sqlite3.connect(editor.database)) as db, db:
