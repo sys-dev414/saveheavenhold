@@ -333,6 +333,32 @@ class ColosseumEntryTests(unittest.TestCase):
                 self.assertNotEqual(family, adapter.weapon_family(specs, 389))
                 self.assertNotEqual(family, adapter.weapon_family(specs, None))
 
+    def test_practice_relic_priority_only_counts_pvp_bonus_options(self):
+        app = SimpleNamespace(
+            catalog=SimpleNamespace(specs={100: dict(Type="relic")}, names={100: "Holy Vow"}),
+            heroes=SimpleNamespace(specs={}),
+            relics=SimpleNamespace(
+                specs={100: dict(family="Grail")},
+                effects={
+                    1: dict(name="PvP damage", base=1, step=0.3, unit="%"),
+                    2: dict(name="Damage to bosses", base=1, step=0.5, unit="%"),
+                },
+            ),
+        )
+        item = dict(Id=3, ItemId=100)
+        self.assertEqual(adapter.item_info(app, item)["pvpDamage"], 0)
+        item["RelicOptions"] = [
+            dict(OptionId=1, OptionSource=1, Level=20),
+            dict(OptionId=2, OptionSource=2, Level=20),
+            dict(OptionId=3, OptionSource=2, Level=20),
+        ]
+        self.assertEqual(adapter.item_info(app, item)["pvpDamage"], 0)
+        item["RelicOptions"].append(dict(OptionId=1, OptionSource=2, Level=19))
+        result = adapter.item_info(app, item)
+        self.assertEqual(result["family"], "Grail")
+        self.assertEqual(result["pvpDamage"], 6.7)
+        self.assertIn("PvP damage +6.7%", result["detail"])
+
     def test_practice_picker_preserves_exact_card_effects_and_weapon_levels(self):
         app = SimpleNamespace(
             catalog=SimpleNamespace(

@@ -85,6 +85,13 @@ MODES = (
         Editor(dka.state, dka.apply, ArenaSelectionChanged),
     ),
     Mode(
+        "colosseum",
+        "/colosseum",
+        "Colosseum",
+        "Colosseum",
+        Editor(colosseum.state, colosseum.apply, colosseum.Changed, "inventory"),
+    ),
+    Mode(
         "guild-war",
         "/guild-war",
         "Guild Wars",
@@ -125,13 +132,6 @@ MODES = (
         "Orbital Lift",
         "Orbital Lift",
         Editor(OrbitalEditor.state, OrbitalEditor.write, OrbitalChanged, "orbital"),
-    ),
-    Mode(
-        "colosseum",
-        "/colosseum",
-        "Colosseum",
-        "Colosseum",
-        Editor(colosseum.state, colosseum.apply, colosseum.Changed, "inventory"),
     ),
     Mode(
         "tetis",

@@ -2,6 +2,7 @@ import { $, feedback } from "/panel.js";
 
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
 const types = { Orb1: "orb", Orb2: "orb", Accessory: "accessory", Merch: "merch", Relic: "relic" };
+const relicFamilies = { Scripture:"Books", Grail:"Grails", Candelabrum:"Candelabra", Bell:"Bells" };
 const roles = { projectile: "ranged", tanker: "tank", supporter: "support", melee: "warrior" };
 const heroes = new Map(), items = new Map();
 let data, draft, source, selected, dirty, busy, picker;
@@ -267,6 +268,12 @@ function gearChoices(i, hero, key) {
     choices.sort((a,b) => Number(exclusive(b)) - Number(exclusive(a)) ||
       (exclusive(a) ? b.stars - a.stars || (b.level || 0) - (a.level || 0) : 0));
   }
+  if (key === "Relic") {
+    const order = Object.keys(relicFamilies);
+    const rank = it => order.includes(it.family) ? order.indexOf(it.family) : order.length;
+    choices.sort((a,b) => Number(b.pvpDamage > 0) - Number(a.pvpDamage > 0) ||
+      rank(a) - rank(b) || b.pvpDamage - a.pvpDamage || b.stars - a.stars);
+  }
   return choices;
 }
 
@@ -308,23 +315,30 @@ function choose(i,key=null,pos=null) {
   $("pick-title").textContent = key ? (h?.name || "Missing hero") + " · " + fields[key] : m ? "Replace hero" : "Add hero";
   $("search").value = "";
   $("search").placeholder = key ? "Search by name, bonus or ID" : "Search by hero name or ID";
-  let element = "";
-  const bar = $("hero-elements");
-  bar.hidden = Boolean(key);
+  let category = "";
+  const bar = $(key === "Relic" ? "relic-filters" : "hero-elements");
+  $("hero-elements").hidden = Boolean(key);
+  $("relic-filters").hidden = key !== "Relic";
   bar.replaceChildren();
-  if (!key) {
-    const elements = [...new Set(choices.map(hero => hero.element).filter(Boolean))].sort();
-    for (const name of ["", ...elements]) {
+  if (!key || key === "Relic") {
+    const groups = key ? Object.keys(relicFamilies).filter(name => choices.some(it => it.family === name))
+      : [...new Set(choices.map(hero => hero.element).filter(Boolean))].sort();
+    for (const name of ["", ...groups]) {
+      const label = key ? relicFamilies[name] || "All relics" : name || "All elements";
       const chip = button("", "", () => {
-        element = name;
+        category = name;
         for (const entry of bar.children) entry.setAttribute("aria-pressed", String(entry === chip));
         filter();
-      }, name || "All elements");
+      }, label);
       chip.setAttribute("aria-pressed", String(!name));
-      if (name) {
+      if (!name) chip.textContent = "All";
+      else if (key) {
+        const sample = choices.find(it => it.family === name);
+        chip.append(image("/icon/" + sample.spec + ".png"), label);
+      } else {
         chip.dataset.element = name.toLowerCase();
         chip.append(image("/elements/" + chip.dataset.element + ".png", "element-icon"), el("span", "", name));
-      } else chip.textContent = "All";
+      }
       bar.append(chip);
     }
   }
@@ -353,10 +367,19 @@ function choose(i,key=null,pos=null) {
     const bonus = $("card-bonus").value;
     const list = $("choices");
     list.replaceChildren();
+    let previousGroup;
     for (const {it,info} of picker) {
-      if (element && it.element !== element) continue;
+      if (category && (key ? it.family : it.element) !== category) continue;
       if (bonus && !it.bonuses?.includes(bonus)) continue;
       if (!info.toLowerCase().includes(q)) continue;
+      if (key === "Relic") {
+        const pvp = it.pvpDamage > 0;
+        const group = (pvp ? "PvP damage" : "Other relics") + " · " + (relicFamilies[it.family] || it.family || "Relics");
+        if (group !== previousGroup) {
+          list.append(el("h3",pvp ? "pvp" : "",group));
+          previousGroup = group;
+        }
+      }
       const b = button("", "", ()=>pick(it.id),info);
       const img = key ? image("/icon/" + it.spec + ".png") : portrait(it);
       img.loading = "lazy";

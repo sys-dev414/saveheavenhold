@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from guardian_tales.inventory.weapon_enhance import unlocked_weapon_level
+from guardian_tales.inventory_panel import relics
 from guardian_tales.inventory_panel.equipment_options import legal_levels
 from guardian_tales.inventory_panel.hero_grants import STORY_ALTERNATIVES
 from guardian_tales.modes import colosseum as game
@@ -53,12 +54,16 @@ def slot_type(spec):
     return None
 
 
+def effect_value(row, effect):
+    return round(effect["base"] + effect["step"] * row["Level"], 6)
+
+
 def effect_text(rows, effects):
     parts = []
     for row in rows or []:
         effect = effects.get(row["OptionId"])
         if effect:
-            value = effect["base"] + effect["step"] * row["Level"]
+            value = effect_value(row, effect)
             parts.append(f"{effect['name']} +{value:g}{effect['unit']}")
     return parts
 
@@ -76,7 +81,19 @@ def item_info(app, item):
         facts = [f"{b['name']} {b['value']}" for b in bonuses]
         extra["bonuses"] = [b["name"] for b in bonuses]
     elif kind == "relic":
-        facts = effect_text(item.get("RelicOptions"), app.relics.effects)
+        options = item.get("RelicOptions") or []
+        facts = effect_text(options, app.relics.effects)
+        extra["family"] = app.relics.specs[ident]["family"]
+        extra["pvpDamage"] = max(
+            (
+                effect_value(row, effect)
+                for row in options
+                if row.get("OptionSource") == relics.OPTION_SOURCES["bonus"]
+                and (effect := app.relics.effects.get(row["OptionId"]))
+                and effect["name"] == relics.EFFECTS["relic_pvp_damage_boost"][0]
+            ),
+            default=0,
+        )
     elif kind == "merch":
         if app.merch.thresholds:
             level = bisect_right(
