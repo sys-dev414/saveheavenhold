@@ -10,12 +10,21 @@ from uuid import uuid4
 
 from guardian_tales.inventory.weapon_enhance import unlocked_weapon_level
 from guardian_tales.inventory_panel.equipment_options import legal_levels
+from guardian_tales.inventory_panel.hero_grants import STORY_ALTERNATIVES
 from guardian_tales.modes import colosseum as game
 from guardian_tales.teams.presets import GEAR_FIELDS, current_group
 
 
 class Changed(ValueError):
     pass
+
+
+def weapon_family(specs, ident):
+    """Evolutions and alternate story choices share their signature weapons."""
+    if not ident:
+        return None
+    origin = specs.get(ident, {}).get("OriginId") or ident
+    return next((min(pair) for pair in STORY_ALTERNATIVES if origin in pair), origin)
 
 
 def hero_info(app, hero):
@@ -26,7 +35,13 @@ def hero_info(app, hero):
     shields = []
     if "shield" in allowed:
         shields = weapons if len(weapons) == 1 else ["onehandsword"]
-    return dict(info, weapons=weapons, shields=shields, role=spec.get("CoopClass"))
+    return dict(
+        info,
+        weapons=weapons,
+        shields=shields,
+        role=spec.get("CoopClass"),
+        weaponFamily=weapon_family(app.heroes.specs, hero["CharacterId"]),
+    )
 
 
 def slot_type(spec):
@@ -74,6 +89,7 @@ def item_info(app, item):
         id=item["Id"],
         spec=ident,
         kind=kind,
+        exclusiveFor=weapon_family(app.heroes.specs, spec.get("ExclusiveCharacterId")),
         name=app.catalog.names.get(ident) or spec.get("Name", str(ident)),
         stars=spec.get("Rarity", spec.get("OriginRarity", 0)) + 1,
         detail=" · ".join(facts),

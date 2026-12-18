@@ -324,6 +324,15 @@ class ColosseumEntryTests(unittest.TestCase):
         self.assertEqual(current["Formations"], {"600": other})
         self.assertEqual(current["DefensePartyInfo"], lobby["DefensePartyInfo"])
 
+    def test_exclusive_weapons_follow_evolutions_and_shared_story_choices(self):
+        specs = {20542: {"OriginId": 542}, 20002: {"OriginId": 2}, 10053: {"OriginId": 53}}
+        for hero, exclusive in ((20542, 542), (20002, 1), (10053, 52)):
+            with self.subTest(hero=hero):
+                family = adapter.weapon_family(specs, hero)
+                self.assertEqual(family, adapter.weapon_family(specs, exclusive))
+                self.assertNotEqual(family, adapter.weapon_family(specs, 389))
+                self.assertNotEqual(family, adapter.weapon_family(specs, None))
+
     def test_web_practice_teams_use_separate_slots_and_leave_the_profile_untouched(self):
         self.db.execute("PRAGMA query_only=OFF")
         profile = self.session.store.account.profile()

@@ -35,6 +35,10 @@ function image(src, cls, fallback) {
   return img;
 }
 
+function portrait(h) {
+  return h.raidBoss ? sprite(h) : image("/hero-face/" + h.spec + ".png", "", h.sprite);
+}
+
 function sprite(h) {
   return image(h.sprite || "/hero-face/" + h.spec + ".png", "sprite", h.spriteFallback || "/hero-face/" + h.spec + ".png");
 }
@@ -221,7 +225,7 @@ function render() {
     const hero = button("", "hero", () => choose(i), "Replace " + (h?.name || "missing hero"));
     if (h) {
       $("banner-party").append(sprite(h));
-      hero.append(image("/hero-face/" + h.spec + ".png","",h.sprite));
+      hero.append(portrait(h));
     }
     const caption = el("div","",h?.name || "Missing hero");
     caption.append(el("span","", (i ? "" : "Leader · ") + "Lv. " + (h?.level ?? "–")));
@@ -254,11 +258,38 @@ function choose(i,key=null,pos=null) {
   const taken = new Set(draft.members.flatMap(row=>key ? Object.keys(fields).map(k=>row[k]) : [row.Id]));
   const current = key ? m[key] : m?.Id;
   const choices = key ? [...items.values()].filter(it=>accepted(h,m,key).includes(it.kind)) : [...heroes.values()];
+  if (!key) {
+    choices.sort((a,b) => Number(b.stars === 6) - Number(a.stars === 6));
+  } else if (key === "Weapon1" && h?.weaponFamily) {
+    const exclusive = item => item.exclusiveFor === h.weaponFamily;
+    choices.sort((a,b) => Number(exclusive(b)) - Number(exclusive(a)));
+  }
   picker = choices.filter(it=>it.id===current || !taken.has(it.id)).map(it=>({
-    it, info:key ? description(it) : [it.name,it.element,"Lv. "+it.level,it.form,"#"+it.spec].filter(Boolean).join(" · ")
+    it, info:key ? description(it) : [it.name,it.element,it.stars && it.stars + "★","Lv. "+it.level,it.form,"#"+it.spec].filter(Boolean).join(" · ")
   }));
   $("pick-title").textContent = key ? (h?.name || "Missing hero") + " · " + fields[key] : m ? "Replace hero" : "Add hero";
   $("search").value = "";
+  $("search").placeholder = key ? "Search by name, bonus or ID" : "Search by hero name or ID";
+  let element = "";
+  const bar = $("hero-elements");
+  bar.hidden = Boolean(key);
+  bar.replaceChildren();
+  if (!key) {
+    const elements = [...new Set(choices.map(hero => hero.element).filter(Boolean))].sort();
+    for (const name of ["", ...elements]) {
+      const chip = button("", "", () => {
+        element = name;
+        for (const entry of bar.children) entry.setAttribute("aria-pressed", String(entry === chip));
+        filter();
+      }, name || "All elements");
+      chip.setAttribute("aria-pressed", String(!name));
+      if (name) {
+        chip.dataset.element = name.toLowerCase();
+        chip.append(image("/elements/" + chip.dataset.element + ".png", "element-icon"), el("span", "", name));
+      } else chip.textContent = "All";
+      bar.append(chip);
+    }
+  }
   $("clear").hidden = !key || !current;
   $("clear").onclick = () => pick(null);
   function pick(id) {
@@ -281,9 +312,10 @@ function choose(i,key=null,pos=null) {
     const list = $("choices");
     list.replaceChildren();
     for (const {it,info} of picker) {
+      if (element && it.element !== element) continue;
       if (!info.toLowerCase().includes(q)) continue;
       const b = button("", "", ()=>pick(it.id),info);
-      const img = image(key ? "/icon/" + it.spec + ".png" : "/hero-face/" + it.spec + ".png","",it.sprite);
+      const img = key ? image("/icon/" + it.spec + ".png") : portrait(it);
       img.loading = "lazy";
       const text = el("div","",it.name);
       text.append(el("small","",info.slice(it.name.length+3)));
