@@ -66,7 +66,11 @@
 .colo #close { margin-left:auto; font-size:1.4rem; padding:0 9px; }
 #hero-elements { display:flex; gap:5px; padding:0 14px 10px; }
 .colo #hero-elements button { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:36px; padding:4px; font-size:.82rem; }
-.colo #hero-elements button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#40372b; }
+#card-filters { display:flex; flex-wrap:wrap; gap:7px; padding:0 14px 10px; }
+#quick-bonuses { display:flex; flex-wrap:wrap; gap:5px; }
+.colo #quick-bonuses button { flex:auto; min-height:36px; }
+#card-bonus { flex:1 1 210px; font-size:.86rem; }
+.colo :is(#hero-elements,#quick-bonuses) button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#40372b; }
 #choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; overflow:auto; padding:4px 14px 15px; }
 .colo #choices button { display:flex; align-items:center; gap:10px; text-align:left; font-size:.9rem; }
 #choices img { width:45px; height:45px; object-fit:contain; }
@@ -99,6 +103,8 @@
   .row .tools { grid-column:6/8; grid-row:1; display:flex; justify-content:end; }
   .row .tools button { width:35px; min-height:34px; border-color:var(--line); }
   #hero-elements span { display:none; }
+  #quick-bonuses { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
+  .colo #quick-bonuses button { padding-inline:3px; }
   #choices { grid-template-columns:1fr; }
   #live { display:none; }
   #reset { margin-left:auto; }

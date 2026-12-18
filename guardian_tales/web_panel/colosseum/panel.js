@@ -253,18 +253,56 @@ function render() {
   }
 }
 
+function gearChoices(i, hero, key) {
+  const kinds = accepted(hero, draft.members[i], key);
+  const taken = new Set();
+  draft.members.forEach((row, index) => {
+    for (const field in fields) {
+      if (index !== i || field !== key) taken.add(row[field]);
+    }
+  });
+  const choices = [...items.values()].filter(it => kinds.includes(it.kind) && !taken.has(it.id));
+  if (key === "Weapon1" && hero?.weaponFamily) {
+    const exclusive = item => item.exclusiveFor === hero.weaponFamily;
+    choices.sort((a,b) => Number(exclusive(b)) - Number(exclusive(a)) ||
+      (exclusive(a) ? b.stars - a.stars || (b.level || 0) - (a.level || 0) : 0));
+  }
+  return choices;
+}
+
+function cardFilters(choices, refresh) {
+  const select = $("card-bonus"), quick = $("quick-bonuses");
+  $("card-filters").hidden = !choices;
+  select.replaceChildren(new Option("All bonuses", ""));
+  quick.replaceChildren();
+  if (!choices) return;
+  const names = new Set(choices.flatMap(item => item.bonuses || []));
+  for (const name of [...names].sort()) select.add(new Option(name, name));
+  const labels = {"ATK":"ATK", "Skill damage":"Skill DMG", "Critical hit chance":"Crit", "DEF":"DEF", "HP":"HP", "Heal":"Heal"};
+  for (const [name,label] of Object.entries(labels)) {
+    if (!names.has(name)) continue;
+    const chip = button(label, "", () => {
+      select.value = select.value === name ? "" : name;
+      select.onchange();
+    }, name);
+    chip.value = name;
+    chip.setAttribute("aria-pressed", "false");
+    quick.append(chip);
+  }
+  select.onchange = () => {
+    for (const chip of quick.children) chip.setAttribute("aria-pressed", String(chip.value === select.value));
+    refresh();
+  };
+}
+
 function choose(i,key=null,pos=null) {
   const m = draft.members[i], h = heroes.get(m?.Id);
-  const taken = new Set(draft.members.flatMap(row=>key ? Object.keys(fields).map(k=>row[k]) : [row.Id]));
   const current = key ? m[key] : m?.Id;
-  const choices = key ? [...items.values()].filter(it=>accepted(h,m,key).includes(it.kind)) : [...heroes.values()];
-  if (!key) {
-    choices.sort((a,b) => Number(b.stars === 6) - Number(a.stars === 6));
-  } else if (key === "Weapon1" && h?.weaponFamily) {
-    const exclusive = item => item.exclusiveFor === h.weaponFamily;
-    choices.sort((a,b) => Number(exclusive(b)) - Number(exclusive(a)));
-  }
-  picker = choices.filter(it=>it.id===current || !taken.has(it.id)).map(it=>({
+  const choices = key ? gearChoices(i,h,key) : [...heroes.values()]
+    .filter(hero => hero.id === current || !draft.members.some(row => row.Id === hero.id))
+    .sort((a,b) => Number(b.stars === 6) - Number(a.stars === 6));
+  cardFilters(types[key] === "orb" ? choices : null, filter);
+  picker = choices.map(it=>({
     it, info:key ? description(it) : [it.name,it.element,it.stars && it.stars + "★","Lv. "+it.level,it.form,"#"+it.spec].filter(Boolean).join(" · ")
   }));
   $("pick-title").textContent = key ? (h?.name || "Missing hero") + " · " + fields[key] : m ? "Replace hero" : "Add hero";
@@ -296,9 +334,12 @@ function choose(i,key=null,pos=null) {
     if (key) {
       if (id) m[key] = id; else delete m[key];
       if (key === "Weapon1" && !accepted(h,m,"Weapon2").length) delete m.Weapon2;
-    } else if (current !== id) {
+    } else if (current !== id || !m?.Weapon1) {
       const next = heroes.get(id);
       const member = {...m,Id:id};
+      const signature = next.weaponFamily && gearChoices(i, next, "Weapon1")
+        .find(item => item.exclusiveFor === next.weaponFamily);
+      if (signature) member.Weapon1 = signature.id;
       for (const k in fields) {
         if (!accepted(next,member,k).includes(items.get(member[k])?.kind)) delete member[k];
       }
@@ -309,10 +350,12 @@ function choose(i,key=null,pos=null) {
   }
   function filter() {
     const q = $("search").value.trim().toLowerCase();
+    const bonus = $("card-bonus").value;
     const list = $("choices");
     list.replaceChildren();
     for (const {it,info} of picker) {
       if (element && it.element !== element) continue;
+      if (bonus && !it.bonuses?.includes(bonus)) continue;
       if (!info.toLowerCase().includes(q)) continue;
       const b = button("", "", ()=>pick(it.id),info);
       const img = key ? image("/icon/" + it.spec + ".png") : portrait(it);

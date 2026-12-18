@@ -70,8 +70,11 @@ def item_info(app, item):
     if not kind:
         return None
     facts = []
+    extra = {}
     if kind == "orb":
-        facts = [f"{b['name']} {b['value']}" for b in app.cards.bonuses.get(ident, [])]
+        bonuses = app.cards.bonuses.get(ident, [])
+        facts = [f"{b['name']} {b['value']}" for b in bonuses]
+        extra["bonuses"] = [b["name"] for b in bonuses]
     elif kind == "relic":
         facts = effect_text(item.get("RelicOptions"), app.relics.effects)
     elif kind == "merch":
@@ -83,6 +86,7 @@ def item_info(app, item):
     else:
         level = app.catalog.equipment.facts(item, spec, ())["level"]
         if level:
+            extra["level"] = level
             facts.append(f"Lv. {level}")
         facts.extend(effect_text(item.get("Options"), app.equipment.effects))
     return dict(
@@ -93,6 +97,7 @@ def item_info(app, item):
         name=app.catalog.names.get(ident) or spec.get("Name", str(ident)),
         stars=spec.get("Rarity", spec.get("OriginRarity", 0)) + 1,
         detail=" · ".join(facts),
+        **extra,
     )
 
 

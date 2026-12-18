@@ -333,6 +333,33 @@ class ColosseumEntryTests(unittest.TestCase):
                 self.assertNotEqual(family, adapter.weapon_family(specs, 389))
                 self.assertNotEqual(family, adapter.weapon_family(specs, None))
 
+    def test_practice_picker_preserves_exact_card_effects_and_weapon_levels(self):
+        app = SimpleNamespace(
+            catalog=SimpleNamespace(
+                specs={
+                    101: dict(Type="orb"),
+                    102: dict(Type="weapon", WeaponType="basket", ExclusiveCharacterId=542),
+                },
+                names={101: "Test card", 102: "Test basket"},
+                equipment=SimpleNamespace(facts=lambda *_: {"level": 115}),
+            ),
+            heroes=SimpleNamespace(specs={}),
+            equipment=SimpleNamespace(effects={}),
+            cards=SimpleNamespace(
+                bonuses={
+                    101: [
+                        dict(name="ATK on enemy kill", value="+8%"),
+                        dict(name="Skill damage", value="+10%"),
+                    ]
+                }
+            ),
+        )
+        card = adapter.item_info(app, dict(Id=1, ItemId=101))
+        self.assertEqual(card["bonuses"], ["ATK on enemy kill", "Skill damage"])
+        self.assertIn("Skill damage +10%", card["detail"])
+        weapon = adapter.item_info(app, dict(Id=2, ItemId=102))
+        self.assertEqual((weapon["exclusiveFor"], weapon["level"]), (542, 115))
+
     def test_web_practice_teams_use_separate_slots_and_leave_the_profile_untouched(self):
         self.db.execute("PRAGMA query_only=OFF")
         profile = self.session.store.account.profile()
