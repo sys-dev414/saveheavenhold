@@ -3,6 +3,7 @@ import { $, feedback } from "/panel.js";
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
 const types = { Orb1: "orb", Orb2: "orb", Accessory: "accessory", Merch: "merch", Relic: "relic" };
 const relicFamilies = { Scripture:"Books", Grail:"Grails", Candelabrum:"Candelabra", Bell:"Bells" };
+const cellDragType = "application/x-colosseum-cell";
 const roles = { projectile: "ranged", tanker: "tank", supporter: "support", melee: "warrior" };
 const heroes = new Map(), items = new Map();
 let data, draft, source, selected, dirty, busy, picker;
@@ -181,10 +182,18 @@ function board() {
       if (roles[h.role]) cell.append(image("/type-icon/" + roles[h.role] + ".png","role"));
     } else cell.append(image("/orbital-lift/empty-cell.png","empty"));
     cell.draggable = idx !== -1;
-    cell.ondragstart = e => { e.dataTransfer.setData("text/plain", String(pos)); };
-    cell.ondragover = e => { e.preventDefault(); cell.classList.add("over"); };
+    cell.ondragstart = e => { e.dataTransfer.setData(cellDragType, String(pos)); };
+    cell.ondragover = e => {
+      if (!e.dataTransfer.types.includes(cellDragType)) return;
+      e.preventDefault();
+      cell.classList.add("over");
+    };
     cell.ondragleave = () => cell.classList.remove("over");
-    cell.ondrop = e => { e.preventDefault(); move(Number(e.dataTransfer.getData("text/plain")),pos); };
+    cell.ondrop = e => {
+      if (!e.dataTransfer.types.includes(cellDragType)) return;
+      e.preventDefault();
+      move(Number(e.dataTransfer.getData(cellDragType)),pos);
+    };
     cells.push(cell);
   }
   $("grid").replaceChildren(...cells);
@@ -207,6 +216,59 @@ function change() {
 
 function description(item) {
   return [item.name, item.stars + "★", "#" + item.id, item.detail].filter(Boolean).join(" · ");
+}
+
+function reorder(from, to) {
+  if (busy || from === to || !draft.members[from] || !draft.members[to]) return;
+  // A hero keeps both their equipment and their cell when the party order changes.
+  for (const list of [draft.members, draft.positions]) {
+    const [entry] = list.splice(from, 1);
+    list.splice(to, 0, entry);
+  }
+  change();
+  $("members").children[to].querySelector(".hero").focus({preventScroll:true});
+}
+
+function enableReordering() {
+  let from = null;
+  const rows = [...$("members").children].slice(0, draft.members.length);
+  if (rows.length < 2) return;
+  rows.forEach((row, i) => {
+    const hero = row.querySelector(".hero");
+    hero.title += " · Drag to reorder or use Alt + Up/Down";
+    hero.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+    hero.onkeydown = e => {
+      if (!e.altKey || !["ArrowUp","ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      reorder(i, i + (e.key === "ArrowUp" ? -1 : 1));
+    };
+    row.draggable = true;
+    row.ondragstart = e => {
+      if (busy) return e.preventDefault();
+      from = i;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("application/x-colosseum-member", String(i));
+      row.classList.add("dragging");
+    };
+    row.ondragover = e => {
+      if (from === null || from === i) return;
+      e.preventDefault();
+      row.dataset.insert = from < i ? "after" : "before";
+    };
+    row.ondragleave = e => {
+      if (!row.contains(e.relatedTarget)) delete row.dataset.insert;
+    };
+    row.ondrop = e => {
+      if (from === null) return;
+      e.preventDefault();
+      reorder(from, i);
+    };
+    row.ondragend = () => {
+      from = null;
+      row.classList.remove("dragging");
+      for (const target of rows) delete target.dataset.insert;
+    };
+  });
 }
 
 function render() {
@@ -252,6 +314,7 @@ function render() {
     tools.append(button("×","remove",()=>{ draft.members.splice(i,1); draft.positions.splice(i,1); change(); },"Remove from team"));
     row.append(tools);
   }
+  enableReordering();
 }
 
 function gearChoices(i, hero, key) {
