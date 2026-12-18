@@ -57,7 +57,9 @@ class InventoryApplication:
         self.heroes = HeroEditor(database, self.catalog, tables, body)
         self.hero_grants = HeroGrants(self.heroes)
         self.experimental_heroes = ExperimentalHeroes(self.heroes)
-        self.account_editor = AccountEditor(database, references, self.catalog, tables)
+        self.account_editor = AccountEditor(
+            database, references, self.catalog, tables, self.heroes.specs
+        )
         self.relics = RelicEditor(database, self.catalog, tables)
         self.merch = MerchInventory(database, self.catalog, tables)
         self.relic_grants = RelicGrants(database, self.catalog, self.relics.specs, tables)

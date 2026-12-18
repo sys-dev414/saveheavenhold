@@ -3166,6 +3166,69 @@ class InventoryPanelTests(unittest.TestCase):
             db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
         return editor, profile
 
+    def test_account_portraits_use_owned_ids_and_the_actual_hero_form(self):
+        editor, profile = self.seed_appearance()
+        specs = editor.appearance.heroes
+        specs[1]["SummonCategory"] = "Story"
+        specs[4]["SummonCategory"] = "Unique"
+        specs[5]["SummonCategory"] = "Normal"
+        specs[295] = dict(
+            Id=295,
+            OriginId=295,
+            Playable=True,
+            SummonCategory="None",
+            PortraitAssetName="dummy_beast",
+        )
+        user = profile["User"]
+        user.update(
+            RepresentativeCharacterId=41,
+            Characters=[
+                dict(Id=42, CharacterId=3, Weapon1=77),
+                dict(Id=41, CharacterId=4),
+                dict(Id=43, CharacterId=295),
+                dict(Id=44, CharacterId=9999),
+                dict(Id=45, CharacterId=5),
+                dict(Id=45, CharacterId=4),
+            ],
+        )
+        with closing(sqlite3.connect(editor.database)) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        path = "/api/game/account"
+        initial = self.call(path)
+        look = initial["appearance"]
+        self.assertEqual(look["representative"], 41)
+        self.assertEqual([(h["id"], h["spec"]) for h in look["portraits"]], [(41, 4), (42, 3)])
+        with patch("guardian_tales.inventory_panel.account_appearance.PORTRAITS") as atlas:
+            atlas.read.return_value = b"current form"
+            self.assertEqual(self.call("/profile-face/3.png"), b"current form")
+            self.assertEqual(atlas.read.call_args.kwargs["frame"], "swordsman")
+        body = dict(version=initial["version"], name=initial["name"], tag=initial["tag"], add={})
+        for invalid in (None, True, 0, "42", 3, 5, 43, 44, 45, 99):
+            with self.subTest(invalid=invalid), self.assertRaises(HTTPError) as rejected:
+                self.call(path, dict(body, appearance=dict(representative=invalid, frame=None)))
+            self.assertEqual(rejected.exception.code, 400)
+            rejected.exception.close()
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+        same = self.call(path, dict(body, appearance=dict(representative=41)))
+        self.assertEqual(same["version"], initial["version"])
+        change = dict(body, appearance=dict(representative=42))
+        saved = self.call(path, change)
+        self.assertEqual(saved["appearance"]["representative"], 42)
+        with self.assertRaises(HTTPError) as stale:
+            self.call(path, change)
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        user.update(RepresentativeCharacterId=42, Cas=user["Cas"] + 1)
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db), profile)
+        restored = self.call(
+            path,
+            dict(body, version=saved["version"], appearance=dict(representative=41, frame=None)),
+        )
+        self.assertEqual(restored["appearance"]["representative"], 41)
+        self.assertIsNone(restored["appearance"]["frame"])
+
     def test_account_appearance_grants_designs_once_and_only_equips_frames(self):
         editor, original = self.seed_appearance()
         path = "/api/game/account"

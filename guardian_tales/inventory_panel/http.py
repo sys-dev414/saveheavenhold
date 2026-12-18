@@ -52,6 +52,10 @@ class InventoryHandler(LocalPanelHandler):
                 return self.json(200, {"preview": "gt-inventory-sandbox"})
             if path == "/mastery-training.png":
                 return self.reply(200, "image/png", training_banner(self.server.references))
+            profile = re.fullmatch(r"/profile-face/([0-9]{1,10})\.png", path)
+            if profile:
+                face = self.server.inventory.account_editor.appearance.face(int(profile[1]))
+                return self.reply(200, "image/png", face)
             hero = re.fullmatch(r"/hero-face/([0-9]{1,10})\.png", path)
             if hero:
                 return self.reply(

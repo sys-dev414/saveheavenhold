@@ -89,10 +89,10 @@ def adjust_stacks(user, item_id, delta):
 
 
 class AccountEditor(GameSaveEditor):
-    def __init__(self, database, references, catalog, tables):
+    def __init__(self, database, references, catalog, tables, hero_specs):
         super().__init__(database)
         self.references = references
-        self.appearance = AccountAppearance(catalog)
+        self.appearance = AccountAppearance(catalog, hero_specs)
         specs = catalog.specs
         summoning = [
             dict(

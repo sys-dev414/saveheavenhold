@@ -7,6 +7,9 @@ from guardian_tales.panel_common.artwork import Atlas
 
 PORTRAITS = Atlas("spritesheets/heroes", "portraits")
 
+# These two heroes use a different key for their portrait and their translated name.
+NAME_KEYS = {"teatan_zaco": "teatan_private", "teatan_robot_marty_junior": "marty_junior_robot"}
+
 
 class HeroPortraits:
     def __init__(self, tables):
@@ -29,7 +32,8 @@ class HeroPortraits:
             origin = hero.get("OriginId")
             preferred = myth.get(origin)
             if origin in base_faces:
-                self.name_keys[hero["Id"]] = "name_" + base_faces[origin]
+                key = base_faces[origin]
+                self.name_keys[hero["Id"]] = "name_" + NAME_KEYS.get(key, key)
             self.frames[hero["Id"]] = tuple(
                 dict.fromkeys(name for name in (preferred, base) if name)
             )

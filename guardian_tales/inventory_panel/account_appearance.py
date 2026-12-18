@@ -1,18 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Portrait frames and badge ownership in the local account editor."""
+"""Owned hero portraits, frames and badges in the local account editor."""
 
+from collections import Counter
 from datetime import datetime, timezone
 
 from guardian_tales.content.release import available_in_client
 from guardian_tales.rewards.challenges import allocate_reward_item
 from guardian_tales.settlement.village import integer
+from guardian_tales.summons.summon_draw import CATEGORIES
+
+from .hero_portraits import PORTRAITS
 
 CHINA_FRAME = 220008
 
 
 class AccountAppearance:
-    def __init__(self, catalog):
+    def __init__(self, catalog, hero_specs):
         self.catalog = catalog
+        self.heroes = hero_specs
         self.version = tuple(map(int, catalog.refs.client["version"].split(".")))
         self.specs = {
             ident: spec
@@ -20,20 +25,63 @@ class AccountAppearance:
             if spec.get("Type") in ("portraitframe", "profilebadge")
         }
 
+    def face(self, spec_id):
+        # Equipment thumbnails prefer Myth artwork even for earlier forms.
+        key = self.heroes.get(spec_id, {}).get("PortraitAssetName")
+        if not key:
+            raise FileNotFoundError("Hero portrait unavailable")
+        return PORTRAITS.read(self.catalog.refs, frame=key)
+
+    def portraits(self, user, now):
+        roster = user.get("Characters") or []
+        if not isinstance(roster, list) or not all(
+            isinstance(hero, dict) and integer(hero.get("Id"), minimum=1) for hero in roster
+        ):
+            return []
+        counts = Counter(hero["Id"] for hero in roster)
+        result = []
+        for hero in roster:
+            ident = hero["Id"]
+            spec_id = hero.get("CharacterId")
+            if counts[ident] != 1 or not integer(spec_id, minimum=1):
+                continue
+            spec = self.heroes.get(spec_id, {})
+            origin = self.heroes.get(spec.get("OriginId"), {})
+            if (
+                spec.get("Playable") is not True
+                or not spec.get("PortraitAssetName")
+                or origin.get("Playable") is not True
+                or origin.get("SummonCategory") not in CATEGORIES
+                or not available_in_client(origin, self.version, now)
+                or not available_in_client(spec, self.version, now)
+            ):
+                continue
+            name = self.catalog.equipment.hero_names.get(spec_id)
+            if not name:
+                name = spec["PortraitAssetName"].replace("_", " ").title()
+            result.append(dict(id=ident, spec=spec_id, name=name, owned=True))
+        current = user.get("RepresentativeCharacterId")
+        return sorted(
+            result, key=lambda row: (row["id"] != current, row["name"].casefold(), row["id"])
+        )
+
     def snapshot(self, user):
         owned = {i["ItemId"] for i in user.get("ItemMiscs", []) if i.get("Amount", 0) > 0}
         representative = user.get("RepresentativeCharacterId")
+        # Preserve the current thumbnail even if this save uses a non-roster hero.
         portrait = next(
             (h["CharacterId"] for h in user.get("Characters", []) if h["Id"] == representative),
             None,
         )
+        now = datetime.now(timezone.utc)
         result = {
             "frame": user.get("FrameId") or None,
             "portrait": portrait,
+            "representative": representative,
+            "portraits": self.portraits(user, now),
             "frames": [],
             "badges": [],
         }
-        now = datetime.now(timezone.utc)
         for ident, spec in sorted(self.specs.items()):
             frame = spec["Type"] == "portraitframe"
             special = (
@@ -62,8 +110,14 @@ class AccountAppearance:
     @staticmethod
     def apply(user, current, edits):
         # The client keeps its active badge in device preferences. Only grant badge ownership.
-        if not isinstance(edits, dict) or edits.keys() - {"frame", "badges"}:
-            raise ValueError("Choose a portrait frame or badges.")
+        if not isinstance(edits, dict) or edits.keys() - {"representative", "frame", "badges"}:
+            raise ValueError("Choose an owned hero, a frame or badges.")
+        representative = edits.get("representative")
+        if "representative" in edits and (
+            not integer(representative, minimum=1)
+            or not any(item["id"] == representative for item in current["portraits"])
+        ):
+            raise ValueError("Choose a standard hero from your inventory.")
         badges = edits.get("badges", [])
         if (
             not isinstance(badges, list)
@@ -86,7 +140,11 @@ class AccountAppearance:
                 raise ValueError("A selected cosmetic already has an inventory entry.")
             for ident in grants:
                 items.append(allocate_reward_item(user, ident))
+        changed = bool(grants)
+        if "representative" in edits and representative != current["representative"]:
+            user["RepresentativeCharacterId"] = representative
+            changed = True
         if "frame" in edits and frame != current["frame"]:
             user["FrameId"] = frame
-            return True
-        return bool(grants)
+            changed = True
+        return changed

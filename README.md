@@ -57,7 +57,7 @@ Browse while playing. Before saving, close Guardian Tales and choose **Services 
 | **Merch** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |
 | **Consumables** | Find an owned stack and change its quantity within the item limit. |
 | **Mastery** | Plan all four classes together, generate levels within a point budget, save browser presets and apply valid allocations. |
-| **Account** | Edit player identity, wallet and materials. Pick a hero for Evolution or Myth Stones, or a world for Purple Coins. Review pending balances before applying them together. |
+| **Account** | Choose a profile portrait from your owned heroes, equip a frame and add badges. Edit player identity, wallet and materials. Pick a hero for Evolution or Myth Stones, or a world for Purple Coins. Review pending changes before applying them together. |
 
 **Add hero** lists the collectible heroes missing from the save, including collaborations. Each recruit starts at level 1 in its original form. Evolved, Ascended and Myth forms count as owned. The two Knights share one story choice, as do Fei and Mei. Saving checks ownership again, including when two tabs try to recruit the same hero. [Inventory controls and bulk actions](docs/dashboard.md#inventory)
 
