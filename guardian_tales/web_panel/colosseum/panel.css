@@ -23,7 +23,7 @@
 #grid .empty { width:53%; opacity:.26; filter:grayscale(1) brightness(1.6); }
 .colo #grid button.filled { background:linear-gradient(#2c1f2c,#643039); border:2px solid #d45d69; cursor:grab; }
 .colo #grid button[aria-pressed=true],.colo #grid button.over { outline:2px solid var(--gold); outline-offset:1px; background:#78523a; }
-#grid .sprite { position:absolute; inset:3% 3% 0; object-fit:contain; object-position:center bottom; width:94%; height:97%; pointer-events:none; }
+#grid .sprite { position:absolute; inset:3% 3% 0; object-fit:contain; object-position:center bottom; width:94%; height:97%; transform:scaleX(-1); pointer-events:none; }
 #grid .crown { position:absolute; width:38%; left:-10%; top:-14%; filter:drop-shadow(0 0 4px #ff2749); }
 #grid .element,#grid .role { position:absolute; width:22%; height:22%; padding:2%; object-fit:contain; background:#993d4b; bottom:0; border-radius:3px; }
 #grid .element { right:0; } #grid .role { left:0; }
