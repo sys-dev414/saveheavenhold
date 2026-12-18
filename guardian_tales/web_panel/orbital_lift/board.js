@@ -17,7 +17,8 @@ function artwork(src, className, lazy = false) {
 }
 
 function addEnemyArt(tile, enemy, lazy = false) {
-  if (enemy.sprite) tile.append(artwork("/orbital-lift/enemies/" + encodeURIComponent(enemy.sprite) + ".png", "enemy-portrait", lazy));
+  if (enemy.experimental) tile.append(artwork("/towers/bosses/" + enemy.source + ".png", "enemy-portrait", lazy));
+  else if (enemy.sprite) tile.append(artwork("/orbital-lift/enemies/" + encodeURIComponent(enemy.sprite) + ".png", "enemy-portrait", lazy));
   const element = elementNames[enemy.element] ?? enemy.element;
   if (element) tile.append(artwork("/elements/" + encodeURIComponent(element.toLowerCase()) + ".png", "cell-element", lazy));
   if (enemy.boss) tile.append(artwork("/orbital-lift/boss-crown.png", "cell-crown", lazy));
@@ -26,7 +27,26 @@ function addEnemyArt(tile, enemy, lazy = false) {
 function enemyChooser(onPick) {
   const dialog = $("enemy-picker"), gallery = $("enemy-choices");
   const search = $("enemy-search"), element = $("enemy-element");
-  let roster, renderedRoster;
+  const standard = $("enemy-standard"), experimental = $("enemy-experimental");
+  let roster, renderedRoster, selectedEnemy, showingExperiments;
+
+  function selectGroup(showExperiments) {
+    standard.setAttribute("aria-pressed", String(!showExperiments));
+    experimental.setAttribute("aria-pressed", String(showExperiments));
+    $("experimental-note").hidden = !showExperiments;
+    dialog.classList.toggle("experimental", showExperiments);
+    if (renderedRoster !== roster || showingExperiments !== showExperiments) {
+      showingExperiments = showExperiments;
+      buildGallery();
+    }
+    for (const card of gallery.children) {
+      card.setAttribute("aria-pressed", String(Number(card.dataset.id) === selectedEnemy));
+    }
+    resetFilters();
+  }
+
+  standard.onclick = () => selectGroup(false);
+  experimental.onclick = () => selectGroup(true);
 
   function resetFilters() {
     search.value = "";
@@ -53,6 +73,7 @@ function enemyChooser(onPick) {
     const elements = new Set();
     const cards = [];
     for (const enemy of roster) {
+      if (Boolean(enemy.experimental) !== showingExperiments) continue;
       const card = document.createElement("button");
       card.type = "button";
       card.className = "enemy-card";
@@ -90,16 +111,14 @@ function enemyChooser(onPick) {
     setRoster(enemies) { roster = enemies; },
     close() { if (dialog.open) dialog.close(); },
     open(floor, cell, enemy) {
-      if (renderedRoster !== roster) buildGallery();
+      selectedEnemy = enemy?.id;
+      $("enemy-groups").hidden = !roster.some(e => e.experimental);
       $("enemy-picker-title").textContent = enemy ? "Replace enemy" : "Add an enemy";
       $("enemy-picker-target").textContent = "Floor " + floor + " · Cell " + cell +
         (enemy ? " · " + enemy.name : "");
       $("board-move").hidden = $("board-remove").hidden = !enemy;
       $("board-edit-elite").hidden = !enemy?.elites?.length;
-      for (const card of gallery.children) {
-        card.setAttribute("aria-pressed", String(Number(card.dataset.id) === enemy?.id));
-      }
-      resetFilters();
+      selectGroup(Boolean(enemy?.experimental));
       dialog.showModal();
       if (matchMedia("(pointer: fine)").matches) search.focus();
     },

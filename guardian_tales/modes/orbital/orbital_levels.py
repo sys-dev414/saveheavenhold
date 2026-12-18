@@ -12,6 +12,7 @@ from guardian_tales.settlement.village import integer
 from .orbital import LAST_SELECTABLE_FLOOR
 from .orbital_armor import TABLES as ARMOR_TABLES
 from .orbital_armor import armor_updates
+from .orbital_experimental import add_variants
 
 SELECTION = "orbital_enemy_level.json"
 TABLE = "infinitytowerfloors"
@@ -128,7 +129,8 @@ def prepare(source, level, revision, boards="", colony_armor=None):
         if boards:
             from .orbital_boards import apply_overrides
 
-            apply_overrides(floors, json.loads(boards), tables, maximum)
+            selected = apply_overrides(floors, json.loads(boards), tables, maximum)
+            add_variants(tables, updates, selected)
         content = json.dumps(floors, ensure_ascii=False, separators=(",", ":"))
     updates[TABLE] = content
     checksum = digest(

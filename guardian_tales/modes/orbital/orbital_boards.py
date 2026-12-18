@@ -11,6 +11,7 @@ from guardian_tales.panel_common.labels import english_labels
 from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
+from . import orbital_experimental as experimental
 from . import orbital_levels as levels
 from .orbital import FORMATION_CELLS, LAST_SELECTABLE_FLOOR
 
@@ -22,15 +23,27 @@ def stock_units(floor):
     ]
 
 
-def roster(floors, tables):
+def roster(floors, tables, models=None):
     used = {unit["MonsterId"] for floor in floors for unit in floor["Monsters"]}
-    specs = {
-        spec["MonsterId"]: spec
-        for spec in json.loads(tables["infinitytowermonsters"][1])
-        if spec["MonsterId"] in used
-    }
+    entries = json.loads(tables["infinitytowermonsters"][1])
+    specs = {spec["MonsterId"]: spec for spec in entries if spec["MonsterId"] in used}
     if used != specs.keys():
         raise ValueError("The Orbital Lift monster catalog is incomplete.")
+
+    # Shadow Beast has a native Orbital entry but no stock floor in Global 3.58.
+    # Keep other unused rows out of both the picker and saved board validation.
+    shadow = [spec for spec in entries if spec["MonsterId"] == 193]
+    if (
+        193 not in used
+        and len(shadow) == 1
+        and shadow[0].get("Class") == "boss"
+        and shadow[0].get("SpecId") == 105330
+        and "monsters" in tables
+    ):
+        if models is None:
+            models = {row["Id"]: row for row in json.loads(tables["monsters"][1])}
+        if models.get(105330, {}).get("Name") == "it_boss_shadow_beast":
+            specs[193] = shadow[0]
     return specs
 
 
@@ -61,8 +74,8 @@ def elite_catalog(specs, tables):
 def catalog(source, directory):
     tables = source_tables(source)
     floors, maximum = levels.floor_data(tables)
-    specs = roster(floors, tables)
     models = {row["Id"]: row for row in json.loads(tables["monsters"][1])}
+    specs = roster(floors, tables, models)
     modifiers, allowed = elite_catalog(specs, tables)
     names = {
         enemy: models[spec["SpecId"]]["Name"].removeprefix("it_") for enemy, spec in specs.items()
@@ -70,10 +83,11 @@ def catalog(source, directory):
     labels = english_labels(
         ReferenceData(directory), hashlib.sha256(source).hexdigest(), set(names.values())
     )
-    choices = []
+    choices = list(experimental.available(tables, models).values())
     for enemy, spec in specs.items():
         model = models[spec["SpecId"]]
         name = names[enemy]
+        fallback = "Shadow Beast" if name == "boss_shadow_beast" else name.replace("_", " ").title()
         sprite = (
             (model.get("SpriteName") or {}).get("default")
             or (model.get("SpineAssetName") or {}).get("default")
@@ -82,7 +96,7 @@ def catalog(source, directory):
         choices.append(
             {
                 "id": enemy,
-                "name": labels.get(name) or name.replace("_", " ").title(),
+                "name": labels.get(name) or fallback,
                 "element": model.get("ElementalType"),
                 "boss": spec.get("Class") == "boss",
                 "elites": allowed[enemy],
@@ -110,6 +124,12 @@ def catalog(source, directory):
     }
 
 
+def choices_for(view, floor):
+    if floor >= experimental.FIRST_COLONY_FLOOR:
+        return view["enemies"]
+    return [enemy for enemy in view["enemies"] if not enemy.get("experimental")]
+
+
 def state(references, floor=1):
     source = references.read_bytes("static_data_get.bin")
     data = levels.settings(references)
@@ -118,7 +138,7 @@ def state(references, floor=1):
         "floor": view["floors"][floor],
         "custom": data["boards"].get(str(floor)),
         "modifiedFloors": sorted(map(int, data["boards"])),
-        "enemies": view["enemies"],
+        "enemies": choices_for(view, floor),
         "eliteNames": view["eliteNames"],
         "maxLevel": view["maxLevel"],
         "revision": data["revision"],
@@ -188,18 +208,27 @@ def native_unit(unit, original):
 def apply_overrides(floors, boards, tables, maximum):
     _, enemies = elite_catalog(roster(floors, tables), tables)
     by_floor = {str(row["Floor"]): row for row in floors if row["Floor"] <= LAST_SELECTABLE_FLOOR}
+    extra = None
+    selected = set()
     for key, board in boards.items():
         if key not in by_floor:
             raise ValueError("Invalid custom Orbital Lift floor.")
         row = by_floor[key]
-        validate_board(board, stock_units(row), enemies, maximum)
+        allowed = enemies
+        if row["Floor"] >= experimental.FIRST_COLONY_FLOOR and board is not None:
+            if extra is None:
+                extra = {i: e["elites"] for i, e in experimental.available(tables).items()}
+            allowed = enemies | extra
+        validate_board(board, stock_units(row), allowed, maximum)
         if board["level"] is not None:
             row["StandardLevel"] = board["level"] - 1
         if board["units"] is not None:
+            selected.update(u["enemy"] for u in board["units"] if u["enemy"] not in enemies)
             original = {unit["Position"]: unit for unit in row["Monsters"]}
             row["Monsters"] = [native_unit(unit, original) for unit in board["units"]]
             if row["Monsters"] and row["FloorType"] == "RecordRoom":
                 row["FloorType"] = "Normal"
+    return selected
 
 
 def apply(references, body):
@@ -219,12 +248,17 @@ def apply(references, body):
         if board is not None:
             view = catalog(source, references.directory)
             stock = view["floors"][floor]["units"]
+            choices = choices_for(view, floor)
             validate_board(
                 board,
                 stock,
-                {enemy["id"]: enemy["elites"] for enemy in view["enemies"]},
+                {enemy["id"]: enemy["elites"] for enemy in choices},
                 view["maxLevel"],
             )
+            experiments = {e["id"] for e in choices if e.get("experimental")}
+            if any(u["enemy"] in experiments for u in board["units"] or []):
+                # Remember to refresh cached monster tables even after the last removal.
+                data.setdefault("colonyArmor", False)
             if board["units"] == stock:
                 board = {**board, "units": None}
             if board == {"level": None, "units": None}:

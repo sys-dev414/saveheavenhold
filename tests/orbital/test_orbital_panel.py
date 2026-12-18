@@ -257,6 +257,219 @@ class OrbitalPanelTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), source)
         self.assertEqual(self.profile(), self.original)
 
+    def test_experimental_bosses_are_colony_only_and_restore_the_native_tables(self):
+        models = [
+            {"Id": 10, "Name": "it_stock"},
+            {"Id": 101851, "Name": "boss_nine_tailed_fox_guild_jp", "DefaultWeapon2": 9090214},
+            {"Id": 103472, "Name": "boss_sandmonster_guild_conquest_jp", "DefaultWeapon2": 9090214},
+            {"Id": 101029, "Name": "rinshop_boss_demon", "DefaultWeapon2": 9090214},
+            {"Id": 100088, "Name": "boss_invader", "DefaultWeapon2": 9090214},
+            {"Id": 102625, "Name": "exp_salamandra_fire_fury", "DefaultWeapon2": 9090214},
+            {"Id": 103479, "Name": "boss_mech_guild_fury_conquest_jp", "DefaultWeapon2": 9090214},
+            {"Id": 103467, "Name": "erina_guild_conquest_jp", "DefaultWeapon2": 9090214},
+            {"Id": 100675, "Name": "boss_nightmare_graboid", "DefaultWeapon2": 9090294},
+            {"Id": 101841, "Name": "boss_sapa_guild_jp", "DefaultWeapon2": 9090214},
+            {
+                "Id": 103476,
+                "Name": "boss_minotaurs_guild_fury_conquest_jp",
+                "DefaultWeapon2": 9090214,
+            },
+            {
+                "Id": 100560,
+                "Name": "bad_fairy_tower",
+                "VisualName": "boss_evil_fairy",
+                "DefaultWeapon2": 9090214,
+            },
+            {
+                "Id": 103482,
+                "Name": "boss_admiral_guild_conquest_jp",
+                "VisualName": None,
+                "DefaultWeapon2": 9090214,
+            },
+            {"Id": 103480, "Name": "boss_portrait_guild_conquest_jp", "DefaultWeapon2": 9090214},
+            {"Id": 103473, "Name": "boss_harvester_guild_conquest_jp", "DefaultWeapon2": 9090214},
+            {"Id": 103484, "Name": "conquest_boss_redhood_jp", "DefaultWeapon2": 9090214},
+            {"Id": 104089, "Name": "et_boss_darkmagician", "DefaultWeapon2": 9090214},
+            {"Id": 101399, "Name": "coop_boss_robot_knight.none", "DefaultWeapon2": 9090214},
+            {"Id": 101991, "Name": "boss_invader_director_a_jp", "DefaultWeapon2": 9090294},
+            {"Id": 102350, "Name": "ds_boss_captain", "DefaultWeapon2": 9090214},
+            {"Id": 103691, "Name": "coop_boss_dai_hyunckel_jp", "DefaultWeapon2": 9090214},
+            {"Id": 100114, "Name": "sapa_executive_female_3", "DefaultWeapon2": 9090294},
+            {"Id": 100111, "Name": "sapa_executive_male_2", "DefaultWeapon2": 9090214},
+            {
+                "Id": 851307,
+                "Name": "guild_war_defense_super_invader_tutorial",
+                "DefaultWeapon2": 9090294,
+                "ElementalType": "Nebula",
+            },
+            {
+                "Id": 103012,
+                "Name": "qs_boss_test",
+                "DefaultWeapon2": 9090214,
+                "Class": "monster_boss_priscilla_p2",
+            },
+            {"Id": 101063, "Name": "future2_android_bunny_battle", "DefaultWeapon2": 9090214},
+            {"Id": 103515, "Name": "boss_exp_frostqueen", "DefaultWeapon2": 9090214},
+            {"Id": 104147, "Name": "boss_exp_inquisitor_weak", "DefaultWeapon2": 9090214},
+            {"Id": 103295, "Name": "boss_exp_ungoliant", "DefaultWeapon2": 9090214},
+            {"Id": 110820, "Name": "boss_carmen_cafe", "DefaultWeapon2": 9090214},
+            {"Id": 101913, "Name": "boss_phibrizzo_2", "DefaultWeapon2": 9090214},
+            {"Id": 103692, "Name": "coop_boss_dai_chouma_jp", "DefaultWeapon2": 9090214},
+            {"Id": 104483, "Name": "boss_fakeknight_twohand_m", "DefaultWeapon2": 9090214},
+            {"Id": 100084, "Name": "boss_banshee", "DefaultWeapon2": 9090214},
+            {"Id": 100082, "Name": "boss_madmaxx", "DefaultWeapon2": 9090214},
+            {"Id": 100273, "Name": "boss_madmaxx_tank", "DefaultWeapon2": 9090214},
+            {"Id": 104095, "Name": "et_whitetiger", "DefaultWeapon2": 9090214},
+            {
+                "Id": 105019,
+                "Name": "nightmare_qc_boss_boss_kaden_ai_rift_challenge",
+                "DefaultWeapon2": 9090214,
+            },
+            {"Id": 100039, "Name": "beanpole_icelady", "DefaultWeapon2": 9090214},
+            {"Id": 100737, "Name": "monster_eight_tail_liveevent", "DefaultWeapon2": 9090294},
+            {"Id": 900022, "Name": "rc_1_boss_mercenary", "DefaultWeapon2": 9090294},
+            {"Id": 100930, "Name": "guardian_wolf", "DefaultWeapon2": 9090214},
+            {"Id": 101586, "Name": "boss_fakeguardian_bow_m", "DefaultWeapon2": 9090214},
+        ]
+        floors = [
+            dict(
+                Floor=f,
+                FloorType="Normal",
+                StandardLevel=99,
+                Monsters=[dict(MonsterId=1, Position=1)],
+            )
+            for f in range(1, 1502)
+        ]
+        texts = {
+            "items": json.dumps(
+                [
+                    dict(Id=9090214, Defense=20, LevelScale=True, StatGrowthRate=1.02),
+                    dict(Id=9094254, Defense=20, LevelScale=True, StatGrowthRate=1.005),
+                    dict(Id=9090294, Defense=10, LevelScale=True, StatGrowthRate=1.02),
+                    dict(Id=9094614, Defense=10, LevelScale=True, StatGrowthRate=1.005),
+                ]
+            ),
+            "monsters": json.dumps(models),
+            "monsters-bin": pack_rows([(m["Id"], m["Id"], json.dumps(m).encode()) for m in models]),
+            "infinitytowermonsters": json.dumps([dict(MonsterId=1, SpecId=10)]),
+            "infinitytowerfloors": json.dumps(floors),
+            "exps2": json.dumps({"LevelExps": list(range(100))}),
+            "__checksum__": "stock",
+        }
+        source = compress(
+            "".join(
+                f"{k}\n{v}\n7\n{digest(record_bytes(k, v))}\n" for k, v in texts.items()
+            ).encode()
+        )
+        path = self.root / "static_data_get.bin"
+        path.write_bytes(source)
+        conn = self.enterContext(closing(sqlite3.connect(":memory:")))
+        session = BootstrapSession(GuestStore(conn, self.root))
+
+        def served():
+            response = session.handle(packet_request("/static-data/get", {}))
+            return records(decode(response.body))[1]
+
+        def save(floor, revision, enemies):
+            units = [dict(position=i, enemy=e) for i, e in enumerate(enemies, 1)]
+            board = dict(level=None, units=units) if units else None
+            self.api(dict(floor=floor, revision=revision, board=board), "/boards")
+
+        self.assertEqual([e["id"] for e in self.api(suffix="/boards/1000")["enemies"]], [1])
+        choices = self.api(suffix="/boards/1001")["enemies"]
+        self.assertEqual(
+            {e["id"]: e["name"] for e in choices if e.get("experimental")},
+            {
+                195: "Garam",
+                196: "Sandmonster",
+                197: "Ancient Demon",
+                198: "Invader Commander (Colony)",
+                199: "Salamandra",
+                200: "Mad Panda Trio (Fury)",
+                201: "Cyborg Erina",
+                202: "Desert Bull Worm",
+                203: "Viper Clan Leader (Raid)",
+                204: "Minotaur (Fury)",
+                205: "Evil Fairy",
+                206: "Admiral Marina",
+                207: "Boss Portrait",
+                208: "Harvester (Conquest)",
+                209: "Red Hood",
+                210: "Dark Magician",
+                211: "Empire Knight",
+                212: "Invader Director",
+                213: "Valencia",
+                214: "Hyunckel",
+                215: "Viper Clan Executive (F)",
+                216: "Viper Clan Executive (M)",
+                217: "Super Invader",
+                218: "Jerry Little Volt",
+                219: "Bunny Girl Android",
+                220: "Frost Queen",
+                221: "District Chief Herod",
+                222: "Rampaging Goliath",
+                223: "Carmen",
+                224: "Hellmaster Fibrizo",
+                225: "Superior Weapon",
+                226: "Fake Knight (2H)",
+                227: "Banshee Flamel",
+                228: "Madmaxx",
+                229: "Cultist Priest",
+                230: "White Tiger",
+                231: "Kaden AI",
+                232: "Ice Lady",
+                233: "Nari",
+                234: "Warlord Mercenary Orca",
+                235: "Guardian Wolf",
+                236: "Fake Guardian (Bow)",
+            },
+        )
+        with self.assertRaises(HTTPError) as rejected:
+            save(1000, 0, [195])
+        self.assertEqual(rejected.exception.code, 400)
+        rejected.exception.close()
+        with patch(
+            "guardian_tales.modes.guild.raid_custom.binary_name_hash",
+            side_effect=lambda n: next(
+                row["Id"] + 100 for row in models if row["Name"] + "_orbital" == n
+            ),
+        ):
+            save(1001, 0, [*range(195, 210), 195])
+            # Exercise the entire roster across three floors, with a shared boss.
+            save(1500, 1, [196, *range(210, 223)])
+            save(1200, 2, list(range(223, 237)))
+            active = served()
+            save(1001, 3, [])
+            remaining = served()
+            save(1500, 4, [])
+            save(1200, 5, [])
+        self.assertFalse(self.api(suffix="/enemy-level")["colonyArmor"])
+        self.assertEqual(json.loads(active["monsters"][1])[: len(models)], models)
+        roster = json.loads(active["infinitytowermonsters"][1])
+        self.assertEqual([r["MonsterId"] for r in roster], [1, *range(195, 237)])
+        binary = {i: json.loads(raw) for i, _, raw in binary_rows(active["monsters-bin"][1])}
+        for entry, model in zip(roster[1:], models[1:]):
+            self.assertEqual(binary[model["Id"]], model)
+            self.assertEqual(
+                binary[entry["SpecId"]],
+                dict(
+                    model,
+                    Id=entry["SpecId"],
+                    Name=model["Name"] + "_orbital",
+                    VisualName=model.get("VisualName") or model["Name"],
+                    DefaultWeapon2=9094614 if model["DefaultWeapon2"] == 9090294 else 9094254,
+                ),
+            )
+        self.assertEqual(
+            [r["MonsterId"] for r in json.loads(remaining["infinitytowermonsters"][1])],
+            [1, 196, *range(210, 237)],
+        )
+        restored = served()
+        for name in ("monsters", "monsters-bin", "infinitytowermonsters", "infinitytowerfloors"):
+            self.assertEqual(restored[name][1:], (texts[name], 13))
+        self.assertEqual(path.read_bytes(), source)
+        self.assertEqual(self.profile(), self.original)
+
     def test_custom_boards_persist_and_restore_independently_over_global_levels(self):
         stock = [
             {"Position": 4, "MonsterId": 10, "Options": [{"OptionId": 15, "Level": 2}]},
@@ -279,8 +492,17 @@ class OrbitalPanelTests(unittest.TestCase):
                 {"MonsterId": 10, "SpecId": 10, "Class": "boss", "AvailableEliteOption": [15, 18]},
                 {"MonsterId": 11, "SpecId": 11},
                 {"MonsterId": 12, "SpecId": 12},
+                {"MonsterId": 193, "SpecId": 105330, "Class": "boss", "AvailableEliteOption": [15]},
             ],
-            "monsters": [{"Id": i, "Name": f"it_foe_{i}"} for i in (10, 11, 12)],
+            "monsters": [
+                *[{"Id": i, "Name": f"it_foe_{i}"} for i in (10, 11, 12)],
+                {
+                    "Id": 105330,
+                    "Name": "it_boss_shadow_beast",
+                    "ElementalType": "Ice",
+                    "SpineAssetName": {"default": "boss_shadow_beast"},
+                },
+            ],
             "options": [{"Id": 15, "Name": "elite_mortar"}, {"Id": 18, "Name": "elite_stat_up"}],
             "__checksum__": "stock",
         }
@@ -314,10 +536,23 @@ class OrbitalPanelTests(unittest.TestCase):
         )
         self.assertEqual(self.profile(), self.original)
         self.assertEqual(view["floor"]["type"], "Normal")
-        self.assertEqual({e["id"] for e in view["enemies"]}, {10, 11})
-        self.assertEqual([e["id"] for e in view["enemies"] if e["boss"]], [10])
+        enemies = {e["id"]: e for e in view["enemies"]}
+        self.assertEqual(set(enemies), {10, 11, 193})
+        self.assertEqual({i for i, e in enemies.items() if e["boss"]}, {10, 193})
         self.assertEqual(view["floor"]["originalElites"], {"4": 15})
-        self.assertEqual({e["id"]: e["elites"] for e in view["enemies"]}, {10: [15, 18], 11: []})
+        self.assertEqual(enemies[10]["elites"], [15, 18])
+        self.assertEqual(enemies[11]["elites"], [])
+        self.assertEqual(
+            enemies[193],
+            dict(
+                id=193,
+                name="Shadow Beast",
+                boss=True,
+                element="Ice",
+                sprite="boss_shadow_beast",
+                elites=[15],
+            ),
+        )
         # Preserve settings from installations that predate custom boards.
         (self.root / SELECTION).write_text(json.dumps({"revision": 1, "level": 100}))
         self.assertEqual(self.api(suffix="/boards")["modifiedFloors"], [])
@@ -332,6 +567,7 @@ class OrbitalPanelTests(unittest.TestCase):
             [units[0], units[0]],
             [{"position": 21, "enemy": 10}],
             [{"position": 1, "enemy": 12}],
+            [{"position": 1, "enemy": 193, "elite": 18}],
             [{"position": 1, "enemy": 10, "origin": 3}],
             [{"position": True, "enemy": 10}],
             [{"position": 1, "enemy": 10, "Options": []}],
@@ -391,6 +627,13 @@ class OrbitalPanelTests(unittest.TestCase):
             {"Position": 1, "MonsterId": 10, "Options": [{"OptionId": 18, "Level": 1}]},
         )
         choose(1, 11, None)
+        shadow = {"position": 3, "enemy": 193, "elite": 15}
+        choose(75, 12, {"units": [view["floor"]["units"][0], shadow], "level": None})
+        expected = {"Position": 3, "MonsterId": 193, "Options": [{"OptionId": 15, "Level": 1}]}
+        self.assertEqual(
+            served(), floors[:74] + [dict(floors[74], Monsters=[stock[0], expected])] + floors[75:]
+        )
+        choose(75, 13, None)
         self.assertEqual(self.api(suffix="/boards")["modifiedFloors"], [])
         self.assertEqual(served(), floors)
         self.assertEqual(path.read_bytes(), source)

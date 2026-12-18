@@ -130,6 +130,11 @@
       <div><p id="enemy-picker-target"></p><h2 id="enemy-picker-title" tabindex="-1" autofocus>Choose an enemy</h2></div>
       <button id="picker-close" type="button" aria-label="Close enemy picker">×</button>
     </header>
+    <div id="enemy-groups" role="group" aria-label="Enemy roster" hidden>
+      <button type="button" id="enemy-standard" aria-pressed="true">Orbital Lift</button>
+      <button type="button" id="enemy-experimental" aria-pressed="false">Experimental</button>
+    </div>
+    <p id="experimental-note" hidden><strong>Experimental</strong> · Armor grows by 0.5% per level. Some bosses may fail to spawn or attack, or prevent the fight from ending. Use <b>Restore original floor</b> to reset the board.</p>
     <div class="picker-filters">
       <input type="search" id="enemy-search" autocomplete="off" placeholder="Search by name or ID" aria-label="Search enemies by name or ID">
       <select id="enemy-element" aria-label="Filter by element"></select>

@@ -98,6 +98,26 @@ main { max-width: 1240px; }
 .picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--heading); }
 #enemy-picker-title { margin-top: 3px; font-size: 1.25rem; }
 #picker-close { line-height: 1; font-size: 1.3rem; }
+#enemy-groups { display: flex; flex: none; gap: 6px; padding: 10px var(--inset) 0; }
+#enemy-groups[hidden] { display: none; }
+#enemy-groups button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #44392a; }
+#experimental-note { margin: 10px var(--inset) 0; border-left: 3px solid var(--gold); padding: 8px 12px; background: #44392a; color: #fff1d7; line-height: 1.4; font-size: .88rem; }
+#experimental-note strong { color: var(--gold); }
+#enemy-picker.experimental { height: fit-content; max-height: 89dvh; width: min(800px, 96vw); }
+#enemy-picker.experimental #enemy-choices { flex: 0 1 auto; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#enemy-picker.experimental .picker-filters { grid-template-columns: minmax(0, 1fr) minmax(135px, 30%); }
+#enemy-picker.experimental .enemy-card { aspect-ratio: 1; background: radial-gradient(ellipse at 50% 42%, #435c84, #192941 85%); border-color: #537197; }
+#enemy-picker.experimental .enemy-card:hover { border-color: var(--ice); }
+#enemy-picker.experimental .enemy-portrait { height: 61%; top: 7%; }
+#enemy-picker.experimental .enemy-card strong { bottom: 5%; left: 5%; font-size: clamp(.75rem, 1.6vw, .81rem); -webkit-line-clamp: 3; }
+@media (max-width: 740px) {
+  #enemy-picker.experimental #enemy-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  #enemy-picker.experimental #enemy-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #enemy-picker.experimental { width: min(460px, 96vw); }
+}
+#enemy-picker.experimental .card-id { top: 5%; right: 6%; font-size: .8rem; }
 .picker-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 28%); gap: 8px; }
 #enemy-choices { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); align-content: start; gap: 8px; min-height: 0; padding: 6px var(--inset) 14px; overflow-y: auto; overscroll-behavior: contain; }
 .enemy-card {
