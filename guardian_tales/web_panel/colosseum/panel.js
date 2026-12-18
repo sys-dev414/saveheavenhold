@@ -1,0 +1,330 @@
+import { $, feedback } from "/panel.js";
+
+const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
+const types = { Orb1: "orb", Orb2: "orb", Accessory: "accessory", Merch: "merch", Relic: "relic" };
+const roles = { projectile: "ranged", tanker: "tank", supporter: "support", melee: "warrior" };
+const heroes = new Map(), items = new Map();
+let data, draft, source, selected, dirty, busy, picker;
+const savedId = () => source?.startsWith("s:") ? source.slice(2) : null;
+const teamById = id => data.teams.find(t => t.id === id);
+const memberAt = pos => draft.positions.indexOf(pos);
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function button(label, cls, action, title = label) {
+  const b = el("button", cls, label);
+  b.onclick = action;
+  b.title = title;
+  b.setAttribute("aria-label", title);
+  return b;
+}
+
+function image(src, cls, fallback) {
+  const img = el("img", cls);
+  img.alt = "";
+  img.onerror = () => {
+    if (fallback) { img.src = fallback; fallback = null; }
+    else img.remove();
+  };
+  img.src = src;
+  return img;
+}
+
+function sprite(h) {
+  return image(h.sprite || "/hero-face/" + h.spec + ".png", "sprite", h.spriteFallback || "/hero-face/" + h.spec + ".png");
+}
+
+async function request(body) {
+  const resp = await fetch("/api/colosseum", body ? {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({...body, version: data.version})
+  } : {cache:"no-store"});
+  const result = await resp.json();
+  if (!resp.ok) throw new Error(result.error || "Could not load Colosseum.");
+  return result;
+}
+
+function mark() {
+  dirty = true;
+  $("status").textContent = "Unsaved changes";
+  $("save").disabled = !draft.members.length || !draft.name.trim();
+  $("duplicate").disabled = $("save").disabled;
+}
+
+function load(value) {
+  source = value;
+  const preset = savedId() ? teamById(savedId()) : data.presets.find(p => "p:" + p.id === value);
+  draft = {
+    name: preset?.name || "New defense", positions: [...(preset?.positions || [])],
+    members: (preset?.members || []).map(m => {
+      const row = {Id:m.Id};
+      for (const k in fields) if (m[k]) row[k] = m[k];
+      return row;
+    }),
+    maxAccessories: preset?.maxAccessories ?? true, maxWeapons: preset?.maxWeapons ?? false
+  };
+  selected = null;
+  dirty = false;
+  $("name").value = draft.name;
+  for (const key of ["maxAccessories","maxWeapons"]) $(key).checked = draft[key];
+  $("save").textContent = savedId() ? "Save changes" : "Save defense";
+  $("delete").hidden = $("duplicate").hidden = !savedId();
+  $("status").textContent = savedId() ? "Saved defense" : "New defense";
+  $("source").value = source;
+  feedback(preset?.available === false ? "This team has missing heroes or gear. Replace them before assigning it." : "", true);
+  render();
+}
+
+function teamLabel(t) {
+  const same = data.teams.filter(row => row.name === t.name);
+  const suffix = same.length > 1 ? " (" + (same.indexOf(t)+1) + ")" : "";
+  return t.name + suffix + (t.available ? "" : " · Needs repair");
+}
+
+function library() {
+  const list = $("source");
+  list.replaceChildren(new Option("Empty team", "new"));
+  const saved = el("optgroup"), game = el("optgroup");
+  saved.label = "Saved defenses";
+  game.label = "In-game teams";
+  for (const t of data.teams) saved.append(new Option(teamLabel(t), "s:" + t.id));
+  for (const p of data.presets) {
+    const leader = heroes.get(p.members[0]?.Id)?.name || "Unknown";
+    const name = p.id ? "#" + p.id + " · " + (p.name || "Preset") : "My defense";
+    game.append(new Option(name + " · " + leader, "p:" + p.id));
+  }
+  list.append(saved,game);
+  list.value = source;
+  const first = data.slots.map(teamById).find(t => t?.available);
+  $("live").textContent = first ? "Custom practice active" : "Default practice";
+  $("reset").disabled = !data.slots.some(Boolean);
+  $("slots").replaceChildren(...data.slots.map((id,i) => {
+    const label = el("label", "", "0" + (i+1));
+    const select = el("select");
+    select.setAttribute("aria-label", "Opponent " + (i+1));
+    select.add(new Option(first ? "Auto · " + first.name : "Default defense", ""));
+    for (const t of data.teams) {
+      const option = new Option(teamLabel(t), t.id);
+      option.disabled = !t.available;
+      select.add(option);
+    }
+    select.value = id || "";
+    select.onchange = () => write({action:"assign", slot:i, id:select.value || null}, "Opponent updated. Press Refresh in Colosseum.");
+    label.append(select);
+    return label;
+  }));
+}
+
+async function write(body,message) {
+  if (busy) return;
+  busy = $("practice").disabled = $("source").disabled = true;
+  try {
+    const result = await request(body);
+    Object.assign(data,result);
+    library();
+    if (body.action === "save") load("s:" + result.id);
+    if (body.action === "delete") load("new");
+    feedback(message);
+  } catch (e) {
+    library();
+    feedback(e.message,true);
+  } finally {
+    busy = $("practice").disabled = $("source").disabled = false;
+  }
+}
+
+function move(from,to) {
+  selected = null;
+  const a = memberAt(from), b = memberAt(to);
+  if (a !== -1 && from !== to) {
+    draft.positions[a] = to;
+    if (b !== -1) draft.positions[b] = from;
+    mark();
+  }
+  board();
+  $("grid").querySelector('[data-cell="' + to + '"]').focus({preventScroll:true});
+}
+
+function board() {
+  const cells = [];
+  // The opponent faces left. Each row mirrors the player's four positions.
+  for (let i=0; i<20; i++) {
+    const pos = i - 2*(i%4) + 4, idx = memberAt(pos);
+    const h = heroes.get(draft.members[idx]?.Id);
+    const label = "Cell " + pos + (h ? " · " + h.name : "");
+    const cell = button("", idx >= 0 ? "filled" : "", () => {
+      if (selected !== null) return move(selected,pos);
+      if (idx === -1) {
+        if (draft.members.length < 4) choose(draft.members.length,null,pos);
+        return;
+      }
+      selected = pos;
+      cell.setAttribute("aria-pressed","true");
+      $("move").textContent = "Choose a destination or click again to cancel.";
+    },label);
+    cell.dataset.cell = pos;
+    cell.setAttribute("aria-pressed",String(pos === selected));
+    if (h) {
+      cell.append(sprite(h));
+      if (idx === 0) cell.append(image("/orbital-lift/boss-crown.png","crown"));
+      if (h.element) cell.append(image("/elements/" + h.element.toLowerCase() + ".png","element"));
+      if (roles[h.role]) cell.append(image("/type-icon/" + roles[h.role] + ".png","role"));
+    } else cell.append(image("/orbital-lift/empty-cell.png","empty"));
+    cell.draggable = idx !== -1;
+    cell.ondragstart = e => { e.dataTransfer.setData("text/plain", String(pos)); };
+    cell.ondragover = e => { e.preventDefault(); cell.classList.add("over"); };
+    cell.ondragleave = () => cell.classList.remove("over");
+    cell.ondrop = e => { e.preventDefault(); move(Number(e.dataTransfer.getData("text/plain")),pos); };
+    cells.push(cell);
+  }
+  $("grid").replaceChildren(...cells);
+  $("move").textContent = "Drag a hero or select two cells to move or swap.";
+}
+
+function accepted(h,m,key) {
+  if (!h) return [];
+  if (key === "Weapon1") return h.weapons;
+  if (key === "Weapon2") return h.shields.includes(items.get(m.Weapon1)?.kind) ? ["shield"] : [];
+  return [types[key]];
+}
+
+function change() {
+  selected = null;
+  $("picker").close();
+  mark();
+  render();
+}
+
+function description(item) {
+  return [item.name, item.stars + "★", "#" + item.id, item.detail].filter(Boolean).join(" · ");
+}
+
+function render() {
+  board();
+  $("members").replaceChildren();
+  $("banner-party").replaceChildren();
+  $("save").disabled = !draft.members.length || !draft.name.trim();
+  $("duplicate").disabled = $("save").disabled;
+  for (let i=0; i<4; i++) {
+    const row = el("div","row"), m = draft.members[i];
+    $("members").append(row);
+    if (!m) {
+      row.append(button("+ Add hero","add",()=>choose(draft.members.length)));
+      continue;
+    }
+    const h = heroes.get(m.Id);
+    const hero = button("", "hero", () => choose(i), "Replace " + (h?.name || "missing hero"));
+    if (h) {
+      $("banner-party").append(sprite(h));
+      hero.append(image("/hero-face/" + h.spec + ".png","",h.sprite));
+    }
+    const caption = el("div","",h?.name || "Missing hero");
+    caption.append(el("span","", (i ? "" : "Leader · ") + "Lv. " + (h?.level ?? "–")));
+    hero.append(caption);
+    row.append(hero);
+    for (const [k,label] of Object.entries(fields)) {
+      const item = items.get(m[k]);
+      const slot = button(item ? "" : m[k] ? "Missing" : label, item ? "item gear" : "item", () => choose(i,k),
+        label + (item ? " · " + description(item) : ""));
+      slot.dataset.field = k;
+      slot.disabled = !m[k] && !accepted(h,m,k).length;
+      if (item) {
+        slot.append(image("/icon/" + item.spec + ".png"));
+        slot.dataset.stars = item.stars;
+      }
+      row.append(slot);
+    }
+    const tools = el("div","tools");
+    if (i) tools.append(button("♛","lead",()=>{
+      for (const a of [draft.members,draft.positions]) [a[0],a[i]]=[a[i],a[0]];
+      change();
+    },"Make leader"));
+    tools.append(button("×","remove",()=>{ draft.members.splice(i,1); draft.positions.splice(i,1); change(); },"Remove from team"));
+    row.append(tools);
+  }
+}
+
+function choose(i,key=null,pos=null) {
+  const m = draft.members[i], h = heroes.get(m?.Id);
+  const taken = new Set(draft.members.flatMap(row=>key ? Object.keys(fields).map(k=>row[k]) : [row.Id]));
+  const current = key ? m[key] : m?.Id;
+  const choices = key ? [...items.values()].filter(it=>accepted(h,m,key).includes(it.kind)) : [...heroes.values()];
+  picker = choices.filter(it=>it.id===current || !taken.has(it.id)).map(it=>({
+    it, info:key ? description(it) : [it.name,it.element,"Lv. "+it.level,it.form,"#"+it.spec].filter(Boolean).join(" · ")
+  }));
+  $("pick-title").textContent = key ? (h?.name || "Missing hero") + " · " + fields[key] : m ? "Replace hero" : "Add hero";
+  $("search").value = "";
+  $("clear").hidden = !key || !current;
+  $("clear").onclick = () => pick(null);
+  function pick(id) {
+    if (key) {
+      if (id) m[key] = id; else delete m[key];
+      if (key === "Weapon1" && !accepted(h,m,"Weapon2").length) delete m.Weapon2;
+    } else if (current !== id) {
+      const next = heroes.get(id);
+      const member = {...m,Id:id};
+      for (const k in fields) {
+        if (!accepted(next,member,k).includes(items.get(member[k])?.kind)) delete member[k];
+      }
+      draft.members[i] = member;
+      if (!m) draft.positions.push(pos || [12,3,19,9,...Array.from({length:20},(_,j)=>j+1)].find(n=>memberAt(n)===-1));
+    }
+    change();
+  }
+  function filter() {
+    const q = $("search").value.trim().toLowerCase();
+    const list = $("choices");
+    list.replaceChildren();
+    for (const {it,info} of picker) {
+      if (!info.toLowerCase().includes(q)) continue;
+      const b = button("", "", ()=>pick(it.id),info);
+      const img = image(key ? "/icon/" + it.spec + ".png" : "/hero-face/" + it.spec + ".png","",it.sprite);
+      img.loading = "lazy";
+      const text = el("div","",it.name);
+      text.append(el("small","",info.slice(it.name.length+3)));
+      b.append(img,text);
+      b.setAttribute("aria-pressed",String(current===it.id));
+      list.append(b);
+    }
+    if (!list.children.length) list.append(el("p","","No compatible matches."));
+    list.scrollTop = 0;
+  }
+  $("search").oninput = filter;
+  filter();
+  $("picker").showModal();
+  $("search").focus();
+}
+
+$("source").onchange = e => {
+  if (dirty && !confirm("Discard unsaved changes to this defense?")) e.target.value = source;
+  else load(e.target.value);
+};
+$("close").onclick = () => $("picker").close();
+$("name").oninput = e => { draft.name = e.target.value; mark(); };
+for (const k of ["maxAccessories","maxWeapons"]) $(k).onchange = e => { draft[k]=e.target.checked; mark(); };
+function save(id) {
+  if (!draft.name.trim() || !draft.members.length) return;
+  const active = id && data.slots.includes(id);
+  write({action:"save",id,draft},active ? "Defense updated. Press Refresh in Colosseum." : "Defense saved. Choose it in a practice slot below.");
+}
+$("save").onclick = () => save(savedId());
+$("duplicate").onclick = () => save(null);
+$("delete").onclick = () => {
+  if (confirm("Delete this saved defense and remove it from all practice slots?")) write({action:"delete",id:savedId()},"Defense deleted.");
+};
+$("reset").onclick = () => write({action:"reset"},"Custom opponents disabled. Refresh in Colosseum to return to your usual defense.");
+request().then(result=>{
+  data = result;
+  for (const h of data.heroes) heroes.set(h.id,h);
+  for (const item of data.items) items.set(item.id,item);
+  library();
+  const first = data.slots.map(teamById).find(t=>t?.available) || data.teams[0];
+  const preset = data.presets.find(p=>p.id===0) || data.presets.find(p=>p.id===data.selected) || data.presets[0];
+  load(first ? "s:"+first.id : preset ? "p:"+preset.id : "new");
+  $("practice").disabled = $("source").disabled = false;
+}).catch(e=>feedback(e.message,true));

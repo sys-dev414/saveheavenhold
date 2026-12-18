@@ -75,6 +75,7 @@ Open **Game modes** in the launcher’s web panel, the standalone dashboard or t
 | **Expedition** | Enable Solo Expedition practice from the tab header. Pan and zoom the ten-district map, then select a stage to edit its enemy level or apply one level to every stage. |
 | **[Towers](docs/dashboard.md#towers)** | Browse Normal, Heavenhold, all six Towers of Horizon and Hero Towers. Preview rewards and set or restore enemy levels for one floor or an entire tower (1–180). |
 | **Orbital Lift** | Browse the ascending Tetis shaft (1–1,000) and descending Colony shaft (1,001–1,500). Select a cabin to load its enemy board. Edit formations, enemy levels and eligible elite modifiers, or set the next playable floor. |
+| **Colosseum** | Build practice defenses from owned heroes and gear, move defenders on a 4 by 5 board and assign up to three saved opponents. [Practice setup](docs/dashboard.md#colosseum) |
 | **Tetis** | Edit cleared floors across the three chapters. Manage Guardian Tactic training and specialties in seasons 2 and 3, along with the spell and artifact loadout. |
 
 **In-game presets.** The source build supports six shared teams across all towers. Orbital Lift has its own slots. Solo Expedition lets you rearrange the three parties inside a preset with **Change Order**. [Preset controls](docs/dashboard.md#in-game-presets)

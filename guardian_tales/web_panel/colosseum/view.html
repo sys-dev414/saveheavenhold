@@ -1,0 +1,49 @@
+<main class="colo">
+  <section class="banner">
+    <div class="banner-copy">
+      <span class="season-status">Practice arena</span>
+      <h1>Colosseum</h1>
+    </div>
+    <div id="banner-party" aria-hidden="true"></div>
+    <div class="source">
+      <label for="source" class="label">Load a preset or saved defense</label>
+      <select id="source" disabled><option>Loading teams…</option></select>
+    </div>
+  </section>
+  <div id="feedback" role="status" hidden></div>
+  <fieldset id="practice" disabled>
+    <div class="formation">
+      <section class="surface board">
+        <header class="panel-heading"><img src="/orbital-lift/boss-crown.png" alt=""><h2>Rival positions</h2><span class="side">Front on left</span></header>
+        <div id="grid" role="group" aria-label="Rival formation"></div>
+        <p id="move" aria-live="polite">Drag a hero or select two cells to move or swap.</p>
+      </section>
+      <section class="surface squad">
+        <header class="panel-heading"><span class="section-icon stack"></span><h2>Defense team</h2><span id="status"></span></header>
+        <div id="members"></div>
+        <div class="boost">
+          <label><input id="maxAccessories" type="checkbox">Max accessories</label>
+          <label><input id="maxWeapons" type="checkbox">Max weapons &amp; shields</label>
+          <p>Raises levels, limit breaks and supported rolls on rival copies only. Engravings stay as owned.</p>
+        </div>
+        <div class="edit">
+          <label for="name" class="sr">Defense name</label>
+          <input id="name" maxlength="32" placeholder="Defense name" autocomplete="off">
+          <button id="delete" hidden>Delete</button>
+          <button id="duplicate" hidden>Save as new</button>
+          <button class="primary-action" id="save">Save defense</button>
+        </div>
+      </section>
+    </div>
+    <section class="surface lobby">
+      <header class="panel-heading"><span class="section-icon sliders"></span><h2>Practice opponents</h2><span id="live"></span><button id="reset">Use my defense</button></header>
+      <div id="slots"></div>
+      <p>Assign a saved defense, then press <b>Refresh</b> in Colosseum. Empty slots repeat the first active rival. Your attack team stays in-game.</p>
+    </section>
+  </fieldset>
+  <dialog id="picker" aria-labelledby="pick-title">
+    <header class="panel-heading"><h2 id="pick-title"></h2><button id="close" aria-label="Close">×</button></header>
+    <div class="filter"><input type="search" id="search" placeholder="Search by name, bonus or ID" aria-label="Search"><button id="clear">Unequip</button></div>
+    <div id="choices"></div>
+  </dialog>
+</main>

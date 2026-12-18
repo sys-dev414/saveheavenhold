@@ -204,6 +204,18 @@ Orbital Lift has 15 in-game team slots with the matching static data. Older data
 - **Save a board.** **Save floor** and **Restore original floor** affect the open floor. **Modified floors** lists saved overrides. Reopen the game to load them. Changing the size of the original formation or putting enemies in a record room is experimental.
 - **Set next floor.** Close the game and stop the backend from the standalone dashboard. Setting 1,341 records 1,340 as cleared and leaves 1,341 ready to play. You can move backward or forward without awarding floor rewards. Browsing the tower and choosing a cabin only loads the board. [Orbital battle-result coverage](official-save-experiment.md#orbital-stage-closing-and-victory-progress-without-rewards)
 
+### Colosseum
+
+1. Open **Game modes > Colosseum**. Start from **My defense**, an in-game Colosseum attack preset or **Empty team**. These are starting points. Saving a practice team leaves the originals intact.
+2. Click a portrait to change the hero or a gear slot to choose an owned item. Search relics by name, copy ID or bonus. Each copy can appear once per team, even when equipped elsewhere. Click the crown to make a hero the leader.
+3. Drag defenders or select two cells to move or swap. The red formation faces left, as on the opponent side of Position Settings.
+4. Name the team and click **Save defense**. Use **Save as new** to keep variations. Choose saved teams in **Practice opponents**, then press **Refresh** in the game. Your attacking team is still controlled in-game.
+5. The lobby needs three cards. Empty slots repeat the first available assignment. **Use my defense** clears assignments and keeps the library. Press **Refresh** again to return to the original practice setup.
+
+The editor stores practice teams separately in the local account database. Rivals use your current heroes, collection, mastery and equipment. **Max accessories** starts enabled for new teams. **Max weapons & shields** is optional. Saving with either option raises supported levels, limit breaks and existing option values on rival copies only. Rarity and engravings stay unchanged. Save again to recalculate after upgrading equipment. If a hero or item is removed, repair the saved team before using it again. The backend skips unavailable teams.
+
+The web editor and local practice requests have been checked with three distinct teams. Combat and displayed stats for custom opponents still need verification in the game.
+
 ### Tetis
 
 Select one of three chapters to edit its highest cleared floor. Seasons 2 and 3 also support Guardian Tactic Level and XP, the specialty skill tree, Guardian spells and seasonal artifacts. The equipped spell and artifacts carry over when playing an archived chapter. Finish any active battle, save the changes and reopen the Tetis lobby. [Chapter limits, training and loadouts](tetis.md#editing-a-test-save)

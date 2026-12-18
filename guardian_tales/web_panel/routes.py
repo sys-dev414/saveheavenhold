@@ -30,6 +30,7 @@ from .artwork import (
     UI,
     WAR,
 )
+from .colosseum import adapter as colosseum
 from .dka import adapter as dka
 from .dka import sprites
 from .expedition import adapter as expedition
@@ -124,6 +125,13 @@ MODES = (
         "Orbital Lift",
         "Orbital Lift",
         Editor(OrbitalEditor.state, OrbitalEditor.write, OrbitalChanged, "orbital"),
+    ),
+    Mode(
+        "colosseum",
+        "/colosseum",
+        "Colosseum",
+        "Colosseum",
+        Editor(colosseum.state, colosseum.apply, colosseum.Changed, "inventory"),
     ),
     Mode(
         "tetis",

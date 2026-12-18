@@ -1488,7 +1488,7 @@ class BootstrapSession:
                     raise PacketError(str(exc)) from exc
                 return json_response(request, value)
             try:
-                if route == colosseum.START:
+                if route in colosseum.BATTLE_ROUTES:
                     value = colosseum.read(
                         self.store.account,
                         route,

@@ -77,7 +77,7 @@ Rewards displays the tier reward schedule supplied by the client data.
 
 Open the Colosseum shield button to edit the practice defense. Saving the team
 or its positions stores the defense in the local database and expires the lobby's
-opponent list. The client then requests the current defense for all three cards
+opponent list. With no custom opponents active, the client requests the current defense for all three cards
 on its next lobby update. If Battle Start is tapped while the old card is still
 displayed, practice can start against the card last sent to that connection.
 
@@ -97,8 +97,12 @@ starts at grid positions 12, 3, 19 and 9 in team order. With neither a seed nor
 a saved defense, the selected attack team appears in the defense editor and
 the opponent list is empty.
 
-The client requires three cards, so each card uses the same defense with a
-distinct local ID. The opponent receives the defense heroes and equipped
+The client requires three cards with distinct local IDs. By default these
+repeat the same defense. The [Colosseum editor](dashboard.md#colosseum) can
+override these cards with up to three practice teams in the per-account
+`colosseum_practice` table. Saved teams contain hero and gear references,
+positions and optional server-derived upgrades for the rival only. Assignments
+do not replace the defense shown in the shield editor. The opponent receives the defense heroes and equipped
 items, plus the player's current collection, Guardian level and mastery,
 Heavenhold, and account buff options.
 

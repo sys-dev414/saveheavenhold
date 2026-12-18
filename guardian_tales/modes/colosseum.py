@@ -265,13 +265,41 @@ def attack_formations(account, profile):
     return formations
 
 
-def practice_opponents(profile, defense):
+def practice_library(db, owner):
+    # Older saves and read-only previews need no migration.
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='colosseum_practice'"
+    ).fetchone():
+        row = db.execute("SELECT value FROM colosseum_practice WHERE owner=?", (owner,)).fetchone()
+        if row:
+            return json.loads(row[0])
+    return {"revision": 0, "teams": [], "slots": [None] * OPPONENT_SLOTS}
+
+
+def available_team(team, profile):
+    try:
+        validate_members(profile, team["members"])
+    except ValueError:
+        return False
+    if not valid_positions(team["positions"], len(team["members"])):
+        return False
+    user = profile["User"]
+    inventory = {
+        str(item["Id"]): item["ItemId"]
+        for key in ("ItemWeapons", "ItemMiscs")
+        for item in user[key]
+    }
+    return all(inventory.get(key) == spec for key, spec in team["items"].items())
+
+
+def practice_opponent(profile, defense, index):
     preset = defense["Preset"]
     owner = profile["User"]
     first_id = 2_000_000_000
     opponent_ids = range(first_id, first_id + OPPONENT_SLOTS)
     if owner["Id"] in opponent_ids:
         raise ValueError("The practice opponent must use a different user ID")
+    upgrades = defense.get("upgrades", {})
     roster = {row["Id"]: row for row in owner["Characters"]}
     characters = []
     equipment_ids = set()
@@ -299,7 +327,11 @@ def practice_opponents(profile, defense):
         Options={key: owner_options[key] for key in ACCOUNT_OPTION_FIELDS if key in owner_options},
         Party={"Id": 0, "Characters": party_ids},
         Characters=characters,
-        ItemWeapons=[row for row in owner["ItemWeapons"] if row["Id"] in equipment_ids],
+        ItemWeapons=[
+            dict(row, **upgrades.get(str(row["Id"]), {}))
+            for row in owner["ItemWeapons"]
+            if row["Id"] in equipment_ids
+        ],
         ItemMiscs=[row for row in owner["ItemMiscs"] if row["Id"] in equipment_ids],
         ItemStackables=[],
     )
@@ -309,14 +341,41 @@ def practice_opponents(profile, defense):
         "Trophy": profile["UserRecord"].get("ColosseumTrophy", 0),
         "GuildName": "",
     }
-    # The lobby only renders after it has three entries and three counters.
-    return [dict(opponent, User=dict(opponent_user, Id=user_id)) for user_id in opponent_ids]
+    return dict(opponent, User=dict(opponent_user, Id=opponent_ids[index]))
+
+
+def lobby_opponents(db, profile, fallback):
+    library = practice_library(db, profile["User"]["Id"])
+    active = {}
+    for team in library["teams"]:
+        if team["id"] not in library["slots"] or not available_team(team, profile):
+            continue
+        active[team["id"]] = {
+            "Preset": {"Name": team["name"], "Characters": team["members"]},
+            "Formation": {"Id": 0, "Positions": team["positions"]},
+            "upgrades": team["upgrades"],
+        }
+    # The client requires three cards even with only one active rival.
+    first = next((active[i] for i in library["slots"] if i in active), fallback)
+    if not first:
+        return []
+    return [
+        practice_opponent(profile, active.get(key, first), index)
+        for index, key in enumerate(library["slots"])
+    ]
 
 
 def practice_battle(route, request, opponents, last_served_opponents):
     if not isinstance(request, dict) or not integer(request.get("OpponentId"), minimum=1):
         raise ValueError("Select the configured local Colosseum opponent")
-    opponent = next((row for row in opponents if row["User"]["Id"] == request["OpponentId"]), None)
+    opponent = next(
+        (
+            row
+            for row in (*opponents, *last_served_opponents)
+            if row["User"]["Id"] == request["OpponentId"]
+        ),
+        None,
+    )
     if opponent is None:
         raise ValueError("Select the configured local Colosseum opponent")
     if route == START:
@@ -385,7 +444,7 @@ def read(account, route, request, *, last_served_opponents=()):
             ranking = profile["UserRecord"].get("ColosseumRank", 0)
         return {"Ranking": ranking or 0}
     defense, practice_enabled = defense_state(account, profile)
-    opponents = practice_opponents(profile, defense) if practice_enabled else []
+    opponents = lobby_opponents(account.db, profile, defense if practice_enabled else None)
     if route == RECHALLENGE and request["OpponentId"] not in {
         row["User"]["Id"] for row in opponents
     }:

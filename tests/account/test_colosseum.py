@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from guardian_tales.modes.colosseum import (
     BATTLE_INFOS,
@@ -30,6 +31,7 @@ from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
+from guardian_tales.web_panel.colosseum import adapter
 from tests.account.test_snapshots import synthetic_snapshot
 
 
@@ -321,6 +323,126 @@ class ColosseumEntryTests(unittest.TestCase):
         current = self.call(ENTRY, None)["UserColosseum"]
         self.assertEqual(current["Formations"], {"600": other})
         self.assertEqual(current["DefensePartyInfo"], lobby["DefensePartyInfo"])
+
+    def test_web_practice_teams_use_separate_slots_and_leave_the_profile_untouched(self):
+        self.db.execute("PRAGMA query_only=OFF")
+        profile = self.session.store.account.profile()
+        user = profile["User"]
+        hero = user["Characters"][0]
+        user["Characters"].extend(dict(hero, Id=i, CharacterId=10 + i) for i in range(2, 5))
+        item = user["ItemWeapons"][0]
+        item["Options"] = [dict(OptionId=10, Level=2)]
+        user["ItemMiscs"].append(
+            dict(item, Id=100, ItemId=200, RelicOptions=[dict(OptionId=1, Level=2)])
+        )
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+        self.config.write_text('{"preset_id":601}')
+        original = self.call(OPPONENTS, None)
+        defense = self.call(DEFENSE_PARTY, None)["UserColosseum"]["DefensePartyInfo"]
+        app = SimpleNamespace(
+            heroes=SimpleNamespace(
+                profile=lambda db: self.session.store.account.profile(),
+                summary=lambda h: {"name": "Test"},
+                specs={},
+            ),
+            catalog=SimpleNamespace(
+                specs={
+                    item["ItemId"]: dict(Type="weapon", WeaponType="accessory"),
+                    200: dict(Type="relic"),
+                }
+            ),
+            equipment=SimpleNamespace(
+                progression=SimpleNamespace(
+                    choices=lambda *args: {"levels": {"byBreaks": {5: 3}}, "maxBreaks": 5},
+                    thresholds=[10, 20],
+                ),
+                specs={
+                    item["ItemId"]: dict(
+                        counts=[1], options={10: dict(low=1, high=4, probability=1)}
+                    )
+                },
+            ),
+        )
+        version = f"{user['Id']}:0"
+
+        def edit(action, **fields):
+            nonlocal version
+            with self.db:
+                result = adapter.change(
+                    app, self.db, dict(action=action, version=version, **fields)
+                )
+            version = result["version"]
+            return result
+
+        ids = []
+        for i in range(3):
+            draft = dict(
+                name=f"Trial {i}",
+                positions=[i + 1, 20],
+                maxAccessories=True,
+                maxWeapons=False,
+                members=[dict(Id=i + 1, Accessory=item["Id"], Relic=100), dict(Id=4)],
+            )
+            key = edit("save", draft=draft)["id"]
+            ids.append(key)
+            edit("assign", slot=i, id=key)
+            if not i:
+                self.assertEqual(
+                    [o["User"]["Name"] for o in self.call(REFRESH, None)["Opponents"]],
+                    ["Trial 0"] * 3,
+                )
+        with self.assertRaises(adapter.Changed):
+            adapter.change(app, self.db, dict(action="reset", version=f"{user['Id']}:0"))
+        for bad in (
+            dict(positions=[2, 2]),
+            dict(positions=[2, 21]),
+            dict(members=[dict(Id=1, Relic=100), dict(Id=4, Relic=100)]),
+            dict(members=[dict(Id=1, Relic=item["Id"]), dict(Id=4)]),
+            dict(upgrades={}),
+        ):
+            with self.assertRaises(ValueError):
+                edit("save", draft={**draft, **bad})
+        cards = self.call(REFRESH, None)["Opponents"]
+        self.assertEqual(len(set(c["User"]["Id"] for c in cards)), 3)
+        for i, card in enumerate(cards):
+            rival = card["User"]
+            self.assertEqual(rival["Name"], f"Trial {i}")
+            self.assertEqual(rival["ItemWeapons"][0]["LimitBreaks"], 5)
+            self.assertEqual(rival["ItemWeapons"][0]["Experience"], 20)
+            self.assertEqual(rival["ItemWeapons"][0]["Options"][0]["Level"], 4)
+            self.assertEqual(
+                rival["ItemMiscs"][0]["RelicOptions"], user["ItemMiscs"][-1]["RelicOptions"]
+            )
+            self.assertEqual(card["Formation"]["Positions"], [i + 1, 20])
+            start = dict(
+                OpponentId=rival["Id"],
+                OpponentParty=[h["CharacterId"] for h in rival["Characters"]],
+                OpponentPositions=[i + 1, 20],
+            )
+            self.assertEqual(self.call(START, start), {})
+            with self.assertRaises(PacketError):
+                self.call(START, dict(start, OpponentPositions=[19, 20]))
+            self.assertEqual(
+                self.call(
+                    END, dict(OpponentId=rival["Id"], Result=1, Damages=[], OpponentLevels=[])
+                ),
+                dict(AddedItems=[], AddedTrophy=0),
+            )
+        self.assertEqual(
+            self.call(DEFENSE_PARTY, None)["UserColosseum"]["DefensePartyInfo"], defense
+        )
+        self.assertEqual(edit("delete", id=ids[1])["slots"], [ids[0], None, ids[2]])
+        self.assertEqual(len(edit("reset")["teams"]), 2)
+        self.assertEqual(self.call(REFRESH, None)["Opponents"], original["Opponents"])
+        self.assertEqual(profile, self.session.store.account.profile())
+        edit("assign", slot=1, id=ids[0])
+        user["ItemMiscs"].pop()
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+        self.assertEqual(self.call(REFRESH, None)["Opponents"], original["Opponents"])
+        with self.assertRaises(ValueError):
+            edit("assign", slot=0, id=ids[2])
 
     def test_practice_opponent_uses_the_saved_preset_and_resolves_its_equipment(self):
         self.config.write_text('{"preset_id": 601}')
