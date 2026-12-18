@@ -22,7 +22,7 @@ from .hero_portraits import HeroPortraits
 from .heroes import HeroEditor
 from .mastery import MasteryEditor
 from .merch import MerchInventory
-from .owned_copies import CopyProtection, CopyRemoval, ForcedCopyRemoval
+from .owned_copies import CopyProtection, CopyRemoval, ForcedCopyRemoval, HiddenEquipmentRemoval
 from .preview import Sandbox
 from .relic_grants import RelicGrants
 from .relics import RelicEditor
@@ -99,6 +99,9 @@ class InventoryApplication:
             "/api/game/equipment": self.equipment.request,
             "/api/game/equipment/add": self.equipment_grants.write,
             "/api/game/equipment/hidden/add": self.hidden_equipment.write,
+            "/api/game/equipment/hidden/remove-all": HiddenEquipmentRemoval(
+                database, "ItemWeapons", self.hidden_equipment.items
+            ).write,
             "/api/game/equipment/roll": partial(self.equipment.request, roll=True),
             "/api/game/equipment/hammers": self.equipment.hammers.write,
             "/api/game/mastery": self.mastery.write,

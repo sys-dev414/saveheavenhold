@@ -7,6 +7,7 @@ from guardian_tales.accounts.snapshots import PRESET_OVERLAYS, preserved_read
 from guardian_tales.inventory.item_lock import set_item_protection
 from guardian_tales.inventory.item_sell import EQUIPMENT_FIELDS, gear_slots, remove_owned_items
 from guardian_tales.inventory.jewel_upgrade import owned_inventory, return_one_jewel
+from guardian_tales.modes.colosseum import practice_library
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .game_save import GameSaveEditor
@@ -90,6 +91,16 @@ def detach_presets(db, ids):
     presets = preserved_read(db, "/preset/get-presets") or {}
     for table, name in PRESET_OVERLAYS:
         group = presets.get(name)
+        # Fresh accounts may have local presets without a captured startup response.
+        if (
+            group is None
+            and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone()
+        ):
+            row = db.execute(f"SELECT value FROM {table} WHERE id=1").fetchone()
+            if row:
+                group = json.loads(row[0])
         if not detach_selected(group, ids):
             continue
         if name != "CoopExpeditionSlots":
@@ -143,6 +154,47 @@ class ForcedCopyRemoval(CopyRemoval):
         for slot in training.values():
             if integer(slot.get("ItemId")) and slot["ItemId"] in selected:
                 slot["ItemId"] = 0
+        return super().change(db, profile, ids)
+
+
+def detach_defenses(db, profile, ids):
+    detach_selected(profile.get("UserColosseum", {}).get("DefensePartyInfo"), ids)
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='colosseum_defense'"
+    ).fetchone():
+        row = db.execute("SELECT value FROM colosseum_defense WHERE id=1").fetchone()
+        defense = json.loads(row[0]) if row else None
+        if detach_selected(defense, ids):
+            db.execute("UPDATE colosseum_defense SET value=? WHERE id=1", (json.dumps(defense),))
+
+    owner = profile["User"]["Id"]
+    library = practice_library(db, owner)
+    changed = False
+    for team in library["teams"]:
+        if detach_selected(team["members"], ids):
+            changed = True
+            for ident in ids:
+                team["items"].pop(str(ident), None)
+                team["upgrades"].pop(str(ident), None)
+    if changed:
+        library["revision"] += 1
+        db.execute(
+            "UPDATE colosseum_practice SET value=? WHERE owner=?", (json.dumps(library), owner)
+        )
+
+
+class HiddenEquipmentRemoval(ForcedCopyRemoval):
+    def change(self, db, profile, ids):
+        selected = set(ids)
+        owned = {row["Id"] for row in profile["User"]["ItemWeapons"] if row["ItemId"] in self.specs}
+        if selected != owned:
+            raise ValueError("Review all owned Hidden Equipment copies before removing them.")
+        legacy = profile.get("UserPartyPreset")
+        if detach_selected(legacy, selected) and "Cas" in legacy:
+            if not integer(legacy["Cas"], MAX_REVISION - 1):
+                raise ValueError("Invalid saved preset revision")
+            legacy["Cas"] += 1
+        detach_defenses(db, profile, selected)
         return super().change(db, profile, ids)
 
 

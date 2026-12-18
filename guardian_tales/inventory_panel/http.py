@@ -104,7 +104,7 @@ class InventoryHandler(LocalPanelHandler):
                 if self.path.startswith("/api/game/mastery") or self.path == "/api/game/costume/add"
                 else (4096 if self.path.startswith("/api/game/") else 512)
             )
-            if re.fullmatch(
+            if self.path == "/api/game/equipment/hidden/remove-all" or re.fullmatch(
                 r"/api/game/(equipment|relics)/(lock|unlock|delete|force-delete)", self.path
             ):
                 max_body = 1024 * 1024

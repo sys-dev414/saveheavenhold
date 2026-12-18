@@ -2519,6 +2519,92 @@ class InventoryPanelTests(unittest.TestCase):
             self.call(api)["rows"], [row for row in listing["rows"] if row["id"] != 21]
         )
 
+    def test_remove_all_hidden_equipment_is_atomic_and_preserves_teams(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user.update(
+            TrainingSlots={"2": {"ItemId": 22}},
+            ItemIdCounter=23,
+            Characters=[dict(Id=1, Weapon1=21, Accessory1=15)],
+        )
+        original = list(user["ItemWeapons"])
+        copies = [dict(id=21, spec=9010110), dict(id=22, spec=9010110), dict(id=23, spec=9010274)]
+        user["ItemWeapons"].extend(
+            dict(Id=c["id"], ItemId=c["spec"], Amount=1, Locked=True, Experience=0) for c in copies
+        )
+        member = dict(Id=1, Weapon1=23, Accessory=15)
+        defense = dict(Preset=dict(Characters=[member]), Formation=dict(Positions=[13]))
+        profile["UserColosseum"] = dict(DefensePartyInfo=defense)
+        preset = dict(Cas=2, Presets=[dict(Id=600, Characters=[member])])
+        profile["UserPartyPreset"] = preset
+        team = dict(
+            id="rival",
+            members=[member],
+            positions=[13],
+            items={"23": 9010274, "15": 3},
+            upgrades={"23": {}, "15": {}},
+        )
+        library = dict(revision=2, teams=[team], slots=["rival", None, None])
+        db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+            db.execute("CREATE TABLE colosseum_practice (owner INTEGER PRIMARY KEY, value TEXT)")
+            db.execute(
+                "INSERT INTO colosseum_practice VALUES (?,?)", (user["Id"], json.dumps(library))
+            )
+            for table, value in (("colosseum_defense", defense), ("party_preset_state", preset)):
+                db.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, value TEXT)")
+                db.execute(f"INSERT INTO {table} VALUES (1,?)", (json.dumps(value),))
+
+        api = "/api/game/equipment"
+        path = api + "/hidden/remove-all"
+        body = dict(version=self.call(api)["inventoryVersion"], copies=copies)
+
+        def reject(payload, code):
+            with self.assertRaises(HTTPError) as error:
+                self.call(path, payload)
+            self.assertEqual(error.exception.code, code)
+            error.exception.close()
+
+        with StateLock(self.root):
+            reject(body, 423)
+        reject(dict(body, copies=copies[:-1]), 400)
+        reject(dict(body, copies=copies + [dict(id=15, spec=original[-1]["ItemId"])]), 400)
+        reject(dict(body, copies=copies + copies[:1]), 400)
+        # Fail after the defense writes and check that all edits roll back together.
+        user["TrainingSlots"] = []
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        reject(body, 400)
+
+        def read(table):
+            return json.loads(db.execute(f"SELECT value FROM {table}").fetchone()[0])
+
+        self.assertEqual(read("colosseum_practice"), library)
+        self.assertEqual(read("colosseum_defense"), defense)
+        self.assertEqual(read("party_preset_state"), preset)
+        user["TrainingSlots"] = {"2": {"ItemId": 22}}
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        result = self.call(path, body)
+        self.assertEqual(result["ids"], [21, 22, 23])
+        reject(body, 409)
+        user["Cas"] += 1
+        user["ItemWeapons"] = original
+        user["Characters"][0]["Weapon1"] = None
+        user["TrainingSlots"]["2"]["ItemId"] = 0
+        member["Weapon1"] = None
+        preset["Cas"] += 1
+        library["revision"] += 1
+        del team["items"]["23"], team["upgrades"]["23"]
+        self.assertEqual(read("colosseum_practice"), library)
+        self.assertEqual(read("colosseum_defense"), defense)
+        self.assertEqual(read("party_preset_state"), preset)
+        self.assertEqual(
+            json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0]), profile
+        )
+
     def test_hidden_equipment_removal_keeps_regular_gear_and_survives_missing_art(self):
         profile = self.seed_wallet()
         user = profile["User"]

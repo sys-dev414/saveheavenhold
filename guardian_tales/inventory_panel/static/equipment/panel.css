@@ -137,6 +137,12 @@
 #hidden-action { width: 100%; min-height: 38px; }
 #hidden-action.remove { border: 1px solid #d98483; color: #ffcecb; background: #502e39; }
 #hidden-filter { width: auto; margin-left: auto; border: 1px solid #455b75; border-radius: 5px; font-size: .83rem; }
+#hidden-remove-all { flex:none; padding:7px 10px; font-size:.83rem; }
+.collection-bar:has(#hidden-remove-all:not([hidden])) { flex-wrap:wrap; padding-block:7px; }
+@media(max-width:480px) {
+  .collection-bar:has(#hidden-remove-all:not([hidden])) h2 { flex:1 0 75%; }
+  #hidden-filter { margin-left:0; flex:1 1 110px; min-width:105px; }
+}
 .tile.missing .tile-art { opacity: .7; filter: saturate(.55); }
 .tile.missing .tile-header { color: var(--gold); font-weight: 800; font-size: 1rem; }
 #facts .skill { grid-column: 1 / -1; }

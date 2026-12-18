@@ -206,6 +206,8 @@ function drawDetails() {
   $("details-heading").textContent = enhance ? "Hammer details" : "Equipment details";
   $("collection-heading").textContent = hidden ? "Hidden Equipment" : enhance ? "Enhance" : "Equipment";
   $("hidden-filter").hidden = !hidden;
+  $("hidden-remove-all").hidden = preview || !hidden;
+  if (hidden) hiddenAccess();
   $("hidden-actions").hidden = !hidden || !item;
   $("open-equipment-catalog").hidden = preview || hidden;
   $("empty").textContent = enhance ? "No owned hammers match these filters." : "No equipment matches these filters.";
@@ -236,7 +238,6 @@ function drawDetails() {
     if (item.training) $("facts").append(fact("Training room", "In session"));
     $("hidden-action").textContent = item.missing ? "Add to inventory" : "Remove copy";
     $("hidden-action").classList.toggle("remove", !item.missing);
-    hiddenAccess();
     return;
   }
   if (enhance) {
@@ -319,13 +320,27 @@ function paginate(delta) {
   note(); draw();
 }
 function hiddenAccess() {
+  const count = hiddenGear.filter(row => !row.missing).length;
+  $("hidden-remove-all").textContent = "Remove all (" + count + ")";
+  $("hidden-remove-all").disabled = !writable || saving || !count;
   const item = visible.find(row => row.id === selected);
   const full = item?.missing && !listing.spaceAvailable;
   $("hidden-capacity").hidden = !full;
   $("hidden-action").disabled = !writable || saving || !item || full;
 }
 $("hidden-filter").onchange = () => { note(); filter(); };
-$("hidden-action").onclick = async () => {
+$("hidden-remove-all").onclick = () => {
+  if (kind !== "hidden" || !writable || saving) return;
+  const copies = hiddenGear.filter(row => !row.missing).map(({id, spec}) => ({id, spec}));
+  if (!copies.length) return;
+  const count = copies.length + (copies.length === 1 ? " copy" : " copies");
+  if (!confirm("Permanently remove " + count + " from Hidden Equipment?\n\n" +
+    "This includes all owned copies, even locked ones and those hidden by filters. " +
+    "They will be unequipped from heroes, presets, Colosseum defenses and the Training Room. " +
+    "Regular equipment stays in your inventory. This cannot be undone.")) return;
+  updateHidden("/hidden/remove-all", {copies}, () => null, count + " removed from Hidden Equipment.");
+};
+$("hidden-action").onclick = () => {
   const item = visible.find(row => row.id === selected);
   if (kind !== "hidden" || !item || !writable || saving) return;
   const title = item.name + " (" + stars(item) + " · #" + item.spec + ")";
@@ -333,26 +348,31 @@ $("hidden-action").onclick = async () => {
     ? "Add " + title + " to your local save? This experimental item may cause errors in game."
     : "Permanently remove " + title + ", copy #" + item.id + "? This unlocks and unequips it, clears its presets and releases it from training. No rewards are granted.";
   if (!confirm(prompt)) return;
+  const body = {spec: item.spec};
+  if (!item.missing) body.id = item.id;
+  updateHidden(item.missing ? "/hidden/add" : "/force-delete", body,
+    result => item.missing ? result.id : -item.spec,
+    item.name + (item.missing ? " added to inventory." : " removed."));
+};
+async function updateHidden(path, body, nextId, message) {
   saving = true;
   $("workspace").inert = true;
   hiddenAccess();
-  const body = {spec: item.spec, version: listing.inventoryVersion};
-  if (!item.missing) body.id = item.id;
+  body.version = listing.inventoryVersion;
   try {
-    const res = await fetch(equipmentApi + (item.missing ? "/hidden/add" : "/force-delete"), {
+    const res = await fetch(equipmentApi + path, {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
     });
     const result = await res.json();
     if (res.status === 423) editor.lock();
     if (res.status === 409) await load();
     if (!res.ok) throw new Error(result.error || "Could not update hidden equipment.");
-    selected = item.missing ? result.id : -item.spec;
-    const message = item.name + (item.missing ? " added to inventory." : " removed.");
+    selected = nextId(result);
     try { await load(); note(message); }
     catch { note(message + " Reload to refresh the inventory.", true); }
   } catch (error) { note(error.message, true); }
   finally { saving = false; $("workspace").inert = false; hiddenAccess(); }
-};
+}
 if (!preview) {
   const opener = $("open-equipment-catalog");
   opener.hidden = false;
