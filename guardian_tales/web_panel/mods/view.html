@@ -42,18 +42,23 @@
       <p class="source"></p>
       <h3></h3>
       <code class="pack-id"></code>
-      <div class="hell-four" hidden>
-        <p class="warning"><strong>Experimental · Guild Raid practice</strong>
-          Adds the Hell battle event with a four-hero limit. The regular Hell mode only
-          supports three heroes. Raid may show fewer controls or fail to load.</p>
+      <div class="hell-first" hidden>
+        <p class="warning"><strong>Experimental · Hell event first</strong>
+          Keeps the four-hero limit and lists StoryHell before GuildRaid.lua.
+          This tests whether event order affects the controls. Raid may fail to load.</p>
         <p>Try a full team. Look for a switch gauge and count the portrait buttons.
           If the gauge fills, try each button and check who moves and attacks.
           Remove this pack and relaunch the game if the battle stalls.</p>
       </div>
+      <div class="hell-four" hidden>
+        <p class="warning"><strong>Hell 4 · Raid event first</strong>
+          The 3.58 Bull Worm practice test showed four heroes but no switch gauge or
+          additional buttons. Hell first tests the reverse event order.</p>
+      </div>
       <div class="switch" hidden>
         <p class="warning"><strong>Original story event test</strong>
           The 3.58 Raid practice test showed no switch buttons. A script error appeared
-          during stage setup. Choose Hell 4 to try a different event.</p>
+          during stage setup.</p>
       </div>
       <p class="music" hidden>Raid battle music <code></code></p>
       <div class="pack-actions">

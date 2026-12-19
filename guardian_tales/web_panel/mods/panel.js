@@ -13,6 +13,7 @@ function card(pack, active) {
   const variant = pack.changes.raidPartySwitch;
   row.querySelector(".switch").hidden = variant !== true;
   row.querySelector(".hell-four").hidden = variant !== "hell4";
+  row.querySelector(".hell-first").hidden = variant !== "hell4-first";
   if (pack.changes.raidMusic) {
     row.querySelector(".music").hidden = false;
     row.querySelector(".music code").textContent = pack.changes.raidMusic;
@@ -107,7 +108,7 @@ function validPack(pack) {
   return pack?.format === 1 && Object.keys(pack).length === 4 &&
     typeof pack.id === "string" && pack.id.trim() && typeof pack.name === "string" && pack.name.trim() &&
     changes && Object.keys(changes).length > 0 && Object.entries(changes).every(([key, value]) =>
-      (key === "raidPartySwitch" && (value === true || value === "hell4")) ||
+      (key === "raidPartySwitch" && [true, "hell4", "hell4-first"].includes(value)) ||
       (key === "raidMusic" && typeof value === "string" && value.trim())
     );
 }

@@ -51,7 +51,11 @@ class ModPackTests(unittest.TestCase):
         self.refs = store.references
         self.session = BootstrapSession(store)
         self.session.signed_in = True
-        self.hell, self.switch, self.music = mod_packs.state(self.refs)["available"]
+        packs = {pack["id"]: pack for pack in mod_packs.state(self.refs)["available"]}
+        self.first = packs["raid-hell-first"]
+        self.hell = packs["raid-hell-four"]
+        self.switch = packs["raid-hero-switch"]
+        self.music = packs["raid-arena-music"]
 
     def submit(self, revision, pack):
         mod_packs.apply(self.refs, dict(action="apply", revision=revision, pack=pack))
@@ -122,6 +126,23 @@ class ModPackTests(unittest.TestCase):
         self.remove(3, self.hell)
         self.assertEqual(mod_packs.selection(self.refs), (self.music["changes"], 4))
         self.remove(4, self.music)
+        self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
+
+    def test_hell_first_changes_only_event_order_and_can_be_reversed(self):
+        self.submit(0, self.hell)
+        previous = self.served()
+        mod_packs.apply(self.refs, dict(action="replaceSwitch", revision=1, pack=self.first))
+        current = self.served()
+        self.assertGreater(current["stages"][2], previous["stages"][2])
+        self.assertNotEqual(current["__checksum__"][1], previous["__checksum__"][1])
+        expected = json.loads(previous["stages"][1])
+        for row in expected[:-3]:
+            row["Event"] = ["StoryHell", "GuildRaid.lua", "Keep.lua"]
+        self.assertEqual(json.loads(current["stages"][1]), expected)
+        self.assertEqual(
+            json.loads(mod_packs.stage_content(current, self.first["changes"])), expected
+        )
+        self.remove(2, self.first)
         self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
 
     def test_hell_four_requires_native_example_and_cannot_replace_combined_packs(self):

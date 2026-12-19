@@ -68,7 +68,7 @@ Open **Game modes** in the launcher’s web panel, the standalone dashboard or t
 | Tab | What you can set up |
 | --- | --- |
 | **Raid** | Inspect four bosses on the encounter map. Select an original season or build a custom rotation with a boss and element per slot and a shared HP-per-bar setting. |
-| **[Mods](docs/dashboard.md#mods)** | Load, apply and remove JSON packs. Try alternate Raid music or the experimental Hell 4 pack. The original story event showed no switch buttons in 3.58.0 Raid practice. Hell 4 still needs an in-game test. |
+| **[Mods](docs/dashboard.md#mods)** | Load, apply and remove JSON packs. Try alternate Raid music or compare Raid event order. The story and Hell 4 experiments showed no switch buttons in 3.58.0 practice. Hell first remains unverified. |
 | **DKA** | Preview the slime and its weakness for any day in the three seven-day Dungeon Kingdom Arena rotations. |
 | **Guild Wars** | Preview cooperative attack, cooperative defense, fortress siege and castle defense. Use the siege and Castle 21 presets for practice. |
 | **[Meteor Excavation](docs/dashboard.md#meteor-excavation)** | Browse seasons by year, inspect daily missions and pickaxe rewards, activate a seven-day window or restore the original calendar. |

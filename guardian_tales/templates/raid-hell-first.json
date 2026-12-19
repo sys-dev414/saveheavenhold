@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "id": "raid-hell-first",
+  "name": "Raid switch · Hell first",
+  "changes": {"raidPartySwitch": "hell4-first"}
+}

@@ -12,7 +12,8 @@ from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
 SELECTION = "mod_packs.json"
-BUILTINS = ("raid-hell-four", "raid-hero-switch", "raid-arena-music")
+BUILTINS = ("raid-hell-first", "raid-hell-four", "raid-hero-switch", "raid-arena-music")
+HELL_TESTS = ("hell4", "hell4-first")
 SWITCH = "SwitchPartyMember.lua"
 HELL = "StoryHell"
 MUSIC = ("bgm_arena_main", "bgm_battle_normal", "bgm_colosseum")
@@ -43,10 +44,10 @@ def validate(pack):
         or (
             "raidPartySwitch" in changes
             and changes["raidPartySwitch"] is not True
-            and changes["raidPartySwitch"] != "hell4"
+            and changes["raidPartySwitch"] not in HELL_TESTS
         )
     ):
-        raise ValueError("A pack can enable Raid hero switching or select Raid music.")
+        raise ValueError("Choose a supported Raid switch experiment or Raid music.")
     if "raidMusic" in changes and changes["raidMusic"] not in MUSIC:
         raise ValueError("Choose a supported Raid music track: " + ", ".join(MUSIC))
 
@@ -144,7 +145,7 @@ def stage_content(tables, changes):
     ):
         raise ValueError("The installed Guild Raid stages are incompatible with this pack.")
     switch = changes.get("raidPartySwitch")
-    if switch == "hell4":
+    if switch in HELL_TESTS:
         if not any(
             row.get("PartyLimit") == 3 and HELL in (row.get("Event") or []) for row in stages
         ):
@@ -152,7 +153,11 @@ def stage_content(tables, changes):
         for row in encounters:
             if SWITCH in row["Event"]:
                 raise ValueError("The underlying Raid stage already uses the story switch event.")
-            if HELL not in row["Event"]:
+            if switch == "hell4-first":
+                # All shipped 3.58 Hell stages list StoryHell first. Preserve
+                # the relative order of Raid and any other stage controllers.
+                row["Event"] = [HELL, *(event for event in row["Event"] if event != HELL)]
+            elif HELL not in row["Event"]:
                 row["Event"].append(HELL)
             row["PartyLimit"] = 4
     elif switch is True:
