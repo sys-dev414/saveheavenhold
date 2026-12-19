@@ -10,6 +10,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from guardian_tales.content.versions import client_identity
 from guardian_tales.modes import mod_packs
 from guardian_tales.modes.guild import guild_raid
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
@@ -59,6 +60,7 @@ class ModPackTests(unittest.TestCase):
             changes={"raidPartySwitch": "hell4-first"},
         )
         self.hell = packs["raid-hell-four"]
+        self.local = packs["raid-local-client"]
         self.switch = packs["raid-hero-switch"]
         self.music = packs["raid-arena-music"]
 
@@ -132,6 +134,32 @@ class ModPackTests(unittest.TestCase):
         self.assertEqual(mod_packs.selection(self.refs), (self.music["changes"], 4))
         self.remove(4, self.music)
         self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
+
+    def test_local_client_flag_replaces_other_switches_without_rewriting_stages(self):
+        with self.assertRaisesRegex(ValueError, "3.58.0"):
+            self.submit(0, self.local)
+        with patch.object(self.refs, "client", client_identity("3.58.0")):
+            original = records(decode(self.original))[1]["stages"][1]
+            self.submit(0, self.hell)
+            self.assertNotEqual(self.served()["stages"][1], original)
+            with self.assertRaisesRegex(ValueError, "same ID or effect"):
+                self.submit(1, self.local)
+            mod_packs.apply(self.refs, dict(action="replaceSwitch", revision=1, pack=self.local))
+            self.assertEqual(
+                mod_packs.selection(self.refs), ({"raidPartySwitch": "local-client"}, 2)
+            )
+            self.assertEqual(self.served()["stages"][1], original)
+            with self.assertRaisesRegex(ValueError, "same ID or effect"):
+                self.submit(2, self.switch)
+            self.submit(2, self.music)
+            both = self.served()["stages"][1]
+            row = json.loads(both)[0]
+            self.assertEqual(row["CombatMusicName"], "bgm_arena_main")
+            self.assertEqual(row["Event"], self.stages[0]["Event"])
+            self.remove(3, self.local)
+            self.assertEqual(self.served()["stages"][1], both)
+            self.remove(4, self.music)
+            self.assertEqual(self.served()["stages"][1], original)
 
     def test_retired_hell_first_cannot_be_applied_or_replace_an_existing_pack(self):
         self.assertNotIn(
@@ -218,13 +246,16 @@ class ModPackTests(unittest.TestCase):
 
         for path, marker in (
             ("/mods", b"Load JSON"),
+            ("/mods", b"separate local Global 3.58.0 test client"),
             ("/mods.js", b"/api/mods"),
+            ("/mods.js", b"local-client"),
             ("/raid", b"/mods"),
         ):
             with urlopen(origin + path, timeout=5) as response:
                 self.assertIn(marker, response.read())
         self.assertIn(self.switch, call()["available"])
         self.assertIn(self.hell, call()["available"])
+        self.assertIn(self.local, call()["available"])
         custom = dict(
             self.switch, id="custom", changes={"raidPartySwitch": True, **self.music["changes"]}
         )

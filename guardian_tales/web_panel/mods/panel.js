@@ -15,6 +15,7 @@ function card(pack, active) {
     row.querySelector(".source").textContent = pack.changes.raidMusic ? "Music only" : "Disabled";
   }
   row.querySelector(".switch").hidden = variant !== true;
+  row.querySelector(".local-client").hidden = variant !== "local-client";
   row.querySelector(".hell-four").hidden = variant !== "hell4";
   row.querySelector(".hell-first").hidden = variant !== "hell4-first";
   if (pack.changes.raidMusic) {
@@ -112,7 +113,7 @@ function validPack(pack) {
   return pack?.format === 1 && Object.keys(pack).length === 4 &&
     typeof pack.id === "string" && pack.id.trim() && typeof pack.name === "string" && pack.name.trim() &&
     changes && Object.keys(changes).length > 0 && Object.entries(changes).every(([key, value]) =>
-      (key === "raidPartySwitch" && [true, "hell4"].includes(value)) ||
+      (key === "raidPartySwitch" && [true, "hell4", "local-client"].includes(value)) ||
       (key === "raidMusic" && typeof value === "string" && value.trim())
     );
 }

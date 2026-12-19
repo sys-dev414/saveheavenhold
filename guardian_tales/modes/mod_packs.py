@@ -12,7 +12,9 @@ from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
 SELECTION = "mod_packs.json"
-BUILTINS = ("raid-hell-four", "raid-hero-switch", "raid-arena-music")
+BUILTINS = ("raid-local-client", "raid-hell-four", "raid-hero-switch", "raid-arena-music")
+LOCAL_SWITCH = "local-client"
+LOCAL_VERSION = "3.58.0"
 RETIRED_SWITCH = "hell4-first"
 SWITCH = "SwitchPartyMember.lua"
 HELL = "StoryHell"
@@ -44,7 +46,7 @@ def validate(pack, *, saved=False):
         or (
             "raidPartySwitch" in changes
             and changes["raidPartySwitch"] is not True
-            and changes["raidPartySwitch"] not in ("hell4", RETIRED_SWITCH)
+            and changes["raidPartySwitch"] not in ("hell4", LOCAL_SWITCH, RETIRED_SWITCH)
         )
     ):
         raise ValueError("Choose a supported Raid switch experiment or Raid music.")
@@ -70,11 +72,18 @@ def combined(packs):
     return changes
 
 
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field in mod pack settings.")
+    return fields
+
+
 def load(refs):
     path = refs.directory / SELECTION
     if not path.exists():
         return {"active": [], "revision": 0}
-    data = refs.json(SELECTION)
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
     if (
         not isinstance(data, dict)
         or set(data) != {"active", "revision"}
@@ -115,6 +124,13 @@ def apply(refs, body):
                 active.remove(previous[0])
             active.append(body["pack"])
             changes = combined(active)
+            if (
+                changes.get("raidPartySwitch") == LOCAL_SWITCH
+                and refs.client["version"] != LOCAL_VERSION
+            ):
+                raise ValueError(
+                    "This switch test requires the separate local Global 3.58.0 client."
+                )
             if changes.get("raidPartySwitch") is True:
                 scripts = refs.directory.parent / "resources/files/GameScript"
                 for folder in (scripts, scripts / "stageeventcontrollers"):
@@ -136,6 +152,10 @@ def apply(refs, body):
 def stage_content(tables, changes):
     if not {"stages", "guildraid2", "__checksum__"} <= tables.keys():
         raise ValueError("The installed files lack the required Raid tables.")
+    if changes == {"raidPartySwitch": LOCAL_SWITCH}:
+        # The separate client reads a flag. Keep the parent stage bytes intact,
+        # including whitespace, when restoring a previous stage experiment.
+        return tables["stages"][1]
     stages = json.loads(tables["stages"][1])
     raid = json.loads(tables["guildraid2"][1])
     targets = {detail["StageId"] for detail in raid["BossDetails"]}

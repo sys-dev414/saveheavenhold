@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "id": "raid-local-client",
+  "name": "Raid switch · Local client",
+  "changes": {"raidPartySwitch": "local-client"}
+}

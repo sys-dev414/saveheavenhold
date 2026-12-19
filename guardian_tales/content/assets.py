@@ -12,9 +12,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from guardian_tales.content.reference import ReferenceData
 from guardian_tales.content.versions import DEFAULT_VERSION, installed_version
 from guardian_tales.lobby_ui import clash_fonts, lobby_notice, missing_media
 from guardian_tales.lobby_ui.recommended_art import missing_recommended
+from guardian_tales.modes import mod_packs
 from guardian_tales.modes.tetis.tetis_art import missing_tetis_media
 from guardian_tales.runtime.service_control import register, restart_worker
 
@@ -44,7 +46,7 @@ class ResourceLibrary:
         if len(versions) > 1:
             raise ValueError("The resource roots must belong to the same game version.")
         self.client_version = next(iter(versions), DEFAULT_VERSION)
-        self.kamazone_reference = (
+        self.reference = (
             roots[0].parents[1] / "reference"
             if len(roots) == 1 and roots[0].parts[-2:] == ("resources", "files")
             else None
@@ -72,8 +74,21 @@ class ResourceLibrary:
         return self.files.get(resource_path(url, self.client_version))
 
 
+def local_raid_switch(library, reference_dir):
+    """Only a single matching content root can opt in the separate test client."""
+    if library.client_version != mod_packs.LOCAL_VERSION or library.reference is None:
+        return False
+    try:
+        if reference_dir is not None and Path(reference_dir).resolve() != library.reference:
+            return False
+        changes, _ = mod_packs.selection(ReferenceData(library.reference))
+        return changes.get("raidPartySwitch") == mod_packs.LOCAL_SWITCH
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
 def handler_for(library, journal=None, reference_dir=None):
-    banner_reference = reference_dir or library.kamazone_reference
+    banner_reference = reference_dir or library.reference
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -114,6 +129,17 @@ def handler_for(library, journal=None, reference_dir=None):
             self.serve(True)
 
         def serve(self, body):
+            if self.path == "/local-mods/raid-party-v1":
+                enabled = local_raid_switch(library, reference_dir)
+                signal = b"raid-party-v1:on" if enabled else b"raid-party-v1:off"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=us-ascii")
+                self.send_header("Content-Length", str(len(signal)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if body:
+                    self.wfile.write(signal)
+                return
             relative = resource_path(self.path, library.client_version)
             entry = library.files.get(relative)
             override = None

@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guardian_tales.content.assets import ResourceLibrary, handler_for
+from guardian_tales.content.versions import client_identity
 from guardian_tales.lobby_ui.recommended_art import PREFIX, STORY_SCENERY
 
 
@@ -130,6 +131,65 @@ class AssetTests(unittest.TestCase):
         self.assertIsNone(library.lookup("/live/global/0491/master-global-v3.57.0/media/demo.jpg"))
         with self.assertRaisesRegex(ValueError, "same game version"):
             ResourceLibrary([root, Path(self.temp.name) / "1/resources/files"])
+
+    def test_local_raid_signal_is_read_only_uncached_and_limited_to_one_matching_root(self):
+        route = "/local-mods/raid-party-v1"
+        off, on = b"raid-party-v1:off", b"raid-party-v1:on"
+        content = Path(self.temp.name) / "0"
+        root = content / "resources/files"
+        reference = content / "reference"
+        reference.mkdir()
+        selection = reference / "mod_packs.json"
+        local = dict(
+            format=1, id="private", name="Private", changes={"raidPartySwitch": "local-client"}
+        )
+        settings = json.dumps({"revision": 1, "active": [local]})
+        selection.write_text(settings)
+        self.server.RequestHandlerClass = handler_for(ResourceLibrary([root]))
+        self.assertEqual(self.get(route)[2], off)  # Legacy 3.57 files.
+        other = Path(self.temp.name) / "1"
+        for folder in (content, other):
+            (folder / "content-manifest.json").write_text(
+                json.dumps({"client": client_identity("3.58.0")})
+            )
+        library = ResourceLibrary([root])
+        overlay = ResourceLibrary([root, other / "resources/files"])
+        for server, directory in ((overlay, reference), (library, other / "reference")):
+            self.server.RequestHandlerClass = handler_for(server, reference_dir=directory)
+            self.assertEqual(self.get(route)[2], off)
+
+        self.server.RequestHandlerClass = handler_for(library, reference_dir=reference)
+        code, headers, body = self.get(route, {"If-None-Match": "*", "Range": "bytes=0-4"})
+        self.assertEqual((code, body), (200, on))
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertNotIn("ETag", headers)
+        code, headers, body = self.get(route, method="HEAD")
+        self.assertEqual((code, int(headers["Content-Length"]), body), (200, len(on), b""))
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        for path in (
+            route + "?pack=other",
+            route + "/",
+            "/3.58.0" + route,
+            "/local-mods/%72aid-party-v1",
+        ):
+            self.assertEqual(self.get(path)[0], 404)
+        self.assertEqual(self.get(route, method="POST")[0], 501)
+        self.assertEqual(selection.read_text(), settings)
+
+        self.server.RequestHandlerClass = handler_for(library)
+        self.assertEqual(self.get(route)[2], on)
+        for invalid in (
+            "{",
+            '{"active": [],' + settings[1:],
+            json.dumps({"revision": 2, "active": [local, dict(local, id="other")]}),
+            settings.replace("local-client", "hell4"),
+            settings.replace("local-client", "unsupported"),
+            json.dumps({"revision": 2, "active": []}),
+        ):
+            selection.write_text(invalid)
+            self.assertEqual(self.get(route)[2], off)
+        selection.unlink()
+        self.assertEqual(self.get(route)[2], off)
 
     def test_recommended_cards_prefer_exact_then_mode_art_then_pack_scenery(self):
         scenery = self.library.lookup("/media/demo.jpg")
