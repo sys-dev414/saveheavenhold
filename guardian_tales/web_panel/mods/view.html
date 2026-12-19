@@ -1,0 +1,58 @@
+<main class="mods-page">
+  <header class="banner">
+    <div class="banner-copy">
+      <p class="season-status">Guild Raid</p>
+      <h1>Mod <em>packs</em></h1>
+    </div>
+    <div class="import-pack">
+      <input id="pack-file" type="file" accept=".json,application/json" hidden>
+      <button id="load-pack" type="button" class="secondary" aria-describedby="file-limit" disabled>
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13V2M5.5 6.5 10 2l4.5 4.5M3 12v5h14v-5"/>
+        </svg>
+        Load JSON
+      </button>
+      <p id="file-limit">Preview a pack up to 3 KB</p>
+    </div>
+  </header>
+  <p id="feedback" role="status" hidden></p>
+  <div class="pack-columns">
+    <section class="surface" aria-labelledby="available-title">
+      <header class="panel-heading">
+        <span class="section-icon stack" aria-hidden="true"></span>
+        <h2 id="available-title">Available packs</h2>
+        <button id="reload" type="button" aria-label="Reload mod packs" title="Reload mod packs">↻</button>
+      </header>
+      <div id="available"><p class="empty">Loading packs…</p></div>
+    </section>
+    <section class="surface" aria-labelledby="active-title">
+      <header class="panel-heading">
+        <span class="active-dot" aria-hidden="true"></span>
+        <h2 id="active-title">Active packs</h2>
+        <span id="active-count"></span>
+      </header>
+      <div id="active"></div>
+      <p class="restart">Removing a pack restores the settings it changed.
+        Fully close and relaunch Guardian Tales after applying or removing a pack.</p>
+    </section>
+  </div>
+  <template id="pack">
+    <article>
+      <p class="source"></p>
+      <h3></h3>
+      <code class="pack-id"></code>
+      <div class="switch" hidden>
+        <p class="warning"><strong>Experimental hero switching</strong>
+          This reuses a story event in Guild Raid. It may have no effect or disrupt battles.</p>
+        <p>To test, enter a raid with four heroes. Look for three portraits for slots 2–4.
+          Tap one to switch control. Your previous hero should appear on the button you tapped.</p>
+      </div>
+      <p class="music" hidden>Raid battle music <code></code></p>
+      <div class="pack-actions">
+        <button type="button" class="primary-action"></button>
+        <button type="button" class="secondary discard" hidden>Discard preview</button>
+      </div>
+    </article>
+  </template>
+</main>

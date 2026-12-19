@@ -127,6 +127,29 @@ Click a Raid map marker or encounter card to inspect the boss and element. Choos
 
 The installed catalog determines available Raid seasons. The CLI and dashboard share the same selections. [Custom Raid syntax and catalog](custom-raid.md) · [DKA variants and days](reference-data.md#dungeon-kingdom-arena-practice-selector)
 
+### Mods
+
+Open **Game modes → Mods** outside battle. Choose a built-in pack or use **Load JSON** to preview a local file up to 3,072 bytes. Check the displayed effects, choose **Apply pack**, then fully close and relaunch Guardian Tales. **Remove pack** takes effect on the next full game launch. You can also remove a pack in **Server only** mode if the game stops loading.
+
+The backend stores the active list in `reference/mod_packs.json` and applies it to the current Guild Raid stages during startup. The APK, imported tables and account database stay untouched. Removing a pack preserves other packs and later Raid edits. The last removal republishes the original stage content from the current configuration with a fresh revision and checksum. This does not roll back battle results or other gameplay progress.
+
+**Raid hero switch** is an experiment. It adds the installed story event `SwitchPartyMember.lua` alongside `GuildRaid.lua`. The client decides what that event does. It may rely on story-specific characters, do nothing or interrupt a battle. The backend has no mid-battle control command. To test in MuMu, enter Guild Raid practice with four heroes and check for portraits of heroes 2–4. If they appear, tap one and verify that movement and attacks transfer to that hero and the same button now shows the previous leader. Try switching back. Remove the pack and relaunch to check normal behavior.
+
+**Arena music in Raid** sets both field and combat music to the existing arena track. Use it independently to try the manager. The two built-in files are [Raid hero switch](../guardian_tales/templates/raid-hero-switch.json) and [Arena music in Raid](../guardian_tales/templates/raid-arena-music.json).
+
+Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII letter and use up to 48 lowercase letters, digits or hyphens. The display name can have up to 64 printable characters. Include one or both effects. The only supported values are `true` for `raidPartySwitch` and an installed track from `bgm_arena_main`, `bgm_battle_normal` or `bgm_colosseum` for `raidMusic`. Packs cannot run code, supply file paths or override another active pack's ID or effect.
+
+```json
+{
+  "format": 1,
+  "id": "raid-normal-music",
+  "name": "Normal battle music in Raid",
+  "changes": {"raidMusic": "bgm_battle_normal"}
+}
+```
+
+**Verification.** Host tests cover the dashboard API, conflicting and stale edits, stage and checksum delivery, season changes and removal. A read-only check against Global 3.58.0 data found both script files, added the event to 24 Guild Raid stages and restored the original stage content after removal. No APK test has confirmed portrait buttons, control transfer or music playback. The 3.57.0 client has not been tested with these packs.
+
 ### Guild Wars
 
 Select a phase card to see cooperative or fortress practice. **Siege attack** selects Prep Round with no marked target, which allows entry across the castle map. **Castle 21 defense** selects one locally owned castle for defense practice. Choose the round and castle as needed. Every practice phase skips the basic course automatically. Apply the settings and reopen the game. **Disable Guild Wars** restores the parent Raid and DKA calendars. [Guild War presets, commands and prerequisites](guild-war.md#recommended-siege-practice-command)

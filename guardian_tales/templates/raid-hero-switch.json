@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "id": "raid-hero-switch",
+  "name": "Raid hero switch",
+  "changes": {"raidPartySwitch": true}
+}

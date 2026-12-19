@@ -100,6 +100,7 @@ from guardian_tales.modes import (
     deathmatch_practice,
     garage,
     mini_games,
+    mod_packs,
     rift,
     single_raid,
     solo_dungeons,
@@ -1572,8 +1573,13 @@ class BootstrapSession:
                         tower_levels.prepare,
                     )
 
+                def mod_seed(references, name, value):
+                    return selected_static_seed(
+                        references, name, value, tower_seed, mod_packs.selection, mod_packs.prepare
+                    )
+
                 def calendar_seed(references, name, value):
-                    return meteor_calendar.bootstrap_seed(references, name, value, tower_seed)
+                    return meteor_calendar.bootstrap_seed(references, name, value, mod_seed)
 
                 seed = experimental_static.bootstrap_seed(
                     self.store.account, self.store.references, filename, body, calendar_seed

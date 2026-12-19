@@ -129,6 +129,7 @@ _MODE_FILES = (
     "*.enabled",
     "guild_*_selection.json",
     "guild_*_static_*.bin",
+    "mod_packs.json",
     "kamazone_selection.json",
     "kamazone_practice.json",
     "kamazone_run.json",

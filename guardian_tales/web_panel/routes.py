@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 
 from guardian_tales.inventory_panel.catalog import ICONS as ITEM_ICONS
-from guardian_tales.modes import tower_levels
+from guardian_tales.modes import mod_packs, tower_levels
 from guardian_tales.modes.expedition.expedition_levels import LevelSelectionChanged
 from guardian_tales.modes.guild import meteor_calendar
 from guardian_tales.modes.guild.guild_raid import RaidSelectionChanged
@@ -139,6 +139,13 @@ MODES = (
         "Tetis",
         "The Tale of the Tetis Hero",
         Editor(TetisEditor.state, TetisEditor.apply, TetisChanged, "tetis"),
+    ),
+    Mode(
+        "mods",
+        "/mods",
+        "Mods",
+        "Mod packs",
+        Editor(mod_packs.state, mod_packs.apply, mod_packs.Changed),
     ),
 )
 PAGES = {mode.path: mode for mode in MODES}

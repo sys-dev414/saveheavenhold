@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "id": "raid-arena-music",
+  "name": "Arena music in Raid",
+  "changes": {"raidMusic": "bgm_arena_main"}
+}
