@@ -133,11 +133,15 @@ Open **Game modes → Mods** outside battle. Choose a built-in pack or use **Loa
 
 The backend stores the active list in `reference/mod_packs.json` and applies it to the current Guild Raid stages during startup. The APK, imported tables and account database stay untouched. Removing a pack preserves other packs and later Raid edits. The last removal republishes the original stage content from the current configuration with a fresh revision and checksum. This does not roll back battle results or other gameplay progress.
 
-**Raid hero switch** is an experiment. It adds the installed story event `SwitchPartyMember.lua` alongside `GuildRaid.lua`. The client decides what that event does. It may rely on story-specific characters, do nothing or interrupt a battle. The backend has no mid-battle control command. To test in MuMu, enter Guild Raid practice with four heroes and check for portraits of heroes 2–4. If they appear, tap one and verify that movement and attacks transfer to that hero and the same button now shows the previous leader. Try switching back. Remove the pack and relaunch to check normal behavior.
+**[Raid switch · Hell 4](../guardian_tales/templates/raid-hell-four.json)** is a separate experiment for Guild Raid practice. It keeps `GuildRaid.lua`, adds the native `StoryHell` event and sets `PartyLimit` to four on the installed Raid boss stages. It leaves Hell stages and global gauge settings alone. The stock 3.58.0 Hell stages use one to three heroes. A four-hero limit does not establish that the client can create three switch buttons or hand over control during Raid. The pack supplies no custom button art or input code.
 
-**Arena music in Raid** sets both field and combat music to the existing arena track. Use it independently to try the manager. The two built-in files are [Raid hero switch](../guardian_tales/templates/raid-hero-switch.json) and [Arena music in Raid](../guardian_tales/templates/raid-arena-music.json).
+1. If upgrading a running launcher, stop its session and start a fresh session. Refresh the web panel. Under **Game modes → Mods**, choose **Replace current switch test** on **Raid switch · Hell 4** if the old standalone pack is active. Otherwise choose **Apply pack**. A replacement keeps unrelated packs and takes effect in one revision.
+2. Fully close and relaunch the game. Enter Guild Raid practice with four heroes. Check whether all four spawn, whether a gauge charges, and how many switch buttons appear. If available, try every button after the gauge fills. Check movement, attacks, AI takeover and whether the previous hero replaces the tapped portrait.
+3. If loading stalls or the controls fail, remove the pack from the panel and fully relaunch. You can also use **Server only** for removal. To return to the original experiment, explicitly select it again.
 
-Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII letter and use up to 48 lowercase letters, digits or hyphens. The display name can have up to 64 printable characters. Include one or both effects. The only supported values are `true` for `raidPartySwitch` and an installed track from `bgm_arena_main`, `bgm_battle_normal` or `bgm_colosseum` for `raidMusic`. Packs cannot run code, supply file paths or override another active pack's ID or effect.
+**[Raid hero switch](../guardian_tales/templates/raid-hero-switch.json)** is the original story experiment. It adds `SwitchPartyMember.lua` alongside `GuildRaid.lua`. Its observed result is below. **[Arena music in Raid](../guardian_tales/templates/raid-arena-music.json)** sets both field and combat music to the existing arena track.
+
+Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII letter and use up to 48 lowercase letters, digits or hyphens. The display name can have up to 64 printable characters. Include one or both effects. Use `"hell4"` for the new `raidPartySwitch` experiment or `true` for the original story test. For `raidMusic`, choose an installed track from `bgm_arena_main`, `bgm_battle_normal` or `bgm_colosseum`. Packs cannot run code or supply file paths. Overlapping effects require removal or explicit replacement of a standalone switch test.
 
 ```json
 {
@@ -148,9 +152,9 @@ Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII
 }
 ```
 
-**Host verification.** Tests cover the dashboard API, conflicting and stale edits, stage and checksum delivery, season changes and removal. A read-only check against Global 3.58.0 data found both script files, added the event to 24 Guild Raid stages and restored the original stage content after removal.
+**Host verification.** Tests cover the dashboard API, conflicting and stale edits, replacement, stage and checksum delivery, season changes and removal. Read-only checks against Global 3.58.0 data covered all 24 Guild Raid stages. Hell 4 added only `StoryHell` and `PartyLimit: 4` to those rows, including stage `810010027`. Removal restored the exact parent stage content.
 
-**Global 3.58.0 APK result.** Four-hero practice against Furious Desert Bull Worm showed the usual party status portraits and no additional switch buttons. The active pack's prepared stage `810010027` contained both events, and Android refreshed its stages cache before battle. Unity logged a null reference in `Oak.StageLuaScript.OnCreate` during stage setup. The trace did not identify the script. This test did not demonstrate control transfer. Raid music and the 3.57.0 client remain untested with these packs.
+**Global 3.58.0 APK result for the original story test.** Four-hero practice against Furious Desert Bull Worm showed the usual party status portraits and no additional switch buttons. The active pack's prepared stage `810010027` contained both events, and Android refreshed its stages cache before battle. Unity logged a null reference in `Oak.StageLuaScript.OnCreate` during stage setup. The trace did not identify the script. This test did not demonstrate control transfer. Hell 4, Raid music and the 3.57.0 client remain untested in-game with these packs.
 
 ### Guild Wars
 

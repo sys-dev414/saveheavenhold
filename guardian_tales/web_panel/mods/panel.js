@@ -10,16 +10,20 @@ function card(pack, active) {
   row.querySelector(".source").textContent = imported ? "File preview" : active ? "Applied" : "Built in";
   row.querySelector("h3").textContent = pack.name;
   row.querySelector(".pack-id").textContent = pack.id;
-  row.querySelector(".switch").hidden = !pack.changes.raidPartySwitch;
+  const variant = pack.changes.raidPartySwitch;
+  row.querySelector(".switch").hidden = variant !== true;
+  row.querySelector(".hell-four").hidden = variant !== "hell4";
   if (pack.changes.raidMusic) {
     row.querySelector(".music").hidden = false;
     row.querySelector(".music code").textContent = pack.changes.raidMusic;
   }
   const action = row.querySelector(".primary-action");
   if (active) action.className = "secondary";
-  action.textContent = active ? "Remove pack" : "Apply pack";
+  const replace = !active && variant && !pack.changes.raidMusic &&
+    state.active.some(p => p.changes.raidPartySwitch && !p.changes.raidMusic);
+  action.textContent = active ? "Remove pack" : replace ? "Replace current switch test" : "Apply pack";
   action.setAttribute("aria-label", action.textContent + " · " + pack.name);
-  action.onclick = () => save(pack, active);
+  action.onclick = () => save(pack, active ? "remove" : replace ? "replaceSwitch" : "apply");
   if (imported) {
     const discard = row.querySelector(".discard");
     discard.hidden = false;
@@ -79,10 +83,11 @@ async function reload(message = "", error = false) {
   }
 }
 
-async function save(pack, remove) {
+async function save(pack, action) {
   busy(true);
   feedback("");
-  const change = remove ? {action: "remove", id: pack.id} : {action: "apply", pack};
+  const remove = action === "remove";
+  const change = remove ? {action, id: pack.id} : {action, pack};
   try {
     const response = await fetch(endpoint, {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -102,7 +107,7 @@ function validPack(pack) {
   return pack?.format === 1 && Object.keys(pack).length === 4 &&
     typeof pack.id === "string" && pack.id.trim() && typeof pack.name === "string" && pack.name.trim() &&
     changes && Object.keys(changes).length > 0 && Object.entries(changes).every(([key, value]) =>
-      (key === "raidPartySwitch" && value === true) ||
+      (key === "raidPartySwitch" && (value === true || value === "hell4")) ||
       (key === "raidMusic" && typeof value === "string" && value.trim())
     );
 }

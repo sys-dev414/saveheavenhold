@@ -12,8 +12,9 @@ from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
 SELECTION = "mod_packs.json"
-BUILTINS = ("raid-hero-switch", "raid-arena-music")
+BUILTINS = ("raid-hell-four", "raid-hero-switch", "raid-arena-music")
 SWITCH = "SwitchPartyMember.lua"
+HELL = "StoryHell"
 MUSIC = ("bgm_arena_main", "bgm_battle_normal", "bgm_colosseum")
 
 
@@ -39,7 +40,11 @@ def validate(pack):
         not isinstance(changes, dict)
         or not changes
         or changes.keys() - {"raidPartySwitch", "raidMusic"}
-        or ("raidPartySwitch" in changes and changes["raidPartySwitch"] is not True)
+        or (
+            "raidPartySwitch" in changes
+            and changes["raidPartySwitch"] is not True
+            and changes["raidPartySwitch"] != "hell4"
+        )
     ):
         raise ValueError("A pack can enable Raid hero switching or select Raid music.")
     if "raidMusic" in changes and changes["raidMusic"] not in MUSIC:
@@ -91,10 +96,19 @@ def apply(refs, body):
         if data["revision"] != body["revision"]:
             raise Changed("Mod packs changed. Review the current list and try again.")
         active = data["active"]
-        if body.get("action") == "apply" and set(body) == {"action", "revision", "pack"}:
+        action = body.get("action")
+        if action in ("apply", "replaceSwitch") and set(body) == {"action", "revision", "pack"}:
+            if action == "replaceSwitch":
+                # Only replace a standalone switch test. Keep unrelated packs and
+                # refuse to discard effects from a custom multi-effect pack.
+                validate(body["pack"])
+                previous = [p for p in active if set(p["changes"]) == {"raidPartySwitch"}]
+                if len(previous) != 1 or set(body["pack"]["changes"]) != {"raidPartySwitch"}:
+                    raise ValueError("Choose two standalone Raid switch tests.")
+                active.remove(previous[0])
             active.append(body["pack"])
             changes = combined(active)
-            if changes.get("raidPartySwitch"):
+            if changes.get("raidPartySwitch") is True:
                 scripts = refs.directory.parent / "resources/files/GameScript"
                 for folder in (scripts, scripts / "stageeventcontrollers"):
                     if not (folder / "SwitchPartyMember.encrypted").is_file():
@@ -129,7 +143,19 @@ def stage_content(tables, changes):
         )
     ):
         raise ValueError("The installed Guild Raid stages are incompatible with this pack.")
-    if changes.get("raidPartySwitch"):
+    switch = changes.get("raidPartySwitch")
+    if switch == "hell4":
+        if not any(
+            row.get("PartyLimit") == 3 and HELL in (row.get("Event") or []) for row in stages
+        ):
+            raise ValueError("This client lacks the three-hero Hell stage used for this test.")
+        for row in encounters:
+            if SWITCH in row["Event"]:
+                raise ValueError("The underlying Raid stage already uses the story switch event.")
+            if HELL not in row["Event"]:
+                row["Event"].append(HELL)
+            row["PartyLimit"] = 4
+    elif switch is True:
         if not any(SWITCH in (row.get("Event") or []) for row in stages):
             raise ValueError("This client has no example of the party switch event.")
         for row in encounters:

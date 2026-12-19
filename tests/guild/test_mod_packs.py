@@ -35,6 +35,7 @@ class ModPackTests(unittest.TestCase):
             {"Id": key, "Event": ["GuildRaid.lua", "Keep.lua"], "FieldMusicName": "boss"}
             for key in sorted(ids)
         ] + [
+            {"Id": 102010003, "Event": ["StoryHell"], "PartyLimit": 3},
             {"Id": 10, "Event": ["SwitchPartyMember.lua"], "CombatMusicName": "bgm_arena_main"},
             {"Id": 11, "Event": ["GuildRaid.lua"]},
         ]
@@ -50,7 +51,7 @@ class ModPackTests(unittest.TestCase):
         self.refs = store.references
         self.session = BootstrapSession(store)
         self.session.signed_in = True
-        self.switch, self.music = mod_packs.state(self.refs)["available"]
+        self.hell, self.switch, self.music = mod_packs.state(self.refs)["available"]
 
     def submit(self, revision, pack):
         mod_packs.apply(self.refs, dict(action="apply", revision=revision, pack=pack))
@@ -77,8 +78,8 @@ class ModPackTests(unittest.TestCase):
         self.submit(0, self.switch)
         first = self.served()
         rows = json.loads(first["stages"][1])
-        self.assertEqual(rows[-2:], self.stages[-2:])
-        for row in rows[:-2]:
+        self.assertEqual(rows[-3:], self.stages[-3:])
+        for row in rows[:-3]:
             self.assertEqual(row["Event"], ["GuildRaid.lua", "Keep.lua", "SwitchPartyMember.lua"])
         self.assertEqual(first["seasondate"], stock["seasondate"])
         self.submit(1, self.music)
@@ -101,12 +102,46 @@ class ModPackTests(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), self.original)
         self.assertEqual(self.db.total_changes, before)
 
+    def test_hell_four_replaces_story_test_keeps_music_and_restores_parent(self):
+        self.submit(0, self.switch)
+        self.submit(1, self.music)
+        first = self.served()
+        (self.scripts / "SwitchPartyMember.encrypted").unlink()
+        replace = dict(action="replaceSwitch", revision=2, pack=self.hell)
+        mod_packs.apply(self.refs, replace)
+        with self.assertRaises(mod_packs.Changed):
+            mod_packs.apply(self.refs, replace)
+        updated = self.served()
+        self.assertGreater(updated["stages"][2], first["stages"][2])
+        rows = json.loads(updated["stages"][1])
+        for row in rows[:-3]:
+            self.assertEqual(row["Event"], ["GuildRaid.lua", "Keep.lua", "StoryHell"])
+            self.assertEqual(row["PartyLimit"], 4)
+            self.assertEqual(row["CombatMusicName"], "bgm_arena_main")
+        self.assertEqual(rows[-3:], self.stages[-3:])
+        self.remove(3, self.hell)
+        self.assertEqual(mod_packs.selection(self.refs), (self.music["changes"], 4))
+        self.remove(4, self.music)
+        self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
+
+    def test_hell_four_requires_native_example_and_cannot_replace_combined_packs(self):
+        tables = records(decode(self.original))[1]
+        tables["stages"] = (0, json.dumps(self.stages[:-3]), 7)
+        with self.assertRaisesRegex(ValueError, "three-hero Hell"):
+            mod_packs.stage_content(tables, self.hell["changes"])
+        custom = dict(self.switch, changes={**self.switch["changes"], **self.music["changes"]})
+        self.submit(0, custom)
+        with self.assertRaisesRegex(ValueError, "standalone"):
+            mod_packs.apply(self.refs, dict(action="replaceSwitch", revision=1, pack=self.hell))
+        self.assertEqual(mod_packs.load(self.refs)["active"], [custom])
+
     def test_rejections_do_not_publish_and_missing_resources_do_not_block_removal(self):
         for pack in (
             dict(self.switch, format=True),
             dict(self.switch, id="../test"),
             dict(self.switch, code="file"),
             dict(self.switch, changes={"raidPartySwitch": 1}),
+            dict(self.switch, changes={"raidPartySwitch": "Other.lua"}),
             dict(self.music, changes={"raidMusic": "../test"}),
             dict(self.music, changes={"event": "Other.lua"}),
             dict(self.music, changes={}),
@@ -152,6 +187,7 @@ class ModPackTests(unittest.TestCase):
             with urlopen(origin + path, timeout=5) as response:
                 self.assertIn(marker, response.read())
         self.assertIn(self.switch, call()["available"])
+        self.assertIn(self.hell, call()["available"])
         custom = dict(
             self.switch, id="custom", changes={"raidPartySwitch": True, **self.music["changes"]}
         )
@@ -164,3 +200,6 @@ class ModPackTests(unittest.TestCase):
         stale.exception.close()
         call(dict(action="remove", revision=1, id="custom"))
         self.assertEqual(call()["active"], [])
+        call(dict(action="apply", revision=2, pack=self.switch))
+        call(dict(action="replaceSwitch", revision=3, pack=self.hell))
+        self.assertEqual(call()["active"], [self.hell])
