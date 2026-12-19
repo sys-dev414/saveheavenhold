@@ -11,6 +11,9 @@ function card(pack, active) {
   row.querySelector("h3").textContent = pack.name;
   row.querySelector(".pack-id").textContent = pack.id;
   const variant = pack.changes.raidPartySwitch;
+  if (variant === "hell4-first") {
+    row.querySelector(".source").textContent = pack.changes.raidMusic ? "Music only" : "Disabled";
+  }
   row.querySelector(".switch").hidden = variant !== true;
   row.querySelector(".hell-four").hidden = variant !== "hell4";
   row.querySelector(".hell-first").hidden = variant !== "hell4-first";
@@ -40,6 +43,7 @@ function card(pack, active) {
 
 function render() {
   const available = state.available.filter(pack =>
+    pack.changes.raidPartySwitch !== "hell4-first" &&
     pack.id !== preview?.id && !state.active.some(active => active.id === pack.id)
   );
   if (preview) available.unshift(preview);
@@ -108,7 +112,7 @@ function validPack(pack) {
   return pack?.format === 1 && Object.keys(pack).length === 4 &&
     typeof pack.id === "string" && pack.id.trim() && typeof pack.name === "string" && pack.name.trim() &&
     changes && Object.keys(changes).length > 0 && Object.entries(changes).every(([key, value]) =>
-      (key === "raidPartySwitch" && [true, "hell4", "hell4-first"].includes(value)) ||
+      (key === "raidPartySwitch" && [true, "hell4"].includes(value)) ||
       (key === "raidMusic" && typeof value === "string" && value.trim())
     );
 }
@@ -121,6 +125,9 @@ $("pack-file").onchange = async event => {
   try {
     if (file.size > 3072) throw new Error("Choose a JSON pack of 3,072 bytes or less.");
     const pack = JSON.parse(await file.text());
+    if (pack?.changes?.raidPartySwitch === "hell4-first") {
+      throw new Error("Hell first is disabled because it prevents Raid battles from starting.");
+    }
     if (!validPack(pack)) throw new Error("Choose a format 1 mod pack with Raid music or hero switching.");
     preview = pack;
     render();

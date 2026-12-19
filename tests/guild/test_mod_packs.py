@@ -52,7 +52,12 @@ class ModPackTests(unittest.TestCase):
         self.session = BootstrapSession(store)
         self.session.signed_in = True
         packs = {pack["id"]: pack for pack in mod_packs.state(self.refs)["available"]}
-        self.first = packs["raid-hell-first"]
+        self.first = dict(
+            format=1,
+            id="raid-hell-first",
+            name="Hell first",
+            changes={"raidPartySwitch": "hell4-first"},
+        )
         self.hell = packs["raid-hell-four"]
         self.switch = packs["raid-hero-switch"]
         self.music = packs["raid-arena-music"]
@@ -128,22 +133,33 @@ class ModPackTests(unittest.TestCase):
         self.remove(4, self.music)
         self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
 
-    def test_hell_first_changes_only_event_order_and_can_be_reversed(self):
-        self.submit(0, self.hell)
-        previous = self.served()
-        mod_packs.apply(self.refs, dict(action="replaceSwitch", revision=1, pack=self.first))
-        current = self.served()
-        self.assertGreater(current["stages"][2], previous["stages"][2])
-        self.assertNotEqual(current["__checksum__"][1], previous["__checksum__"][1])
-        expected = json.loads(previous["stages"][1])
-        for row in expected[:-3]:
-            row["Event"] = ["StoryHell", "GuildRaid.lua", "Keep.lua"]
-        self.assertEqual(json.loads(current["stages"][1]), expected)
-        self.assertEqual(
-            json.loads(mod_packs.stage_content(current, self.first["changes"])), expected
+    def test_retired_hell_first_cannot_be_applied_or_replace_an_existing_pack(self):
+        self.assertNotIn(
+            self.first["id"], [p["id"] for p in mod_packs.state(self.refs)["available"]]
         )
-        self.remove(2, self.first)
-        self.assertEqual(json.loads(self.served()["stages"][1]), self.stages)
+        with self.assertRaisesRegex(ValueError, "Hell first is disabled"):
+            self.submit(0, dict(self.first, id="renamed"))
+        self.submit(0, self.hell)
+        with self.assertRaisesRegex(ValueError, "Hell first is disabled"):
+            mod_packs.apply(self.refs, dict(action="replaceSwitch", revision=1, pack=self.first))
+        self.assertEqual(mod_packs.load(self.refs), {"active": [self.hell], "revision": 1})
+
+    def test_retired_selection_restores_raid_preserves_music_and_remains_removable(self):
+        path = self.refs.directory / mod_packs.SELECTION
+        path.write_text(json.dumps({"revision": 3, "active": [self.first]}))
+        restored = self.served()
+        self.assertEqual(json.loads(restored["stages"][1]), self.stages)
+        original = records(decode(self.original))[1]
+        previous = max(original["stages"][2], original["__checksum__"][2]) + 3
+        self.assertGreater(restored["stages"][2], previous)
+        custom = dict(self.first, changes={**self.first["changes"], **self.music["changes"]})
+        path.write_text(json.dumps({"revision": 4, "active": [custom]}))
+        self.assertEqual(mod_packs.selection(self.refs), (self.music["changes"], 4))
+        row = json.loads(self.served()["stages"][1])[0]
+        self.assertEqual(row["Event"], self.stages[0]["Event"])
+        self.assertEqual(row["CombatMusicName"], "bgm_arena_main")
+        self.remove(4, custom)
+        self.assertEqual(mod_packs.load(self.refs), {"active": [], "revision": 5})
 
     def test_hell_four_requires_native_example_and_cannot_replace_combined_packs(self):
         tables = records(decode(self.original))[1]

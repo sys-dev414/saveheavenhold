@@ -12,8 +12,8 @@ from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
 SELECTION = "mod_packs.json"
-BUILTINS = ("raid-hell-first", "raid-hell-four", "raid-hero-switch", "raid-arena-music")
-HELL_TESTS = ("hell4", "hell4-first")
+BUILTINS = ("raid-hell-four", "raid-hero-switch", "raid-arena-music")
+RETIRED_SWITCH = "hell4-first"
 SWITCH = "SwitchPartyMember.lua"
 HELL = "StoryHell"
 MUSIC = ("bgm_arena_main", "bgm_battle_normal", "bgm_colosseum")
@@ -23,7 +23,7 @@ class Changed(ValueError):
     """The browser's list of active packs is stale."""
 
 
-def validate(pack):
+def validate(pack, *, saved=False):
     if (
         not isinstance(pack, dict)
         or set(pack) != {"format", "id", "name", "changes"}
@@ -44,10 +44,12 @@ def validate(pack):
         or (
             "raidPartySwitch" in changes
             and changes["raidPartySwitch"] is not True
-            and changes["raidPartySwitch"] not in HELL_TESTS
+            and changes["raidPartySwitch"] not in ("hell4", RETIRED_SWITCH)
         )
     ):
         raise ValueError("Choose a supported Raid switch experiment or Raid music.")
+    if not saved and changes.get("raidPartySwitch") == RETIRED_SWITCH:
+        raise ValueError("Hell first is disabled because it prevents Raid battles from starting.")
     if "raidMusic" in changes and changes["raidMusic"] not in MUSIC:
         raise ValueError("Choose a supported Raid music track: " + ", ".join(MUSIC))
 
@@ -56,11 +58,15 @@ def combined(packs):
     changes = {}
     seen = set()
     for pack in packs:
-        validate(pack)
+        validate(pack, saved=True)
         if pack["id"] in seen or changes.keys() & pack["changes"].keys():
             raise ValueError("Remove the pack with the same ID or effect before applying this one.")
         changes.update(pack["changes"])
         seen.add(pack["id"])
+    # Keep old selections removable without serving the failing launch routine.
+    # A custom pack may still have an independent music setting.
+    if changes.get("raidPartySwitch") == RETIRED_SWITCH:
+        del changes["raidPartySwitch"]
     return changes
 
 
@@ -99,10 +105,10 @@ def apply(refs, body):
         active = data["active"]
         action = body.get("action")
         if action in ("apply", "replaceSwitch") and set(body) == {"action", "revision", "pack"}:
+            validate(body["pack"])
             if action == "replaceSwitch":
                 # Only replace a standalone switch test. Keep unrelated packs and
                 # refuse to discard effects from a custom multi-effect pack.
-                validate(body["pack"])
                 previous = [p for p in active if set(p["changes"]) == {"raidPartySwitch"}]
                 if len(previous) != 1 or set(body["pack"]["changes"]) != {"raidPartySwitch"}:
                     raise ValueError("Choose two standalone Raid switch tests.")
@@ -145,7 +151,7 @@ def stage_content(tables, changes):
     ):
         raise ValueError("The installed Guild Raid stages are incompatible with this pack.")
     switch = changes.get("raidPartySwitch")
-    if switch in HELL_TESTS:
+    if switch == "hell4":
         if not any(
             row.get("PartyLimit") == 3 and HELL in (row.get("Event") or []) for row in stages
         ):
@@ -153,11 +159,7 @@ def stage_content(tables, changes):
         for row in encounters:
             if SWITCH in row["Event"]:
                 raise ValueError("The underlying Raid stage already uses the story switch event.")
-            if switch == "hell4-first":
-                # All shipped 3.58 Hell stages list StoryHell first. Preserve
-                # the relative order of Raid and any other stage controllers.
-                row["Event"] = [HELL, *(event for event in row["Event"] if event != HELL)]
-            elif HELL not in row["Event"]:
+            if HELL not in row["Event"]:
                 row["Event"].append(HELL)
             row["PartyLimit"] = 4
     elif switch is True:
@@ -181,4 +183,5 @@ def prepare(source, changes, revision):
     # After the last removal, republish the parent content with a fresh revision
     # so a client caching the modified stages also receives the restoration.
     content = stage_content(tables, changes) if changes else tables["stages"][1]
-    return pack_stage_levels(lines, tables, content, revision, b"local-mod-packs-v1")
+    # Advance past cached Hell-first stages even if the saved list has not changed.
+    return pack_stage_levels(lines, tables, content, revision + 1, b"local-mod-packs-v2")
