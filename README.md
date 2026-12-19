@@ -68,7 +68,7 @@ Open **Game modes** in the launcher’s web panel, the standalone dashboard or t
 | Tab | What you can set up |
 | --- | --- |
 | **Raid** | Inspect four bosses on the encounter map. Select an original season or build a custom rotation with a boss and element per slot and a shared HP-per-bar setting. |
-| **[Mods](docs/dashboard.md#mods)** | Load, apply and remove JSON packs. Try alternate Raid music or test the experimental party switch event. In-battle switching is unverified. |
+| **[Mods](docs/dashboard.md#mods)** | Load, apply and remove JSON packs. Try alternate Raid music or test the experimental party switch event. The 3.58.0 Raid practice test showed no switch buttons. |
 | **DKA** | Preview the slime and its weakness for any day in the three seven-day Dungeon Kingdom Arena rotations. |
 | **Guild Wars** | Preview cooperative attack, cooperative defense, fortress siege and castle defense. Use the siege and Castle 21 presets for practice. |
 | **[Meteor Excavation](docs/dashboard.md#meteor-excavation)** | Browse seasons by year, inspect daily missions and pickaxe rewards, activate a seven-day window or restore the original calendar. |

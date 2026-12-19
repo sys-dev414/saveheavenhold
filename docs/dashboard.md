@@ -148,7 +148,9 @@ Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII
 }
 ```
 
-**Verification.** Host tests cover the dashboard API, conflicting and stale edits, stage and checksum delivery, season changes and removal. A read-only check against Global 3.58.0 data found both script files, added the event to 24 Guild Raid stages and restored the original stage content after removal. No APK test has confirmed portrait buttons, control transfer or music playback. The 3.57.0 client has not been tested with these packs.
+**Host verification.** Tests cover the dashboard API, conflicting and stale edits, stage and checksum delivery, season changes and removal. A read-only check against Global 3.58.0 data found both script files, added the event to 24 Guild Raid stages and restored the original stage content after removal.
+
+**Global 3.58.0 APK result.** Four-hero practice against Furious Desert Bull Worm showed the usual party status portraits and no additional switch buttons. The active pack's prepared stage `810010027` contained both events, and Android refreshed its stages cache before battle. Unity logged a null reference in `Oak.StageLuaScript.OnCreate` during stage setup. The trace did not identify the script. This test did not demonstrate control transfer. Raid music and the 3.57.0 client remain untested with these packs.
 
 ### Guild Wars
 
