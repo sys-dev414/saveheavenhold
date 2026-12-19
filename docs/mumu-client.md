@@ -42,6 +42,14 @@ that setup.
 
 ## 2. Generate the APK certificate
 
+The Windows and macOS launchers handle this step when starting a session.
+They create a private CA and server certificate on first use. When the CA has
+less than 48 hours left or has already expired, the launcher generates and
+verifies a replacement set before starting the backend and bridge. If an earlier
+session needs recovery, use **Restore MuMu** first. No periodic launch is required.
+
+For a manual setup from source, run the following command.
+
 ```sh
 python -m guardian_tales client-cert
 ```
@@ -62,7 +70,8 @@ before it expires.
 
 ### Replace an expiring or expired CA
 
-The development CA lasts 30 days. To replace it, close the game, stop the bridge
+For standalone backend and bridge commands, the development CA lasts 30 days
+and requires manual replacement. Close the game, stop the bridge
 with **Ctrl+C**, wait for **BRIDGE INACTIVE**, then stop the game backend. Generate
 a new CA and server certificate in an empty directory.
 

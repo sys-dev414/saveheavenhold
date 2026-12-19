@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from guardian_tales.launcher.session import Session, SessionIssue
 from guardian_tales.runtime.client_cert import HOSTS, generate, openssl_path, prepare_server_tls
 
 
@@ -24,8 +25,9 @@ class ClientCertificateTests(unittest.TestCase):
         generate(cls.original, cls.openssl)
 
     def setUp(self):
-        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        shutil.copytree(self.original, self.directory, dirs_exist_ok=True)
+        self.session = Session(Path(self.enterContext(tempfile.TemporaryDirectory())))
+        self.directory = self.session.cert
+        shutil.copytree(self.original, self.directory)
         self.cert = self.directory / "localhost-cert.pem"
         self.ca = self.directory / "ca.pem"
 
@@ -57,6 +59,80 @@ class ClientCertificateTests(unittest.TestCase):
             str(days),
         )
         self.cert.write_bytes(signed + self.ca.read_bytes())
+
+    def test_launcher_rotates_the_whole_chain_before_and_after_ca_expiry(self):
+        for remaining in (48 * 3600 - 1, -86400):
+            with self.subTest(remaining=remaining):
+                original = self.ca.read_bytes()
+                old_key = (self.directory / "ca-key.pem").read_bytes()
+                with patch(
+                    "guardian_tales.runtime.client_cert.time.time",
+                    return_value=self.expiry(self.ca) - remaining,
+                ):
+                    self.session.prepare_cert()
+                renewed = self.ca.read_bytes()
+                self.assertNotEqual(original, renewed)
+                self.assertNotEqual(old_key, (self.directory / "ca-key.pem").read_bytes())
+                self.assertTrue(self.cert.read_bytes().endswith(renewed))
+                self.assertEqual([p.read_bytes() for p in self.directory.glob("*.0")], [renewed])
+                prepare_server_tls(self.directory)
+                for host in HOSTS:
+                    self.command("verify", "-CAfile", self.ca, "-verify_hostname", host, self.cert)
+                self.session.prepare_cert()
+                self.assertEqual(self.ca.read_bytes(), renewed)
+
+    def test_launcher_leaves_healthy_ca_and_pending_bridge_alone(self):
+        end = self.expiry(self.ca)
+        original = self.ca.read_bytes()
+        with patch("guardian_tales.launcher.session.generate") as generate_cert:
+            with patch(
+                "guardian_tales.runtime.client_cert.time.time", return_value=end - 48 * 3600
+            ):
+                self.session.prepare_cert()
+            with (
+                patch("guardian_tales.runtime.client_cert.time.time", return_value=end),
+                patch.object(self.session, "bridge_record", return_value={"active": True}),
+                self.assertRaises(SessionIssue),
+            ):
+                self.session.prepare_cert()
+            generate_cert.assert_not_called()
+        self.assertEqual(self.ca.read_bytes(), original)
+
+    def test_launcher_recovers_interrupted_swap_and_keeps_external_ca(self):
+        external = self.command(
+            "req", "-new", "-x509", "-key", "ca-key.pem", "-subj", "/CN=External", "-days", "1"
+        )
+        self.ca.write_bytes(external)
+        self.directory.rename(self.session.local / ".client-tls-previous")
+        with patch("guardian_tales.launcher.session.generate") as generate_cert:
+            self.session.prepare_cert()
+            generate_cert.assert_not_called()
+        self.assertEqual(self.ca.read_bytes(), external)
+
+    def test_launcher_preserves_original_files_on_generation_or_install_failure(self):
+        original = {p.name: p.read_bytes() for p in self.directory.iterdir()}
+        rename = Path.rename
+
+        def fail_activation(path, destination):
+            if path.name == "cert" and destination == self.directory:
+                raise PermissionError("locked")
+            return rename(path, destination)
+
+        with patch(
+            "guardian_tales.runtime.client_cert.time.time", return_value=self.expiry(self.ca)
+        ):
+            for failure in (
+                patch("guardian_tales.launcher.session.generate", side_effect=ValueError("failed")),
+                patch.object(Path, "rename", fail_activation),
+            ):
+                with (
+                    failure,
+                    self.assertRaisesRegex((ValueError, PermissionError), "failed|locked"),
+                ):
+                    self.session.prepare_cert()
+                self.assertEqual(
+                    {p.name: p.read_bytes() for p in self.directory.iterdir()}, original
+                )
 
     def test_exact_threshold_preserves_chain_and_reports_actual_expiries_without_openssl(self):
         end = self.expiry(self.cert)

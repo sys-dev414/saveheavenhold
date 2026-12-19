@@ -24,7 +24,7 @@ from guardian_tales.runtime.android_bridge import (
     preflight,
     serial,
 )
-from guardian_tales.runtime.client_cert import generate
+from guardian_tales.runtime.client_cert import generate, launcher_ca_due
 from guardian_tales.runtime.service_control import active_services
 
 
@@ -366,12 +366,32 @@ class Session:
         return json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
 
     def prepare_cert(self):
-        if not self.cert.exists():
-            self.local.mkdir(exist_ok=True, parents=True)
-            with tempfile.TemporaryDirectory(dir=self.local) as folder:
-                staged = Path(folder) / "cert"
-                generate(staged)
+        # Both launchers hold the profile lock. Restore a swap interrupted between renames.
+        previous = self.local / ".client-tls-previous"
+        if previous.exists() and not self.cert.exists():
+            previous.rename(self.cert)
+        replacing = self.cert.exists()
+        if replacing and not launcher_ca_due(self.cert):
+            return
+        if self.workers or self.bridge_record().get("active"):
+            raise SessionIssue("Restore MuMu before changing local certificates.", "Restore MuMu")
+        if previous.exists() or self.cert.is_symlink():
+            raise ValueError("Check the existing certificate folders before replacing them.")
+
+        self.local.mkdir(exist_ok=True, parents=True)
+        with tempfile.TemporaryDirectory(dir=self.local) as folder:
+            # Generate and verify the whole chain before moving the old keys or Android CA.
+            staged = generate(Path(folder) / "cert")
+            if replacing:
+                self.cert.rename(previous)
+            try:
                 staged.rename(self.cert)
+            except OSError:
+                if replacing:
+                    previous.rename(self.cert)
+                raise
+            if replacing:
+                shutil.rmtree(previous)
 
     def start(self, cli, target, status, *, launch_game=False):
         if self.workers:

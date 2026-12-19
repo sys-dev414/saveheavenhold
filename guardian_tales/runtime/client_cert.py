@@ -21,6 +21,7 @@ from .state_lock import StateLock
 HOSTS = ("localhost", "eu-api.live.guardiantales.com", "eu-auth.live.guardiantales.com")
 RENEW_BEFORE = 48 * 60 * 60
 LEAF_DAYS = 7
+LOCAL_CA_PREFIX = "Guardian Tales local CA "
 
 
 def openssl_path(override=None):
@@ -75,6 +76,21 @@ def _issue_leaf(directory, executable, target):
 def _expires_at(path):
     # CPython's OpenSSL decoder reads the first certificate of a PEM chain.
     return ssl.cert_time_to_seconds(ssl._ssl._test_decode_cert(str(path))["notAfter"])
+
+
+def launcher_ca_due(directory):
+    """Only rotate the private CA created by generate() for this launcher profile."""
+    ca = directory / "ca.pem"
+    if not ca.is_file():
+        return False
+    info = ssl._ssl._test_decode_cert(str(ca))
+    if ssl.cert_time_to_seconds(info["notAfter"]) - time.time() >= RENEW_BEFORE:
+        return False
+    return any(
+        name == "commonName" and value.startswith(LOCAL_CA_PREFIX)
+        for group in info["subject"]
+        for name, value in group
+    )
 
 
 def _server_context(leaf, key):
@@ -182,7 +198,7 @@ def generate(directory, executable=None):
         "-days",
         "30",
         "-subj",
-        "/CN=Guardian Tales local CA " + uuid.uuid4().hex[:12],
+        "/CN=" + LOCAL_CA_PREFIX + uuid.uuid4().hex[:12],
         "-addext",
         "basicConstraints=critical,CA:TRUE,pathlen:0",
         "-addext",

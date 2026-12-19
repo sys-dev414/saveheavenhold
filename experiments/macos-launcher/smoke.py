@@ -465,6 +465,9 @@ def check_mac_session_worker(folder):
     from session import MacSession
 
     session = MacSession(folder / "play-worker")
+    session.prepare_cert()
+    ca = session.cert / "ca.pem"
+    first_ca = ca.read_bytes()
     session.state.mkdir(parents=True)
     (session.state / "server.sqlite3").touch()
     session.logs.mkdir()
@@ -477,12 +480,18 @@ def check_mac_session_worker(folder):
         patch("session.require_free_ports"),
         patch("session.active_services", return_value=[(10100,), (18081,)]),
         patch("session.LocalDevice") as connect,
-        patch.object(session, "prepare_cert"),
+        patch(
+            "guardian_tales.runtime.client_cert.time.time", return_value=time.time() + 31 * 86400
+        ),
         patch.object(session, "backend_health", return_value=health),
         patch.object(session, "spawn") as spawn,
         patch.object(session, "wait_for") as wait_for,
     ):
         session.start_mumu(adb, serial, lambda _: None)
+        assert ca.read_bytes() != first_ca
+        assert (session.cert / "localhost-cert.pem").read_bytes().endswith(ca.read_bytes())
+        backend_args = spawn.call_args_list[0].args[1]
+        assert backend_args[backend_args.index("--cert-dir") + 1] == session.cert
         assert spawn.call_args.args[0] == "bridge"
         arguments = spawn.call_args.args[1]
         assert (
