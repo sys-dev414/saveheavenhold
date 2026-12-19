@@ -640,7 +640,7 @@ class LauncherPlayTests(unittest.TestCase):
         self.assertIn("game", self.session.workers)
 
     def test_play_opens_only_the_selected_package_after_readiness(self):
-        def adb(*args):
+        def adb(*args, **kwargs):
             if "dumpsys" in args:
                 return b"versionName=3.57.0\nversionCode=431"
             self.assertEqual(self.session.panel_port, 17658)
@@ -648,14 +648,20 @@ class LauncherPlayTests(unittest.TestCase):
             if "resolve-activity" in args:
                 self.assertEqual(args[-2:], ("-p", PACKAGE))
                 return ("priority=0\r\n" + self.component + "\r\n").encode()
+            if "pidof" in args:
+                self.assertEqual(args, ("shell", "pidof", PACKAGE))
+                self.assertEqual(kwargs, {"check": False})
+                return b"1876\n"
             self.assertIn("start", args)
             self.assertEqual(args[-2:], ("-n", self.component))
             return b"Starting: Intent\r\nStatus: ok\r\nComplete"
 
         self.device.adb.side_effect = adb
-        self.play()
+        with patch.object(sessions.time, "sleep") as sleep:
+            self.play()
+        sleep.assert_called_once_with(2)
         self.connect.assert_called_once_with(self.cli, self.target)
-        self.assertEqual(self.device.adb.call_count, 3)
+        self.assertEqual(self.device.adb.call_count, 4)
         self.session.stop()
         with self.assertRaisesRegex(RuntimeError, "Start a local MuMu session"):
             self.session.open_game()
@@ -694,6 +700,8 @@ class LauncherPlayTests(unittest.TestCase):
             b"Status: timeout",
             self.component.encode(),
             b"Status: ok",
+            b"",
+            b"2357",
         ]
         with self.assertRaises(SessionIssue) as first:
             self.play()
@@ -701,8 +709,32 @@ class LauncherPlayTests(unittest.TestCase):
         self.assertEqual(self.device.adb.call_count, 2)
         with self.assertRaisesRegex(SessionIssue, "timeout"):
             self.session.open_game()
-        self.session.open_game()
+        with patch.object(sessions.time, "sleep") as sleep:
+            self.session.open_game()
+        self.assertEqual(sleep.call_count, 2)
         self.assertEqual(self.session.panel_port, 17658)
+        self.connect.assert_called_once()
+        self.session.stop()
+
+    def test_android_accepts_launch_but_game_exits_before_readiness(self):
+        self.device.adb.side_effect = [
+            b"versionName=3.57.0\nversionCode=431",
+            self.component.encode(),
+            b"Status: ok",
+            b"",
+            b"",
+            b"",
+            self.component.encode(),
+            b"Status: ok",
+            b"3271",
+        ]
+        with patch.object(sessions.time, "sleep"):
+            with self.assertRaisesRegex(SessionIssue, "did not stay open on Test") as issue:
+                self.play()
+            self.assertEqual(issue.exception.action, "Retry opening game")
+            self.assertEqual(self.session.panel_port, 17658)
+            self.assertEqual(set(self.session.workers), {"game", "cdn", "bridge"})
+            self.session.open_game()
         self.connect.assert_called_once()
         self.session.stop()
 

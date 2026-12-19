@@ -247,6 +247,7 @@ class ModPackTests(unittest.TestCase):
         for path, marker in (
             ("/mods", b"Load JSON"),
             ("/mods", b"separate local Global 3.58.0 test client"),
+            ("/mods", b"Local client v1 closed at startup"),
             ("/mods.js", b"/api/mods"),
             ("/mods.js", b"local-client"),
             ("/raid", b"/mods"),
