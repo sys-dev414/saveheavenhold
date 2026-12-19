@@ -30,8 +30,6 @@ On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main
 
 **If Play fails.** The launcher shows which step failed and an action beside the message. Start an offline instance in MuMu, then choose **Refresh MuMu**. For a service failure, **Open log** opens that service's log. Use **Restore MuMu** if an interrupted session needs recovery. If only the Android app failed to open, **Retry opening game** uses the running session.
 
-After Android accepts a launch request, the Windows launcher checks for the game process after two seconds and retries twice if it is missing. This catches immediate startup exits while allowing an Android process restart. A running process does not guarantee that the title screen has loaded. If the game repeatedly closes, stop the session and select a dedicated instance with the original matching APKs. Keep the existing app data.
-
 **Return to a source checkout.** Stop the launcher and open the usual checkout. Keep **Player data** to use the same portable profile later.
 
 **Back up your progress.** Stop the session, open **Setup → Local account → Export save ZIP** and choose a location outside the launcher folder. The ZIP contains the current account database and its checksum. The launcher checks the backup by restoring it in a temporary folder before reporting success. You can keep the ZIP on another drive or upload it to your own Drive. To restore it, open **Setup → Select save ZIP** in a fresh launcher profile. Import the game content separately. **Choose Drive folder** also recognizes the default `guardian-tales-save-import-…zip` filename.

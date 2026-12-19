@@ -21,13 +21,6 @@ from .state_lock import StateLock
 HOSTS = ("localhost", "eu-api.live.guardiantales.com", "eu-auth.live.guardiantales.com")
 RENEW_BEFORE = 48 * 60 * 60
 LEAF_DAYS = 7
-LEGACY_EXTENSIONS = (
-    "basicConstraints=critical,CA:FALSE\n"
-    "keyUsage=critical,digitalSignature,keyEncipherment\n"
-    "extendedKeyUsage=serverAuth\n"
-    "subjectAltName=" + ",".join("DNS:" + host for host in HOSTS) + ",IP:127.0.0.1\n"
-)
-SERVER_EXTENSIONS = LEGACY_EXTENSIONS + "authorityKeyIdentifier=keyid:always\n"
 
 
 def openssl_path(override=None):
@@ -53,7 +46,7 @@ def _openssl(executable, directory, *args):
     return result.stdout.decode().strip()
 
 
-def _issue_leaf(directory, executable, target, extensions):
+def _issue_leaf(directory, executable, target):
     _openssl(
         executable,
         directory,
@@ -71,7 +64,7 @@ def _issue_leaf(directory, executable, target, extensions):
         str(LEAF_DAYS),
         "-sha256",
         "-extfile",
-        str(extensions),
+        "server.ext",
         "-out",
         str(target),
     )
@@ -110,27 +103,18 @@ def _renewal_lock(directory):
         lock.release()
 
 
-def _renew_leaf(directory, leaf, key, *, upgrade):
+def _renew_leaf(directory, leaf, key):
     executable = openssl_path()
     verify = ("verify", "-CAfile", "ca.pem", "-purpose", "sslserver")
     _openssl(executable, directory, *verify, "-no_check_time", str(leaf))
     with tempfile.TemporaryDirectory(prefix=".renew-", dir=directory) as tmp:
         candidate = Path(tmp) / leaf.name
-        extensions = directory / "server.ext"
-        if upgrade:
-            extensions = Path(tmp) / "server.ext"
-            extensions.write_text(SERVER_EXTENSIONS, encoding="ascii")
-        _issue_leaf(directory, executable, candidate, extensions)
-        if upgrade:
-            _openssl(executable, directory, *verify, "-x509_strict", str(candidate))
+        _issue_leaf(directory, executable, candidate)
         for host in HOSTS:
             _openssl(executable, directory, *verify, "-verify_hostname", host, str(candidate))
         _openssl(executable, directory, *verify, "-verify_ip", "127.0.0.1", str(candidate))
         _server_context(candidate, key)
         candidate.replace(leaf)
-        if upgrade:
-            # Publish the template last so interrupted upgrades are retried.
-            extensions.replace(directory / "server.ext")
 
 
 def prepare_server_tls(directory):
@@ -155,24 +139,13 @@ def prepare_server_tls(directory):
             and ca_expiry > max(now, leaf_expiry)
         )
 
-    def legacy():
-        # Only migrate the exact template produced by previous launcher builds.
-        return (
-            ca_expiry is not None
-            and ca_expiry > time.time()
-            and (directory / "server.ext").read_bytes().replace(b"\r\n", b"\n")
-            == LEGACY_EXTENSIONS.encode("ascii")
-        )
-
-    if ca_expiry is not None and all(
+    if due(expiry) and all(
         (directory / f).is_file() for f in ("ca-key.pem", "server.csr", "server.ext")
     ):
         try:
-            if due(expiry) or legacy():
-                with _renewal_lock(directory):
-                    upgrade = legacy()
-                    if due(_expires_at(leaf)) or upgrade:
-                        _renew_leaf(directory, leaf, key, upgrade=upgrade)
+            with _renewal_lock(directory):
+                if due(_expires_at(leaf)):
+                    _renew_leaf(directory, leaf, key)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             print(f"TLS certificate renewal failed: {error}", file=sys.stderr)
         expiry = _expires_at(leaf)
@@ -214,8 +187,6 @@ def generate(directory, executable=None):
         "basicConstraints=critical,CA:TRUE,pathlen:0",
         "-addext",
         "keyUsage=critical,keyCertSign,cRLSign",
-        "-addext",
-        "subjectKeyIdentifier=hash",
         "-keyout",
         "ca-key.pem",
         "-out",
@@ -235,9 +206,14 @@ def generate(directory, executable=None):
         "-out",
         "server.csr",
     )
-    extensions = directory / "server.ext"
-    extensions.write_text(SERVER_EXTENSIONS, encoding="ascii")
-    _issue_leaf(directory, executable, directory / "localhost-cert.pem", extensions)
+    (directory / "server.ext").write_text(
+        "basicConstraints=critical,CA:FALSE\n"
+        "keyUsage=critical,digitalSignature,keyEncipherment\n"
+        "extendedKeyUsage=serverAuth\n"
+        "subjectAltName=" + ",".join("DNS:" + host for host in HOSTS) + ",IP:127.0.0.1\n",
+        encoding="ascii",
+    )
+    _issue_leaf(directory, executable, directory / "localhost-cert.pem")
     ca = (directory / "ca.pem").read_bytes()
     subject_hash = run("x509", "-in", "ca.pem", "-subject_hash_old", "-noout")
     if not re.fullmatch(r"[0-9a-f]{8}", subject_hash):
@@ -245,9 +221,7 @@ def generate(directory, executable=None):
     (directory / (subject_hash + ".0")).write_bytes(ca)
     for name in ("ca-key.pem", "localhost-key.pem"):
         (directory / name).chmod(0o600)
-    run(
-        "verify", "-x509_strict", "-CAfile", "ca.pem", "-purpose", "sslserver", "localhost-cert.pem"
-    )
+    run("verify", "-CAfile", "ca.pem", "-purpose", "sslserver", "localhost-cert.pem")
     return directory
 
 

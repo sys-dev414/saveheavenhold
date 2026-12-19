@@ -127,43 +127,6 @@ Click a Raid map marker or encounter card to inspect the boss and element. Choos
 
 The installed catalog determines available Raid seasons. The CLI and dashboard share the same selections. [Custom Raid syntax and catalog](custom-raid.md) · [DKA variants and days](reference-data.md#dungeon-kingdom-arena-practice-selector)
 
-### Mods
-
-Open **Game modes → Mods** outside battle. Choose a built-in pack or use **Load JSON** to preview a local file up to 3,072 bytes. Check the displayed effects, choose **Apply pack**, then fully close and relaunch Guardian Tales. **Remove pack** takes effect on the next full game launch. You can also remove a pack in **Server only** mode if the game stops loading.
-
-The backend stores the active list in `reference/mod_packs.json` and applies it to the current Guild Raid stages during startup. The APK, imported tables and account database stay untouched. Removing a pack preserves other packs and later Raid edits. The last removal republishes the original stage content from the current configuration with a fresh revision and checksum. This does not roll back battle results or other gameplay progress.
-
-**[Raid switch · Local client](../guardian_tales/templates/raid-local-client.json)** is an opt-in signal for a separately built Global 3.58.0 practice client. The stock APK ignores it. The launcher includes no modified APK or plug-in. Use a separate, empty Android 12 instance for a locally signed client and keep the original installation. Apply the pack before launching a four-hero Guild Raid practice battle. The pack leaves the original stage events and party limit intact. Removing it turns the signal off and keeps the separate installation in place.
-
-The local asset server answers `GET` and `HEAD` at exactly `/local-mods/raid-party-v1` with caching disabled. The body for a GET is `raid-party-v1:on` only for an active selection in the matching single 3.58.0 content root. Missing, invalid or ambiguous settings produce `raid-party-v1:off`. The response contains no party or account details. Host tests verify flag delivery, conflicts, removal and byte-for-byte preservation of the stages table with this pack alone.
-
-**Global 3.58.0 local client v1 result.** The separate test build closed at startup on MuMu Android 12. Android recorded a native crash in `libdxbase.so` before any Unity or plug-in startup messages. The installed files matched the test build. The trace did not establish the underlying cause. Hero control and the buttons could not be tested. Stop the failed session and select the instance with the original game in the [Windows launcher](windows-launcher-preview.md). The original client ignores this flag.
-
-**[Raid switch · Hell 4](../guardian_tales/templates/raid-hell-four.json)** is a separate experiment for Guild Raid practice. It keeps `GuildRaid.lua`, adds the native `StoryHell` event and sets `PartyLimit` to four on the installed Raid boss stages. It leaves Hell stages and global gauge settings alone. The stock 3.58.0 Hell stages use one to three heroes. A four-hero limit does not establish that the client can create three switch buttons or hand over control during Raid. The pack supplies no custom button art or input code.
-
-**Recover from a stalled Raid.** Fully close Guardian Tales. If the launcher was updated while running, stop the session and start a fresh one. In **Game modes → Mods**, remove **Hell first** if listed, then relaunch the game. The updated backend ignores the disabled switch effect in older profiles and refreshes the stage data even before removal. Other settings, including music in a combined pack, still apply until you remove them. There is no need to reset the account or clear Android app data.
-
-**[Raid hero switch](../guardian_tales/templates/raid-hero-switch.json)** is the original story experiment. It adds `SwitchPartyMember.lua` alongside `GuildRaid.lua`. Its observed result is below. **[Arena music in Raid](../guardian_tales/templates/raid-arena-music.json)** sets both field and combat music to the existing arena track.
-
-Format 1 accepts only the four fields below. Start the ID with a lowercase ASCII letter and use up to 48 lowercase letters, digits or hyphens. The display name can have up to 64 printable characters. Include one or both effects. For `raidPartySwitch`, use `"local-client"` for the separate 3.58.0 practice client, `"hell4"` for Raid first or `true` for the original story test. For `raidMusic`, choose an installed track from `bgm_arena_main`, `bgm_battle_normal` or `bgm_colosseum`. Packs cannot run code or supply file paths. Overlapping effects require removal or explicit replacement of a standalone switch test.
-
-```json
-{
-  "format": 1,
-  "id": "raid-normal-music",
-  "name": "Normal battle music in Raid",
-  "changes": {"raidMusic": "bgm_battle_normal"}
-}
-```
-
-**Host verification.** Tests cover the dashboard API, conflicting and stale edits, replacement, stage and checksum delivery, season changes and removal. Read-only checks against Global 3.58.0 data covered all 24 Guild Raid stages. Hell 4 added only `StoryHell` and `PartyLimit: 4` to those rows, including stage `810010027`. Removal restored the exact parent stage content.
-
-**Global 3.58.0 APK result for the original story test.** Four-hero practice against Furious Desert Bull Worm showed the usual party status portraits and no additional switch buttons. The active pack's prepared stage `810010027` contained both events, and Android refreshed its stages cache before battle. Unity logged a null reference in `Oak.StageLuaScript.OnCreate` during stage setup. The trace did not identify the script. This test did not demonstrate control transfer.
-
-**Global 3.58.0 APK result for Hell 4.** Four heroes appeared in Bull Worm practice without a visible switch gauge or extra buttons. The prepared stage contained `GuildRaid.lua` followed by `StoryHell` and a four-hero limit. Android refreshed its stages cache. The available Unity log did not repeat the earlier stage script exception. A widget layer warning did not identify a switch widget. Raid music and the 3.57.0 client remain untested in-game with these packs.
-
-**Global 3.58.0 APK result for Hell first.** Putting `StoryHell` before `GuildRaid.lua` with a four-hero limit stalled Raid practice after the party appeared. The timer, boss name and movement controls never initialized. Unity reported a null reference in `Oak.StageEventControllerStoryHell.LaunchRoutine`. The trace did not identify the missing object. The dashboard and backend reject new applications of `"hell4-first"`, including renamed JSON files.
-
 ### Guild Wars
 
 Select a phase card to see cooperative or fortress practice. **Siege attack** selects Prep Round with no marked target, which allows entry across the castle map. **Castle 21 defense** selects one locally owned castle for defense practice. Choose the round and castle as needed. Every practice phase skips the basic course automatically. Apply the settings and reopen the game. **Disable Guild Wars** restores the parent Raid and DKA calendars. [Guild War presets, commands and prerequisites](guild-war.md#recommended-siege-practice-command)

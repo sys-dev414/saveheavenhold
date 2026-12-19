@@ -524,22 +524,6 @@ class Session:
             raise RuntimeError("Start a local MuMu session first.")
         self.ensure_alive()
         open_game_activity(device.name, device.adb)
-        # Android can accept the intent even when the app exits during native
-        # initialization. Allow a short gap while the main process restarts.
-        with startup_step(
-            f"Could not confirm Guardian Tales stayed open on {device.name}.",
-            "Retry opening game",
-        ):
-            for delay in (2, 0.75, 0.75):
-                time.sleep(delay)
-                pids = device.adb("shell", "pidof", PACKAGE, check=False).split()
-                if any(pid.isdigit() and int(pid) > 0 for pid in pids):
-                    return
-            raise SessionIssue(
-                f"Guardian Tales did not stay open on {device.name}. "
-                "Check the installed APKs or stop this session and select a working instance.",
-                "Retry opening game",
-            )
 
     def wait_for(self, condition, deadline):
         while time.monotonic() < deadline:
