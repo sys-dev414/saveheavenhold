@@ -10,7 +10,13 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from guardian_tales.runtime.client_cert import HOSTS, generate, openssl_path, prepare_server_tls
+from guardian_tales.runtime.client_cert import (
+    HOSTS,
+    LEGACY_EXTENSIONS,
+    generate,
+    openssl_path,
+    prepare_server_tls,
+)
 
 
 class ClientCertificateTests(unittest.TestCase):
@@ -75,6 +81,46 @@ class ClientCertificateTests(unittest.TestCase):
                 self.assertEqual(datetime.fromisoformat(dates["server"]).timestamp(), end)
                 self.assertEqual(datetime.fromisoformat(dates["authority"]).timestamp(), ca_end)
                 self.assertEqual(self.cert.read_bytes(), original)
+
+    def test_strict_verification_and_one_time_upgrade_before_expiry(self):
+        verify = ("verify", "-x509_strict", "-CAfile", self.ca, "-purpose", "sslserver")
+        self.command(*verify, self.cert)
+        template = self.directory / "server.ext"
+        # Reproduce an issuer that omitted the identifier even on OpenSSL versions
+        # that normally insert it automatically.
+        template.write_text(LEGACY_EXTENSIONS + "authorityKeyIdentifier=none\n", encoding="ascii")
+        self.shorten_leaf(days=7)
+        template.write_bytes(LEGACY_EXTENSIONS.replace("\n", "\r\n").encode())
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.command(*verify, self.cert)
+        unchanged = {
+            p: p.read_bytes() for p in self.directory.iterdir() if p not in (self.cert, template)
+        }
+        prepare_server_tls(self.directory)
+        for host in HOSTS:
+            self.command(*verify, "-verify_hostname", host, self.cert)
+        for path, content in unchanged.items():
+            self.assertEqual(path.read_bytes(), content, path.name)
+        self.assertIn("authorityKeyIdentifier=keyid:always", template.read_text())
+        with patch("guardian_tales.runtime.client_cert.subprocess.run", side_effect=AssertionError):
+            prepare_server_tls(self.directory)
+
+    def test_custom_template_is_untouched_and_failed_upgrade_can_be_retried(self):
+        template = self.directory / "server.ext"
+        template.write_text(LEGACY_EXTENSIONS + "# custom\n", encoding="ascii")
+        with patch("guardian_tales.runtime.client_cert.subprocess.run", side_effect=AssertionError):
+            prepare_server_tls(self.directory)
+        template.write_text(LEGACY_EXTENSIONS, encoding="ascii")
+        original = self.cert.read_bytes(), template.read_bytes()
+        with (
+            patch("guardian_tales.runtime.client_cert._issue_leaf", side_effect=ValueError),
+            patch("sys.stderr") as stderr,
+        ):
+            prepare_server_tls(self.directory)
+        self.assertTrue(stderr.write.called)
+        self.assertEqual((self.cert.read_bytes(), template.read_bytes()), original)
+        prepare_server_tls(self.directory)
+        self.assertNotEqual(template.read_bytes(), original[1])
 
     def test_due_or_expired_leaf_renews_once_with_original_trust_and_keys(self):
         for seconds_left in (48 * 3600 - 1, -3600):

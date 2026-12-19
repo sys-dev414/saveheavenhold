@@ -60,6 +60,14 @@ The connection is valid only until the earlier of those dates. If the server
 certificate already covers the remaining lifetime of the CA, replace the CA
 before it expires.
 
+Older launchers relied on OpenSSL to add the server certificate's Authority
+Key Identifier. If the launcher reports **Missing Authority Key Identifier**,
+start the updated backend and retry. On first startup with the old generated
+`server.ext` template, it reissues the server certificate and updates that
+template for future renewals. It preserves the CA, Android trust file and both
+keys. Custom templates are excluded from this migration. The backend checks the
+replacement with strict verification before installing it.
+
 ### Replace an expiring or expired CA
 
 The development CA lasts 30 days. To replace it, close the game, stop the bridge
