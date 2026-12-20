@@ -73,12 +73,9 @@ class OwnedCopyEditor(GameSaveEditor):
 class CopyRemoval(OwnedCopyEditor):
     @staticmethod
     def change(db, profile, ids):
-        user = profile["User"]
-        custom = custom_weapons.bindings(db, user)
-        if custom:
-            copies = {w["Id"] for w in user["ItemWeapons"] if w["ItemId"] in custom}
-            if selected := copies.intersection(ids):
-                detach_saved_teams(db, profile, selected)
+        custom = custom_weapons.owned_copies(db, profile["User"])
+        if selected := custom.keys() & ids:
+            detach_saved_teams(db, profile, selected)
         remove_owned_items(db, profile, dict.fromkeys(ids, 1))
         return {}
 
@@ -197,6 +194,14 @@ def detach_saved_teams(db, profile, selected):
             raise ValueError("Invalid saved preset revision")
         legacy["Cas"] += 1
     detach_defenses(db, profile, selected)
+
+
+class CustomWeaponRemoval(ForcedCopyRemoval):
+    def change(self, db, profile, ids):
+        copies = custom_weapons.owned_copies(db, profile["User"])
+        if set(ids) != copies.keys():
+            raise ValueError("Review all Custom Weapons before removing them.")
+        return super().change(db, profile, ids)
 
 
 class HiddenEquipmentRemoval(ForcedCopyRemoval):

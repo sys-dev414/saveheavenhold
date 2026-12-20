@@ -38,7 +38,7 @@ const editor = preview ? null : equipmentOptions(load, allowed => {
   bulk.setWritable(allowed);
   grantDialog?.setWritable(allowed);
   creator?.setWritable(allowed);
-  hiddenAccess();
+  collectionAccess();
 });
 document.body.classList.toggle("live-equipment", !preview);
 if (preview) {
@@ -214,8 +214,8 @@ function drawDetails() {
   $("details-heading").textContent = enhance ? "Hammer details" : "Equipment details";
   $("collection-heading").textContent = hidden ? "Hidden Equipment" : enhance ? "Enhance" : kind === "custom" ? "Custom Weapons" : "Equipment";
   $("hidden-filter").hidden = !hidden;
-  $("hidden-remove-all").hidden = preview || !hidden;
-  if (hidden) hiddenAccess();
+  $("equipment-remove-all").hidden = preview || (!hidden && kind !== "custom");
+  if (!preview && (hidden || kind === "custom")) collectionAccess();
   $("hidden-actions").hidden = !hidden || !item;
   $("open-equipment-catalog").hidden = preview || hidden || kind === "custom";
   $("open-custom").hidden = preview || enhance || hidden;
@@ -332,26 +332,36 @@ function paginate(delta) {
   selected = visible[page * pageSize]?.id ?? null;
   note(); draw();
 }
-function hiddenAccess() {
-  const count = hiddenGear.filter(row => !row.missing).length;
-  $("hidden-remove-all").textContent = "Remove all (" + count + ")";
-  $("hidden-remove-all").disabled = !writable || saving || !count;
+function collectionCopies() {
+  if (kind === "custom") return items.filter(row => row.appearance);
+  if (kind === "hidden") return hiddenGear.filter(row => !row.missing);
+  return [];
+}
+function collectionAccess() {
+  const count = collectionCopies().length;
+  $("equipment-remove-all").textContent = "Remove all (" + count + ")";
+  $("equipment-remove-all").disabled = !writable || saving || !count;
+  if (kind !== "hidden") return;
   const item = visible.find(row => row.id === selected);
   const full = item?.missing && !listing.spaceAvailable;
   $("hidden-capacity").hidden = !full;
   $("hidden-action").disabled = !writable || saving || !item || full;
 }
 $("hidden-filter").onchange = () => { note(); filter(); };
-$("hidden-remove-all").onclick = () => {
-  if (kind !== "hidden" || !writable || saving) return;
-  const copies = hiddenGear.filter(row => !row.missing).map(({id, spec}) => ({id, spec}));
+$("equipment-remove-all").onclick = () => {
+  if (preview || !writable || saving) return;
+  const copies = collectionCopies().map(({id, spec}) => ({id, spec}));
   if (!copies.length) return;
+  const custom = kind === "custom";
+  const section = custom ? "Custom Weapons" : "Hidden Equipment";
   const count = copies.length + (copies.length === 1 ? " copy" : " copies");
-  if (!confirm("Permanently remove " + count + " from Hidden Equipment?\n\n" +
-    "This includes all owned copies, even locked ones and those hidden by filters. " +
-    "They will be unequipped from heroes, presets, Colosseum defenses and the Training Room. " +
-    "Regular equipment stays in your inventory. This cannot be undone.")) return;
-  updateHidden("/hidden/remove-all", {copies}, () => null, count + " removed from Hidden Equipment.");
+  const kept = custom ? "Your original weapons and Hidden Equipment will stay in your inventory."
+    : "Regular equipment will stay in your inventory.";
+  if (!confirm("Permanently remove " + count + " from " + section + "?\n\n" +
+    "This includes locked copies and those hidden by filters. " +
+    "They will be unequipped from heroes, presets, Colosseum defenses and the Training Room.\n\n" +
+    kept + " This cannot be undone.")) return;
+  updateCollection("/" + kind + "/remove-all", {copies}, () => null, count + " removed from " + section + ".");
 };
 $("hidden-action").onclick = () => {
   const item = visible.find(row => row.id === selected);
@@ -363,14 +373,14 @@ $("hidden-action").onclick = () => {
   if (!confirm(prompt)) return;
   const body = {spec: item.spec};
   if (!item.missing) body.id = item.id;
-  updateHidden(item.missing ? "/hidden/add" : "/force-delete", body,
+  updateCollection(item.missing ? "/hidden/add" : "/force-delete", body,
     result => item.missing ? result.id : -item.spec,
     item.name + (item.missing ? " added to inventory." : " removed."));
 };
-async function updateHidden(path, body, nextId, message) {
+async function updateCollection(path, body, nextId, message) {
   saving = true;
   $("workspace").inert = true;
-  hiddenAccess();
+  collectionAccess();
   body.version = listing.inventoryVersion;
   try {
     const res = await fetch(equipmentApi + path, {
@@ -379,12 +389,12 @@ async function updateHidden(path, body, nextId, message) {
     const result = await res.json();
     if (res.status === 423) editor.lock();
     if (res.status === 409) await load();
-    if (!res.ok) throw new Error(result.error || "Could not update hidden equipment.");
+    if (!res.ok) throw new Error(result.error || "Could not update equipment.");
     selected = nextId(result);
     try { await load(); note(message); }
     catch { note(message + " Reload to refresh the inventory.", true); }
   } catch (error) { note(error.message, true); }
-  finally { saving = false; $("workspace").inert = false; hiddenAccess(); }
+  finally { saving = false; $("workspace").inert = false; collectionAccess(); }
 }
 if (!preview) {
   $("open-custom").onclick = async () => {

@@ -77,7 +77,8 @@ def variant(base, frame, ident):
     return spec
 
 
-def bindings(db, user=None):
+def owned_copies(db, user=None):
+    """Match the current owner's registry by both inventory ID and custom spec."""
     if not db.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TABLE,)
     ).fetchone():
@@ -89,13 +90,17 @@ def bindings(db, user=None):
         user = json.loads(row[0])["User"]
     owned = {w["Id"]: w["ItemId"] for w in user["ItemWeapons"]}
     return {
-        spec: (base, look)
+        copy: (spec, base, look)
         for copy, spec, base, look in db.execute(
             f"SELECT copy, spec, base, look FROM {TABLE} WHERE owner=? ORDER BY spec",
             (user["Id"],),
         )
         if owned.get(copy) == spec
     }
+
+
+def bindings(db, user=None):
+    return {spec: (base, look) for spec, base, look in owned_copies(db, user).values()}
 
 
 def definitions(pairs, items, references):

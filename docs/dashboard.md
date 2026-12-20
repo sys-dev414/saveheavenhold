@@ -55,6 +55,8 @@ Search the roster by name or ID, or filter by element and **Upgrades available**
 
 **Equipment → Custom weapon** creates a locked copy of an owned exclusive weapon. Choose the exact copy and browse **Regular**, **Hidden**, **Boss & NPC** or **Sprites**. The last two groups require **Mix types** to create a copy because their weapon class is unconfirmed. The available artwork depends on the installed item atlas. Weapon costumes are excluded and can hide the chosen appearance if equipped in game.
 
+**Equipment → Custom Weapons → Remove all** shows the total number of custom copies, including locked copies and those hidden by filters. Confirming permanently removes them and clears their slots on heroes, presets, Colosseum defenses and in the Training Room. Original weapons and Hidden Equipment stay in the inventory.
+
 The copy keeps the base weapon's level, limit breaks, engraving, options, weapon type, skill and hero association. Sprites without their own item definition use the base weapon's details. The panel never grants a boss weapon or a standalone sprite as equipment. If a standalone sprite is missing at startup, the copy uses its original artwork. Libera with the Master Blade appearance was confirmed in game. Preview images and backend checks do not verify how other combinations render in battle.
 
 The backend supplies the earlier rarity entries used by the Item Knowledge screen for evolved custom weapons. These entries are hidden from collection progress and add nothing to your inventory. Existing copies receive the updated definitions at login and keep their IDs. Backend tests cover the rarity links. The in-game details screen opened without errors for existing six-star copies of Fail-not, Blue Spear and Express Engine.

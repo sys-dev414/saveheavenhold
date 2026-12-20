@@ -2723,6 +2723,12 @@ class InventoryPanelTests(unittest.TestCase):
         )
 
     def test_remove_all_hidden_equipment_is_atomic_and_preserves_teams(self):
+        self.check_collection_removal("hidden")
+
+    def test_remove_all_custom_weapons_is_atomic_and_preserves_originals_and_hidden_gear(self):
+        self.check_collection_removal("custom")
+
+    def check_collection_removal(self, collection):
         profile = self.seed_wallet()
         user = profile["User"]
         user.update(
@@ -2730,8 +2736,14 @@ class InventoryPanelTests(unittest.TestCase):
             ItemIdCounter=23,
             Characters=[dict(Id=1, Weapon1=21, Accessory1=15)],
         )
+        custom = collection == "custom"
+        if custom:
+            user["ItemWeapons"].append(
+                dict(Id=10, ItemId=9010110, Amount=1, Locked=True, Experience=0)
+            )
         original = list(user["ItemWeapons"])
-        copies = [dict(id=21, spec=9010110), dict(id=22, spec=9010110), dict(id=23, spec=9010274)]
+        specs = (9019994, 9019984, 9019974) if custom else (9010110, 9010110, 9010274)
+        copies = [dict(id=i, spec=spec) for i, spec in enumerate(specs, start=21)]
         user["ItemWeapons"].extend(
             dict(Id=c["id"], ItemId=c["spec"], Amount=1, Locked=True, Experience=0) for c in copies
         )
@@ -2744,12 +2756,26 @@ class InventoryPanelTests(unittest.TestCase):
             id="rival",
             members=[member],
             positions=[13],
-            items={"23": 9010274, "15": 3},
+            items={"23": specs[2], "15": 3},
             upgrades={"23": {}, "15": {}},
         )
         library = dict(revision=2, teams=[team], slots=["rival", None, None])
         db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
         with db:
+            if custom:
+                db.execute(
+                    "CREATE TABLE custom_weapon_copies (owner INTEGER, copy INTEGER, "
+                    "spec INTEGER, base INTEGER, look, PRIMARY KEY(owner, spec))"
+                )
+                db.executemany(
+                    "INSERT INTO custom_weapon_copies VALUES (?, ?, ?, 5, ?)",
+                    [
+                        (user["Id"], 21, specs[0], 9010110),
+                        (user["Id"], 22, specs[1], "retired_staff"),
+                        (user["Id"], 23, specs[2], 9010274),
+                        (user["Id"] + 1, 21, specs[0], 9010110),
+                    ],
+                )
             db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
             db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
             db.execute("CREATE TABLE colosseum_practice (owner INTEGER PRIMARY KEY, value TEXT)")
@@ -2761,8 +2787,13 @@ class InventoryPanelTests(unittest.TestCase):
                 db.execute(f"INSERT INTO {table} VALUES (1,?)", (json.dumps(value),))
 
         api = "/api/game/equipment"
-        path = api + "/hidden/remove-all"
-        body = dict(version=self.call(api)["inventoryVersion"], copies=copies)
+        path = f"{api}/{collection}/remove-all"
+        listing = self.call(api)
+        if custom:
+            self.assertEqual(
+                [r["id"] for r in listing["rows"] if r.get("appearance")], [21, 22, 23]
+            )
+        body = dict(version=listing["inventoryVersion"], copies=copies)
 
         def reject(payload, code):
             with self.assertRaises(HTTPError) as error:
@@ -2773,9 +2804,11 @@ class InventoryPanelTests(unittest.TestCase):
         with StateLock(self.root):
             reject(body, 423)
         reject(dict(body, copies=copies[:-1]), 400)
-        reject(dict(body, copies=copies + [dict(id=15, spec=original[-1]["ItemId"])]), 400)
+        reject(dict(body, copies=copies + [dict(id=15, spec=5)]), 400)
+        if custom:
+            reject(dict(body, copies=copies + [dict(id=10, spec=9010110)]), 400)
         reject(dict(body, copies=copies + copies[:1]), 400)
-        # Fail after the defense writes and check that all edits roll back together.
+        # Fail after preset writes and check that all edits roll back together.
         user["TrainingSlots"] = []
         with db:
             db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
@@ -2787,11 +2820,19 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertEqual(read("colosseum_practice"), library)
         self.assertEqual(read("colosseum_defense"), defense)
         self.assertEqual(read("party_preset_state"), preset)
+        if custom:
+            self.assertEqual(len(custom_weapons.owned_copies(db, user)), 3)
         user["TrainingSlots"] = {"2": {"ItemId": 22}}
         with db:
             db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
         result = self.call(path, body)
         self.assertEqual(result["ids"], [21, 22, 23])
+        if custom:
+            self.assertEqual(
+                db.execute("SELECT owner, copy FROM custom_weapon_copies").fetchall(),
+                [(user["Id"] + 1, 21)],
+            )
+            self.assertFalse(any(row.get("appearance") for row in self.call(api)["rows"]))
         reject(body, 409)
         user["Cas"] += 1
         user["ItemWeapons"] = original

@@ -229,14 +229,14 @@ class EquipmentOptionEditor(GameSaveEditor):
         with self.reader() as db:
             user = self.profile(db)["User"]
             pending = self.pending_items(db, "weapon_option_proposals")
-            pairs = custom_weapons.bindings(db, user)
+            copies = custom_weapons.owned_copies(db, user)
         equipped = gear_references(user["Characters"])
         training = {slot.get("ItemId") for slot in user.get("TrainingSlots", {}).values()}
         rows, used = [], {}
         base = unlocked_weapon_level(user)
         for item in user["ItemWeapons"]:
             ident, key = item["Id"], item["ItemId"]
-            source, look = pairs.get(key, (key, None))
+            _, source, look = copies.get(ident, (key, key, None))
             spec = self.catalog.specs.get(source, {})
             used[key] = self.specs.get(source)
             name = (
@@ -313,7 +313,8 @@ class EquipmentOptionEditor(GameSaveEditor):
         ):
             return 409, {"error": "This equipment changed. Review its current options again."}
         item = matches[0]
-        source = custom_weapons.bindings(db, user).get(item["ItemId"], (item["ItemId"], None))[0]
+        custom = custom_weapons.owned_copies(db, user).get(item["Id"])
+        source = custom[1] if custom else item["ItemId"]
         spec = self.specs.get(source)
         pending = item["Id"] in self.pending_items(db, "weapon_option_proposals")
         if pending:
