@@ -146,3 +146,36 @@
 .tile.missing .tile-art { opacity: .7; filter: saturate(.55); }
 .tile.missing .tile-header { color: var(--gold); font-weight: 800; font-size: 1rem; }
 #facts .skill { grid-column: 1 / -1; }
+#open-custom, .custom-mark, .types [data-type="custom"] { color:var(--gold); }
+#open-custom { background:#43374a; border-color:#967258; }
+#open-equipment-catalog:not([hidden]) + #open-custom, #bulk-toggle:not([hidden]) ~ #open-custom { margin-left:0; }
+.collection-bar:has(#open-custom:not([hidden])) { flex-wrap:wrap; padding-block:7px; }
+#custom-weapon { width:min(990px,96vw); }
+#custom-close { color:var(--muted); border:0; background:transparent; font-size:1.55rem; }
+.custom-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; padding:14px 18px 0; }
+.custom-columns h3 { display:flex; gap:8px; align-items:center; font-size:.98rem; margin:0 0 10px; }
+.custom-columns h3 span { border-radius:50%; padding:3px 8px; background:#344760; color:var(--gold); }
+.custom-columns h3 label { margin-left:auto; font-size:.86rem; color:var(--blue); cursor:pointer; }
+#custom-mixed { accent-color:var(--gold); vertical-align:middle; }
+.custom-columns .catalog-filters { grid-template-columns:minmax(0,1fr) 35%; gap:8px; font-size:.87rem; }
+.custom-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:118px; gap:7px; margin-top:10px; }
+@media(min-width:781px) { .custom-grid { min-height:243px; align-content:start; } }
+.custom-grid .tile { position:relative; --hero-face-size:20px; aspect-ratio:auto; padding:4px; }
+.custom-grid .tile-header { font-size:.73rem; }
+.look-hidden { color:#ffe4a0; font-size:.7rem; font-weight:750; }
+.custom-grid p { grid-column:1/-1; color:var(--muted); text-align:center; }
+.custom-columns .pager { margin-block:7px; padding:0; }
+#custom-preview { margin:0 18px; display:flex; align-items:center; gap:14px; padding:10px 14px; background:linear-gradient(115deg,#314a66,#243149 55%,#332c46); border:1px solid #485d78; border-radius:7px; font-size:.85rem; line-height:1.48; color:var(--muted); }
+#custom-preview strong { font-size:1.05rem; color:white; }
+#custom-preview .hero-art { width:68px; height:68px; flex:none; }
+#custom-warning, #custom-status { color:var(--muted); font-size:.84rem; margin:0; }
+#custom-warning { margin:10px 18px; }
+#custom-status.mixed { color:var(--gold); }
+#custom-create { margin-left:auto; flex:none; }
+@media(max-width:780px) {
+  .custom-columns { grid-template-columns:minmax(0,1fr); gap:6px; padding:12px; }
+  .custom-grid { grid-auto-rows:100px; gap:4px; }
+  .custom-grid .tile { padding:2px; gap:0; }
+  #custom-weapon footer { flex-wrap:wrap; padding:10px; }
+  #custom-preview, #custom-warning { margin-inline:12px; }
+}

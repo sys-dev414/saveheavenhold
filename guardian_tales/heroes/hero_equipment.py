@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from guardian_tales.administration.head_hunter_static import active_spec as head_hunter_spec
 from guardian_tales.administration.test_item_static import active_specs
+from guardian_tales.inventory import custom_weapons
 from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
@@ -267,6 +268,11 @@ def _change_in_transaction(account, body, operation_id, route):
     assignments = requested_changes(route, body, profile)
     heroes, originals = catalog(account.references.read_bytes("static_data_get.bin"))
     items = dict(originals)
+    items.update(
+        custom_weapons.definitions(
+            custom_weapons.bindings(account.db, user), originals, account.references
+        )
+    )
     for encoded_spec in active_specs(account.db):
         spec = json.loads(encoded_spec)
         if spec["Id"] in items:

@@ -80,6 +80,11 @@ class InventoryHandler(LocalPanelHandler):
                         "image/png",
                         inventory_icon(UI.read(self.server.references, frame=frame)),
                     )
+            frame = re.fullmatch(r"/weapon-sprite/([A-Za-z0-9_]{1,100})\.png", path)
+            if frame:
+                return self.reply(
+                    200, "image/png", self.server.inventory.custom_weapons.sprite_icon(frame[1])
+                )
             icon = re.fullmatch(r"/icon/([0-9]{1,10})\.png", path)
             if icon:
                 return self.reply(

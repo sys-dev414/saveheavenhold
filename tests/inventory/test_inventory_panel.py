@@ -23,11 +23,13 @@ from urllib.request import Request, urlopen
 
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
+from guardian_tales.administration import test_item_static
 from guardian_tales.content.native_rows import binary_rows, pack_rows
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.heroes import experimental_static
 from guardian_tales.heroes.awakening_catalog import Node, Tree
 from guardian_tales.heroes.characters import new_character
+from guardian_tales.inventory import custom_weapons
 from guardian_tales.inventory_panel import server
 from guardian_tales.inventory_panel.application import InventoryApplication
 from guardian_tales.inventory_panel.equipment import english_inventory_names
@@ -184,6 +186,7 @@ def prepare_inventory(root):
             dict(
                 Id=5,
                 Name="test_sword",
+                SpriteName={"default": "sword"},
                 Type="weapon",
                 WeaponType="onehandsword",
                 OriginRarity=4,
@@ -330,6 +333,7 @@ def prepare_inventory(root):
                 hidden,
                 Id=9010110,
                 Name="master_sword_normal",
+                SpriteName={"default": "master_sword"},
                 Damage=8333.333,
                 SuperBattleAction="SuperLaser:MasterBladeBeam",
             ),
@@ -2499,6 +2503,205 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertFalse(listing["spaceAvailable"])
         self.assertEqual(listing["rows"][-2]["options"], [])
         self.assertEqual(listing["rows"][-1]["options"][0]["OptionId"], 7)
+
+    def test_existing_myth_copy_has_private_knowledge_chain_without_inventory_edits(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user["ItemWeapons"].append(dict(user["ItemWeapons"][-1], Id=21, ItemId=9019995))
+        user["ItemIdCounter"] = 21
+        refs = self.server.inventory.catalog.refs
+        raw = refs.read_bytes("static_data_get.bin")
+        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute(
+                "CREATE TABLE custom_weapon_copies (owner INTEGER, copy INTEGER, "
+                "spec INTEGER, base INTEGER, look INTEGER, PRIMARY KEY(owner, spec))"
+            )
+            db.execute(
+                "INSERT INTO custom_weapon_copies VALUES (?, 21, 9019995, 58, 9010110)",
+                (user["Id"],),
+            )
+            body = test_item_static.bootstrap_seed(
+                db, refs, "static_data_get.bin", {}, lambda *_: raw
+            )
+            self.assertEqual(custom_weapons.bindings(db), {9019995: (58, 9010110)})
+            self.assertEqual(
+                json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0]), profile
+            )
+        native = test_item_static.item_definitions(raw)
+        actual = test_item_static.item_definitions(body)
+        self.assertEqual(actual[:-2], native)
+        origin, copy = actual[-2:]
+        self.assertEqual(origin["Id"], copy["Id"] - copy["Rarity"] + copy["OriginRarity"])
+        self.assertEqual(origin["EvolveTo"], {"Default": 9019995})
+        self.assertEqual(copy["Id"], 9019995)
+        self.assertEqual(copy["SpriteName"], {"default": "master_sword"})
+        self.assertNotIn("EvolveTo", copy)
+        for item in (origin, copy):
+            self.assertEqual(item["SortingNumber"], -1)
+            self.assertFalse(item["Summonable"])
+            self.assertFalse(item["Composable"])
+
+    def test_custom_knowledge_chain_handles_three_tiers_and_reserved_ids(self):
+        base = dict(Type="weapon", WeaponType="staff", OriginRarity=3, ExclusiveCharacterId=1)
+        items = {
+            103: dict(base, Id=103, Rarity=3, EvolveTo={"Default": 104}),
+            104: dict(base, Id=104, Rarity=4, EvolveTo={"Default": 12, "KakaoGlobal": 105}),
+            105: dict(base, Id=105, Rarity=5, SpriteName={"default": "original"}),
+        }
+        pairs = {9059995: (105, "retired_staff")}
+        refs = self.server.inventory.catalog.refs
+        family = custom_weapons.catalog_definitions(pairs, items, refs)
+        self.assertEqual(family[9059993]["EvolveTo"], {"Default": 9059994})
+        self.assertEqual(family[9059994]["EvolveTo"], {"Default": 9059995})
+        self.assertEqual(family[9059995]["SpriteName"], items[105]["SpriteName"])
+        items[9059993] = dict(Id=9059993, Type="weapon")
+        standalone = custom_weapons.catalog_definitions(pairs, items, refs)
+        self.assertEqual(list(standalone), [9059995])
+        self.assertEqual(standalone[9059995]["OriginRarity"], 5)
+        self.assertEqual(items[105]["OriginRarity"], 3)
+
+    def test_custom_appearances_exclude_costumes_and_require_consent_for_untyped_art(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user["TrainingSlots"] = {}
+        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+            # Databases from the original creator store numeric appearance IDs.
+            db.execute(
+                "CREATE TABLE custom_weapon_copies (owner INTEGER, copy INTEGER, "
+                "spec INTEGER, base INTEGER, look INTEGER, PRIMARY KEY(owner, spec))"
+            )
+        editor = self.server.inventory.custom_weapons
+        frames = {
+            "staff_event": (10, 0, 20, 20),
+            "tea_sword": (10, 0, 20, 20),
+            "boss_sword": (30, 0, 20, 20),
+            "staff_test": (50, 0, 20, 20),
+            "potion": (70, 0, 20, 20),
+        }
+        art = "guardian_tales.inventory_panel.custom_weapons."
+        self.enterContext(patch(art + "item_frames", return_value=frames))
+        self.enterContext(patch(art + "ICONS")).read.return_value = b"png"
+        self.enterContext(patch(art + "inventory_icon", side_effect=lambda png: png))
+        self.enterContext(patch.object(custom_weapons, "item_frames", return_value=frames))
+        self.enterContext(
+            patch.dict(
+                editor.native,
+                {
+                    710: dict(Id=710, Type="equipcostume", SpriteName={"default": "staff_event"}),
+                    711: dict(
+                        Id=711,
+                        Type="weapon",
+                        WeaponType="custom",
+                        SpriteName={"default": "boss_sword"},
+                    ),
+                },
+            )
+        )
+        api = "/api/game/equipment"
+        looks = {r["spec"]: r["source"] for r in self.call(api + "/custom")["looks"]}
+        self.assertEqual(looks[711], "npc")
+        self.assertEqual(looks["staff_test"], "sprite")
+        self.assertFalse(looks.keys() & {710, "tea_sword", "staff_event", "potion", "boss_sword"})
+        self.assertEqual(self.call("/weapon-sprite/staff_test.png"), b"png")
+        with self.assertRaises(HTTPError) as forbidden:
+            self.call("/weapon-sprite/tea_sword.png")
+        self.assertEqual(forbidden.exception.code, 404)
+        forbidden.exception.close()
+        payload = dict(
+            id=15, look="staff_test", mixed=True, version=self.call(api)["inventoryVersion"]
+        )
+        for invalid in [
+            dict(look=710),
+            dict(look="tea_sword"),
+            dict(look="../staff_test"),
+            dict(look=[]),
+            dict(look=711, mixed=False),
+            dict(mixed=False),
+        ]:
+            with self.assertRaises(HTTPError) as rejected:
+                self.call(api + "/custom", dict(payload, **invalid))
+            self.assertEqual(rejected.exception.code, 400)
+            rejected.exception.close()
+        result = self.call(api + "/custom", payload)
+        listing = self.call(api)
+        self.assertEqual(listing["rows"][-1]["appearance"], "staff_test")
+        with editor.reader() as db:
+            pairs = custom_weapons.bindings(db)
+            refs = editor.catalog.refs
+            clone = custom_weapons.definitions(pairs, editor.native, refs)[result["spec"]]
+            self.assertEqual(clone["SpriteName"], {"default": "staff_test"})
+            self.assertEqual(clone["WeaponType"], "onehandsword")
+            with patch.object(custom_weapons, "item_frames", return_value={}):
+                fallback = custom_weapons.definitions(pairs, editor.native, refs)[result["spec"]]
+                self.assertEqual(fallback.get("SpriteName"), editor.native[5].get("SpriteName"))
+        self.call(api + "/force-delete", dict(result, version=listing["inventoryVersion"]))
+        with editor.reader() as db:
+            self.assertFalse(custom_weapons.bindings(db))
+            self.assertEqual(editor.profile(db)["User"]["ItemWeapons"], user["ItemWeapons"])
+
+    def test_custom_weapon_copies_owned_exclusive_and_removes_only_the_variant(self):
+        profile = self.seed_wallet()
+        user = profile["User"]
+        user["TrainingSlots"] = {}
+        api = "/api/game/equipment"
+        editor = self.server.inventory.custom_weapons
+        self.enterContext(patch.object(editor.catalog, "icon", return_value=b"png"))
+        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+        catalog = self.call(api + "/custom")
+        self.assertIn("5", catalog["bases"])
+        self.assertIn(9010110, [r["spec"] for r in catalog["looks"]])
+        payload = dict(id=15, look=9010110, mixed=False, version=self.call(api)["inventoryVersion"])
+        for invalid in [dict(id=11), dict(look=5), dict(look=9020100), dict(mixed=1)]:
+            with self.assertRaises(HTTPError) as rejected:
+                self.call(api + "/custom", dict(payload, **invalid))
+            self.assertEqual(rejected.exception.code, 400)
+            rejected.exception.close()
+        with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+            self.call(api + "/custom", payload)
+        self.assertEqual(locked.exception.code, 423)
+        locked.exception.close()
+        with patch.dict(editor.catalog.specs[9010110], WeaponType="basket"):
+            with self.assertRaises(HTTPError) as mismatch:
+                self.call(api + "/custom", payload)
+            self.assertEqual(mismatch.exception.code, 400)
+            mismatch.exception.close()
+            result = self.call(api + "/custom", dict(payload, mixed=True))
+        with self.assertRaises(HTTPError) as stale:
+            self.call(api + "/custom", payload)
+        self.assertEqual(stale.exception.code, 409)
+        stale.exception.close()
+        listing = self.call(api)
+        self.assertEqual(listing["rows"][-1]["appearance"], 9010110)
+        refs = editor.catalog.refs
+        raw = refs.read_bytes("static_data_get.bin")
+
+        def overlay(db):
+            return test_item_static.bootstrap_seed(
+                db, refs, "static_data_get.bin", {}, lambda *_: raw
+            )
+
+        with editor.reader() as db:
+            actual = editor.profile(db)["User"]["ItemWeapons"]
+            original = user["ItemWeapons"]
+            self.assertEqual(actual[:-1], original)
+            self.assertEqual(actual[-1], dict(original[-1], Id=result["id"], ItemId=result["spec"]))
+            items = test_item_static.item_definitions(overlay(db))
+            clone = items[-1]
+            self.assertEqual(clone["Id"], result["spec"])
+            self.assertEqual(clone["WeaponType"], "onehandsword")
+            self.assertEqual(clone["SpriteName"], {"default": "master_sword"})
+            self.assertNotIn("SuperBattleAction", clone)
+            self.assertNotIn("Damage", clone)
+            self.assertEqual(clone["ExclusiveCharacterId"], 1)
+        self.call(api + "/force-delete", dict(result, version=listing["inventoryVersion"]))
+        with editor.reader() as db:
+            self.assertEqual(editor.profile(db)["User"]["ItemWeapons"], original)
+            self.assertEqual(overlay(db), raw)
 
     def test_retired_oni_club_remains_removable_from_owned_equipment(self):
         profile = self.seed_wallet()

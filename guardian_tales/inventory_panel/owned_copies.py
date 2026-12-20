@@ -4,6 +4,7 @@
 import json
 
 from guardian_tales.accounts.snapshots import PRESET_OVERLAYS, preserved_read
+from guardian_tales.inventory import custom_weapons
 from guardian_tales.inventory.item_lock import set_item_protection
 from guardian_tales.inventory.item_sell import EQUIPMENT_FIELDS, gear_slots, remove_owned_items
 from guardian_tales.inventory.jewel_upgrade import owned_inventory, return_one_jewel
@@ -72,6 +73,12 @@ class OwnedCopyEditor(GameSaveEditor):
 class CopyRemoval(OwnedCopyEditor):
     @staticmethod
     def change(db, profile, ids):
+        user = profile["User"]
+        custom = custom_weapons.bindings(db, user)
+        if custom:
+            copies = {w["Id"] for w in user["ItemWeapons"] if w["ItemId"] in custom}
+            if selected := copies.intersection(ids):
+                detach_saved_teams(db, profile, selected)
         remove_owned_items(db, profile, dict.fromkeys(ids, 1))
         return {}
 
@@ -183,18 +190,22 @@ def detach_defenses(db, profile, ids):
         )
 
 
+def detach_saved_teams(db, profile, selected):
+    legacy = profile.get("UserPartyPreset")
+    if detach_selected(legacy, selected) and "Cas" in legacy:
+        if not integer(legacy["Cas"], MAX_REVISION - 1):
+            raise ValueError("Invalid saved preset revision")
+        legacy["Cas"] += 1
+    detach_defenses(db, profile, selected)
+
+
 class HiddenEquipmentRemoval(ForcedCopyRemoval):
     def change(self, db, profile, ids):
         selected = set(ids)
         owned = {row["Id"] for row in profile["User"]["ItemWeapons"] if row["ItemId"] in self.specs}
         if selected != owned:
             raise ValueError("Review all owned Hidden Equipment copies before removing them.")
-        legacy = profile.get("UserPartyPreset")
-        if detach_selected(legacy, selected) and "Cas" in legacy:
-            if not integer(legacy["Cas"], MAX_REVISION - 1):
-                raise ValueError("Invalid saved preset revision")
-            legacy["Cas"] += 1
-        detach_defenses(db, profile, selected)
+        detach_saved_teams(db, profile, selected)
         return super().change(db, profile, ids)
 
 

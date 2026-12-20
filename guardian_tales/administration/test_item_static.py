@@ -6,6 +6,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.inventory import custom_weapons
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 from guardian_tales.settlement.village import integer
 
@@ -133,10 +134,11 @@ def active_specs(db):
 
 
 @lru_cache(maxsize=2)
-def prepare(body, specs):
+def prepare(body, specs, weapons=()):
     items = copy.deepcopy(item_definitions(body))
-    added = [json.loads(s) for s in specs]
-    if not added or len(added) > MAX_GRANTS:
+    added = [json.loads(s) for s in (*specs, *weapons)]
+    # A private copy can require one catalog entry per rarity, from normal to myth.
+    if not added or len(specs) > MAX_GRANTS or len(weapons) > 6 * MAX_GRANTS:
         raise ValueError("Invalid test-pin overlay size")
     if (
         {s["Id"] for s in added} & {s["Id"] for s in items}
@@ -168,10 +170,20 @@ def bootstrap_seed(db, references, filename, request, parent):
     if filename not in ("static_data_get.bin", "static_data_check.bin"):
         return parent(references, filename, request)
     specs = active_specs(db)
-    if not specs:
+    pairs = custom_weapons.bindings(db)
+    if not specs and not pairs:
         return parent(references, filename, request)
     source = parent(references, "static_data_get.bin", request)
-    body, checksum = prepare_static(references, prepare, source, specs)
+    weapons = ()
+    if pairs:
+        items = {s["Id"]: s for s in item_definitions(source)}
+        if len(pairs) > MAX_GRANTS:
+            raise ValueError("Custom weapon registry exceeds its limit")
+        variants = custom_weapons.catalog_definitions(pairs, items, references)
+        weapons = tuple(json.dumps(s, separators=(",", ":")) for s in variants.values())
+        if not specs and not weapons:
+            return parent(references, filename, request)
+    body, checksum = prepare_static(references, prepare, source, specs, weapons)
     if filename == "static_data_get.bin":
         return body
     return json.dumps(

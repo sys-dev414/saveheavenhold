@@ -27,6 +27,7 @@ FILES = {
     "/quantity-editor.js": (STATIC / "shared/quantity-editor.js", JS),
     "/equipment-options.js": (STATIC / "equipment/options.js", JS),
     "/equipment-add.js": (STATIC / "equipment/add.js", JS),
+    "/custom-weapons.js": (STATIC / "equipment/custom.js", JS),
     "/hero-add.js": (STATIC / "heroes/add.js", JS),
     "/account-appearance.js": (STATIC / "account/appearance.js", JS),
     "/copy-protection.js": (STATIC / "shared/copy-protection.js", JS),

@@ -65,6 +65,7 @@
           <button type="button" class="delete-copy-button" id="hidden-remove-all" aria-describedby="equipment-access" hidden disabled>Remove all</button>
           <button type="button" id="bulk-toggle" aria-pressed="false" aria-controls="bulk-toolbar" hidden>Select items</button>
           <button type="button" id="open-equipment-catalog" class="open-item-catalog" aria-haspopup="dialog" hidden disabled>Add equipment</button>
+          <button type="button" id="open-custom" class="open-item-catalog" aria-haspopup="dialog" hidden>Custom weapon</button>
         </header>
         <div class="collection-body">
           <div class="rack">
@@ -85,3 +86,38 @@
     </div>
     <p id="message" role="status" hidden></p>
   </main>
+  <dialog id="custom-weapon" class="item-catalog" aria-labelledby="custom-title">
+    <header class="section-bar">
+      <h2 id="custom-title">Create custom weapon</h2>
+      <button id="custom-close" aria-label="Close weapon creator">×</button>
+    </header>
+    <div class="custom-columns">
+      <section>
+        <h3><span>1</span> Your exclusive weapon</h3>
+        <div class="catalog-filters">
+          <input type="search" id="base-search" aria-label="Search owned weapons" placeholder="Weapon, hero or copy ID" autofocus>
+          <select id="base-kind" aria-label="Base weapon type"></select>
+        </div>
+        <div class="custom-grid" id="base-grid" role="group" aria-label="Owned exclusive weapons"></div>
+        <div class="pager"><span id="base-range"></span><button aria-label="Previous weapons" id="base-prev">‹</button><button aria-label="Next weapons" id="base-next">›</button></div>
+      </section>
+      <section>
+        <h3><span>2</span> Appearance <label><input id="custom-mixed" type="checkbox"> Mix types</label></h3>
+        <div class="catalog-filters">
+          <input type="search" id="look-search" aria-label="Search appearances" placeholder="Name, hero or ID">
+          <select id="look-kind" aria-label="Appearance source">
+            <option value="all">All looks</option>
+            <option value="hidden">Hidden</option>
+            <option value="npc">Boss &amp; NPC</option>
+            <option value="sprite">Sprites</option>
+            <option value="regular">Regular</option>
+          </select>
+        </div>
+        <div class="custom-grid" id="look-grid" role="group" aria-label="Weapon appearances"></div>
+        <div class="pager"><span id="look-range"></span><button aria-label="Previous appearances" id="look-prev">‹</button><button aria-label="Next appearances" id="look-next">›</button></div>
+      </section>
+    </div>
+    <div id="custom-preview" aria-live="polite"></div>
+    <p id="custom-warning"></p>
+    <footer><p id="custom-status" role="status"></p><button id="custom-create" class="apply-button" disabled>Create copy</button></footer>
+  </dialog>

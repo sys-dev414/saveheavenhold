@@ -7,6 +7,7 @@ from io import BytesIO
 
 from guardian_tales.administration.head_hunter_static import SOURCE, VARIANT, active_spec
 from guardian_tales.administration.test_item_static import PIN_ID, active_specs
+from guardian_tales.inventory.custom_weapons import sprite
 from guardian_tales.panel_common.artwork import UI, Atlas
 
 from .equipment import EquipmentDisplay
@@ -17,6 +18,14 @@ NAMES = {
     SOURCE: "Head Hunter",
     VARIANT: "Head Hunter Myth",
     PIN_ID: "Rustic but Precious Pin",
+}
+APPEARANCE_NAMES = {
+    "plaguedoctor_sword": "Plague Doctor Sword",
+    "mk2_grenade_launcher": "MK.2 Grenade Launcher",
+    "fakeguardian_twohandsword": "Fake Guardian Greatsword",
+    "staff_bellial_core": "Bellial Core Staff",
+    "evil_energy_sword": "Red Energy Saber",
+    "evil_energy_sword_blue": "Blue Energy Saber",
 }
 ICONS = Atlas("spritesheets/items", "items")
 CHARACTERS = Atlas("spritesheets/heroes", "characters")
@@ -61,6 +70,10 @@ class InventoryCatalog:
         if head:
             self.specs[VARIANT] = json.loads(head)
         self.has_icons = ICONS.available(references) or UI.available(references)
+
+    def appearance_name(self, key):
+        frame = sprite(self.specs.get(key, {})) or str(key)
+        return self.names.get(key) or APPEARANCE_NAMES.get(frame) or frame.replace("_", " ").title()
 
     def icon(self, ident):
         spec = self.specs.get(ident, {})

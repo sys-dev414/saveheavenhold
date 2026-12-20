@@ -10,7 +10,7 @@ const hammerEditor = preview ? null : quantityEditor($("hammer-editor"), {
   api: "/api/game/equipment/hammers", accessId: "equipment-access",
   lock: () => editor.lock(), reload: load, saved: () => draw(),
 });
-let grantDialog, listing, writable = false;
+let grantDialog, creator, listing, writable = false;
 function protectionChanged(result) {
   listing.revision = result.revision;
   listing.inventoryVersion = result.inventoryVersion;
@@ -37,6 +37,7 @@ const editor = preview ? null : equipmentOptions(load, allowed => {
   protection.setWritable(allowed);
   bulk.setWritable(allowed);
   grantDialog?.setWritable(allowed);
+  creator?.setWritable(allowed);
   hiddenAccess();
 });
 document.body.classList.toggle("live-equipment", !preview);
@@ -76,10 +77,12 @@ function art(item, className) {
   const fallback = el("span", "fallback", item.name.split(/\s+/u).slice(0, 2).map(w => w[0]).join("").toUpperCase());
   wrap.append(fallback);
   if (hasIcons) {
-    const img = image("/icon/" + item.spec + ".png");
+    const visual = item.appearance || item.spec;
+    const path = typeof visual === "string" ? "/weapon-sprite/" : "/icon/";
+    const img = image(path + encodeURIComponent(visual) + ".png");
     img.hidden = true;
     img.onload = () => {
-      if (types.has(item.kind)) sizeItemSprite(img);
+      if (types.has(item.kind) || item.kind === "custom") sizeItemSprite(img);
       fallback.hidden = true;
       img.hidden = false;
     };
@@ -128,6 +131,10 @@ function drawTypes() {
       iconUrl: "/type-icon/equipment.png",
     });
   }
+  if (!preview) filters.splice(1, 0, {
+    key: "custom", name: "Custom Weapons", count: items.filter(item => item.appearance).length,
+    iconUrl: "/type-icon/equipcostume.png",
+  });
   if (!preview) filters.push({
     key: "enhance", name: "Enhance", count: hammers.length,
     iconUrl: hammers.length && hasIcons ? "/icon/" + hammers[0].spec + ".png" : null,
@@ -174,6 +181,7 @@ function tile(item, pressed, idLabel) {
     quantity: item.kind === "enhance" ? quantityFormat.format(item.amount) : null });
   button.dataset.grade = item.grade ?? "";
   const markers = decorateEquipment(button, item);
+  if (item.appearance) button.querySelector(".tile-header").prepend(el("span","custom-mark","✦"));
   if (item.missing) {
     button.classList.add("missing");
     button.querySelector(".tile-header").prepend(el("span", "", "+"));
@@ -204,13 +212,16 @@ function drawDetails() {
   deletion?.show(item && !enhance && !hidden);
   protection?.select(enhance || hidden ? null : item);
   $("details-heading").textContent = enhance ? "Hammer details" : "Equipment details";
-  $("collection-heading").textContent = hidden ? "Hidden Equipment" : enhance ? "Enhance" : "Equipment";
+  $("collection-heading").textContent = hidden ? "Hidden Equipment" : enhance ? "Enhance" : kind === "custom" ? "Custom Weapons" : "Equipment";
   $("hidden-filter").hidden = !hidden;
   $("hidden-remove-all").hidden = preview || !hidden;
   if (hidden) hiddenAccess();
   $("hidden-actions").hidden = !hidden || !item;
-  $("open-equipment-catalog").hidden = preview || hidden;
-  $("empty").textContent = enhance ? "No owned hammers match these filters." : "No equipment matches these filters.";
+  $("open-equipment-catalog").hidden = preview || hidden || kind === "custom";
+  $("open-custom").hidden = preview || enhance || hidden;
+  $("empty").textContent = kind === "custom" && !items.some(row => row.appearance)
+    ? "Choose Custom weapon to make a copy with a new appearance."
+    : enhance ? "No owned hammers match these filters." : "No equipment matches these filters.";
   $("placeholder").querySelector("p").textContent = enhance ? "Select a hammer to see its quantity." : "Select equipment to see its details.";
   $("tiles").setAttribute("aria-label", enhance ? "Owned hammer stacks" : "Equipment copies");
   $("preview-link").hidden = enhance || hidden;
@@ -253,6 +264,8 @@ function drawDetails() {
   );
   if (preview && item.original !== item.locked) $("facts").append(fact("Original protection", item.original ? "Locked" : "Unlocked"));
   if (item.training) $("facts").append(fact("Training room", "In session"));
+  if (item.appearance) $("facts").append(fact("Custom appearance",
+    typeof item.appearance === "string" ? item.appearance : "#" + item.appearance));
   $("lock").textContent = item.locked ? "Unlock in preview" : "Lock in preview";
   $("lock").hidden = !preview;
   $("lock").disabled = saving;
@@ -281,7 +294,7 @@ function filter() {
   const ownership = $("hidden-filter").value;
   const inventory = hidden ? hiddenGear : kind === "enhance" ? hammers : items;
   visible = inventory.filter(item => (hidden ? ownership === "all" || ownership === (item.missing ? "missing" : "owned")
-    : kind === "all" || item.kind === kind) && (!search ||
+    : kind === "custom" ? item.appearance : kind === "all" || item.kind === kind) && (!search ||
     [item.name, item.key, typeName(item.kind), item.rarityName, item.level, item.id, item.spec].join(" ").toLowerCase().includes(search)));
   visible.sort((a, b) => {
     if (hidden && (order === "level" || order === "id")) return a.spec - b.spec;
@@ -374,6 +387,19 @@ async function updateHidden(path, body, nextId, message) {
   finally { saving = false; $("workspace").inert = false; hiddenAccess(); }
 }
 if (!preview) {
+  $("open-custom").onclick = async () => {
+    try {
+      const { customWeapons } = await import("/custom-weapons.js");
+      creator ??= customWeapons(types, tile, drawEquipmentArt, async id => {
+        selected = id;
+        kind = "custom";
+        $("search").value = "";
+        await load();
+        note("Custom copy #" + id + " created. Unequip any weapon costume to see its appearance.");
+      }, load);
+      await creator.open(listing, selected, writable);
+    } catch (error) { note(error.message, true); }
+  };
   const opener = $("open-equipment-catalog");
   opener.hidden = false;
   opener.onclick = async () => {

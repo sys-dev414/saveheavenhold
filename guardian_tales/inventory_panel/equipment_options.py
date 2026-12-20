@@ -7,6 +7,7 @@ import math
 from random import SystemRandom
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.inventory import custom_weapons
 from guardian_tales.inventory.item_sell import gear_references
 from guardian_tales.inventory.weapon_enhance import unlocked_weapon_level
 from guardian_tales.inventory.weapon_options import valid_options
@@ -228,18 +229,22 @@ class EquipmentOptionEditor(GameSaveEditor):
         with self.reader() as db:
             user = self.profile(db)["User"]
             pending = self.pending_items(db, "weapon_option_proposals")
+            pairs = custom_weapons.bindings(db, user)
         equipped = gear_references(user["Characters"])
         training = {slot.get("ItemId") for slot in user.get("TrainingSlots", {}).values()}
         rows, used = [], {}
         base = unlocked_weapon_level(user)
         for item in user["ItemWeapons"]:
             ident, key = item["Id"], item["ItemId"]
-            spec = self.catalog.specs.get(key, {})
-            used[key] = self.specs.get(key)
+            source, look = pairs.get(key, (key, None))
+            spec = self.catalog.specs.get(source, {})
+            used[key] = self.specs.get(source)
             name = (
-                self.catalog.names.get(key)
+                self.catalog.names.get(source)
                 or spec.get("NameWithoutRarity", f"Item {key}").replace("_", " ").title()
             )
+            if look:
+                name = f"{name} · {self.catalog.appearance_name(look)}"
             rows.append(
                 dict(
                     id=ident,
@@ -259,6 +264,8 @@ class EquipmentOptionEditor(GameSaveEditor):
                     **self.catalog.equipment.facts(item, spec, training),
                 )
             )
+            if look:
+                rows[-1]["appearance"] = look
         return dict(
             rows=rows,
             hiddenEquipment=hidden_grants.listing(used),
@@ -306,7 +313,8 @@ class EquipmentOptionEditor(GameSaveEditor):
         ):
             return 409, {"error": "This equipment changed. Review its current options again."}
         item = matches[0]
-        spec = self.specs.get(item["ItemId"])
+        source = custom_weapons.bindings(db, user).get(item["ItemId"], (item["ItemId"], None))[0]
+        spec = self.specs.get(source)
         pending = item["Id"] in self.pending_items(db, "weapon_option_proposals")
         if pending:
             raise ValueError("This copy has a pending in-game option change.")
@@ -314,7 +322,7 @@ class EquipmentOptionEditor(GameSaveEditor):
         if "progression" in body:
             changes = self.progression.changes(
                 item,
-                self.catalog.specs.get(item["ItemId"], {}),
+                self.catalog.specs.get(source, {}),
                 unlocked_weapon_level(user),
                 body["progression"],
             )

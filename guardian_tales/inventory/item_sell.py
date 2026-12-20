@@ -7,6 +7,7 @@ from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import GEAR_FIELDS
 
+from . import custom_weapons
 from .item_lock import INVENTORIES, MAX_BATCH
 from .weapon_enhance import decimal_id, load_catalog
 
@@ -188,6 +189,13 @@ def remove_owned_items(db, profile, quantities, *, extractable=None):
     ).fetchone():
         db.executemany(
             "DELETE FROM custom_relics WHERE owner_id=? AND item_id=?",
+            ((user["Id"], ident) for ident in removed),
+        )
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (custom_weapons.TABLE,)
+    ).fetchone():
+        db.executemany(
+            f"DELETE FROM {custom_weapons.TABLE} WHERE owner=? AND copy=?",
             ((user["Id"], ident) for ident in removed),
         )
     # Fresh imports may predate creation of the in-game option proposal tables.
