@@ -28,10 +28,13 @@ def bundle_info(app):
     return info
 
 
-def installed_label(app):
+def installed_details(app):
     info = bundle_info(app)
-    version = info["CFBundleShortVersionString"]
-    build = info.get("GTReleaseBuild", 0)
+    return info["CFBundleShortVersionString"], info.get("GTReleaseBuild", 0)
+
+
+def installed_label(app):
+    version, build = installed_details(app)
     suffix = f" (build {build})" if build else ""
     return f"macOS {version}{suffix} · Apple Silicon"
 

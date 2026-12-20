@@ -510,6 +510,7 @@ def check_bundle_update(app, archive):
     from preview import Preview
 
     from guardian_tales.launcher import updates
+    from guardian_tales.launcher.ui import UpdatePreview
 
     info = mac_updates.bundle_info(app)
     version, build = info["CFBundleShortVersionString"], info["GTReleaseBuild"]
@@ -520,6 +521,7 @@ def check_bundle_update(app, archive):
     item = {
         "tag_name": f"launcher-mac-{build}",
         "name": f"macOS launcher {version} (build {build})",
+        "body": "## What's new\n\n- Improved practice mode\n\n## Installation\n\nDownload the ZIP.",
         "draft": False,
         "prerelease": False,
         "html_url": url.replace("/download/", "/tag/").removesuffix("/" + name),
@@ -575,15 +577,21 @@ def check_bundle_update(app, archive):
                 ):
                     preview = Preview(root, profile)
                 button = next(b for b in preview.actions if b.cget("text") == "Check for updates")
-                with patch("guardian_tales.launcher.ui.messagebox.askyesno", return_value=True):
-                    button.invoke()
-                    deadline = time.monotonic() + 90
-                    while not preview.restart and time.monotonic() < deadline:
-                        root.update()
-                        if not preview.busy and not preview.restart:
-                            raise AssertionError(preview.update_status.label.cget("text"))
-                        time.sleep(0.02)
-                    assert preview.restart
+                button.invoke()
+                deadline = time.monotonic() + 90
+                confirmed = False
+                while not preview.restart and time.monotonic() < deadline:
+                    root.update()
+                    if not preview.busy and not preview.restart:
+                        dialog = next(
+                            (w for w in root.winfo_children() if isinstance(w, UpdatePreview)), None
+                        )
+                        assert dialog and not confirmed, preview.update_status.label.cget("text")
+                        assert dialog.notes.get("1.0", "end-1c") == "• Improved practice mode"
+                        confirmed = True
+                        dialog.confirm.invoke()
+                    time.sleep(0.02)
+                assert confirmed and preview.restart
             finally:
                 if not preview.restart:
                     root.destroy()

@@ -116,6 +116,102 @@ class InlineStatus(tk.Frame):
         self.action.grid(row=0, column=1, padx=(10, 0), sticky="e")
 
 
+class UpdatePreview(tk.Toplevel):
+    """Compare the local launcher with the selected GitHub release before downloading."""
+
+    def __init__(self, launcher, installed, release, install):
+        root = launcher.root
+        super().__init__(root, bg=BG, padx=22, pady=18)
+        self.withdraw()
+        self.title(f"{launcher.update_platform} launcher update")
+        if root.winfo_viewable():
+            self.transient(root)
+        self.bind("<Escape>", lambda _: self.destroy())
+        text = launcher.text
+        header = tk.Frame(self, bg=BG)
+        header.pack(fill="x", pady=(0, 14))
+        title = "Update available" if install else "You're up to date"
+        text(header, title, 16, FG, True).pack(side="left")
+        size = f"{release.size / (1024 * 1024):.1f} MB"
+        text(header, f"{launcher.update_platform}  ·  {size}", 10, MUTED).pack(side="right")
+
+        versions = tk.Frame(self, bg=FEATURE, padx=16, pady=12)
+        versions.pack(fill="x")
+        versions.columnconfigure((0, 2), weight=1, uniform="version")
+        text(versions, "→", 16, MUTED).grid(row=0, column=1, rowspan=2, padx=16)
+        for column, caption, version, build, color in (
+            (0, "Installed", *installed, FG),
+            (2, "Available", release.version, release.build, MINT),
+        ):
+            text(versions, caption, 10, MUTED).grid(row=0, column=column, sticky="w")
+            label = f"Build {build}"
+            if version:
+                label = f"{version}   ·   {label}" if build else version
+            text(versions, label, 12, color, True).grid(row=1, column=column, sticky="w")
+
+        text(self, "What's new", 12, FG, True).pack(anchor="w", pady=(16, 8))
+        footer = tk.Frame(self, bg=BG)
+        footer.pack(side="bottom", fill="x", pady=(0, 2))
+        self.confirm = None
+        if install:
+
+            def confirmed():
+                self.destroy()
+                install()
+
+            self.confirm = ttk.Button(
+                footer, text="Update & restart", style="Main.TButton", command=confirmed
+            )
+            self.confirm.pack(side="right", padx=(10, 0))
+            text(
+                self, "Your account, game files and emulator settings will be kept.", 10, MUTED
+            ).pack(side="bottom", anchor="w", pady=12)
+        self.cancel = ttk.Button(
+            footer,
+            text="Later" if install else "Close",
+            style="Control.TButton",
+            command=self.destroy,
+        )
+        self.cancel.pack(side="right")
+
+        panel = tk.Frame(self, bg=CARD)
+        panel.pack(fill="both", expand=True, pady=(0, 0 if install else 14))
+        self.notes = tk.Text(
+            panel,
+            bg=CARD,
+            fg=FG,
+            font=(FONT, 11),
+            wrap="word",
+            width=56,
+            height=8,
+            padx=12,
+            pady=10,
+            spacing3=5,
+            bd=0,
+            highlightthickness=0,
+            takefocus=False,
+        )
+        scroll = ttk.Scrollbar(panel, command=self.notes.yview)
+        self.notes.configure(yscrollcommand=scroll.set)
+        self.notes.insert("1.0", release.notes or "No release notes were provided for this build.")
+        self.notes.configure(state="disabled")
+        scroll.pack(side="right", fill="y")
+        self.notes.pack(fill="both", expand=True)
+        self.update_idletasks()
+        width, height = self.winfo_reqwidth(), min(
+            self.winfo_reqheight(), self.winfo_screenheight() - 90
+        )
+        self.minsize(width, height)
+        if root.winfo_viewable():
+            x = root.winfo_rootx() + (root.winfo_width() - width) // 2
+            y = root.winfo_rooty() + (root.winfo_height() - height) // 2
+            self.geometry(f"{width}x{height}+{x}+{y}")
+        dark_title_bar(self)
+        self.deiconify()
+        self.grab_set()
+        self.cancel.focus_set()
+
+
 class Launcher:
     session_class = Session
     settings_name = "launcher.json"
@@ -1017,33 +1113,49 @@ class Launcher:
         if self.busy or self.session.workers:
             return
 
-        def checked(release):
+        def check():
+            release = updates.latest_release(self.update_platform)
             if release is None:
+                return None
+            return (
+                release,
+                self.updater.installed_details(self.package),
+                self.updater.is_newer(self.package, release),
+            )
+
+        def checked(result):
+            if result is None:
                 self.feedback.set(
                     f"No {self.update_platform} launcher release has been published yet."
                 )
-            elif not self.updater.is_newer(self.package, release):
-                self.feedback.set(
-                    f"You're up to date ({self.updater.installed_label(self.package)})."
-                )
-            elif messagebox.askyesno(
-                "Launcher update",
-                f"Download {release.label.lower()} ({release.size / (1024 * 1024):.1f} MB) and restart? "
-                "Your account, game files and emulator settings will be kept.",
-                parent=self.root,
-            ):
+                return
+            release, installed, newer = result
+
+            def install():
+                if self.busy or self.session.workers:
+                    return
                 self.task(
                     "Downloading launcher update…",
                     lambda: self.updater.install(self.package, release, self.report),
                     self.restart_after_update,
                     notice=self.update_status,
                 )
-            else:
+
+            if newer:
                 self.feedback.set(f"{release.label} is available.")
+                UpdatePreview(self, installed, release, install)
+            else:
+                self.feedback.set(
+                    f"You're up to date ({self.updater.installed_label(self.package)})."
+                )
+                if release.notes and installed[1] == release.build:
+                    self.feedback.offer(
+                        "What's new", lambda: UpdatePreview(self, installed, release, None)
+                    )
 
         self.task(
             "Checking GitHub for updates…",
-            lambda: updates.latest_release(self.update_platform),
+            check,
             checked,
             notice=self.update_status,
         )

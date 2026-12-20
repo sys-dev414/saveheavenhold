@@ -35,10 +35,28 @@ class Release:
     size: int
     sha256: str
     version: str | None = None
+    notes: str = ""
 
     @property
     def label(self):
         return f"Version {self.version}" if self.version else f"Build {self.build}"
+
+
+def release_notes(body):
+    """Keep the player-facing part of a GitHub release as plain text."""
+    if not isinstance(body, str):
+        return ""
+    text = body.replace("\x00", "").replace("\r\n", "\n").strip()
+    text = re.split(r"(?im)^## Installation\s*$", text, maxsplit=1)[0].strip()
+    if text.startswith(
+        (
+            "Windows x64 launcher and local backend from main (",
+            "Apple Silicon launcher and local backend from main (",
+        )
+    ):
+        return ""  # Older releases only contained installation instructions.
+    text = re.sub(r"(?i)^## What['’]s new\s*", "", text)
+    return re.sub(r"(?m)^[ \t]*[-*] +", "• ", text).strip()
 
 
 def update_tls_context():
@@ -97,7 +115,14 @@ def latest_release(platform="Windows"):
             continue
         digest = re.fullmatch(r"sha256:([a-f0-9]{64})", asset.get("digest") or "")
         if asset["state"] == "uploaded" and digest and 0 < asset["size"] <= LIMIT:
-            return Release(number, url, asset["size"], digest[1], title[1] if title else None)
+            return Release(
+                number,
+                url,
+                asset["size"],
+                digest[1],
+                title[1] if title else None,
+                release_notes(item.get("body")),
+            )
     raise ValueError(
         f"GitHub has no verified {platform} package for build {number}. Try again later."
     )
@@ -117,11 +142,15 @@ def is_newer(package, release):
     return release.build > installed_build(package)
 
 
-def installed_label(package):
+def installed_details(package):
     version = package / VERSION_STAMP
-    if version.is_file():
-        return f"Version {version.read_text(encoding='ascii').strip()}"
-    return f"Build {installed_build(package)}"
+    value = version.read_text(encoding="ascii").strip() if version.is_file() else None
+    return value, installed_build(package)
+
+
+def installed_label(package):
+    version, build = installed_details(package)
+    return f"Version {version}" if version else f"Build {build}"
 
 
 def download(release, path, report):

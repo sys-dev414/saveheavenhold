@@ -15,7 +15,7 @@ The first session creates a private certificate authority (CA) for the profile. 
 
 ## Updating the macOS launcher
 
-Open the app in a writable folder such as `~/Applications`. Close the game, stop the session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Click **Check for updates** in the footer and confirm the download. The launcher checks the published package and reopens the updated app. The public version and internal build number identify the release. Version 1.0 build 6 and later can receive new published macOS builds this way. The save, imported resources and MuMu settings use the same Application Support profile after the update.
+Open the app in a writable folder such as `~/Applications`. Close the game, stop the session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Click **Check for updates** in the footer to compare the installed and available versions, build numbers and download size. Read **What's new**, then choose **Later** to cancel or **Update & restart** to download. Older launchers still show their original confirmation prompt until updated. The launcher checks the published package and reopens the updated app. The public version and internal build number identify the release. Version 1.0 build 6 and later can receive new published macOS builds this way. The save, imported resources and MuMu settings use the same Application Support profile after the update.
 
 The original 1.0 (build 3) needs one manual update. Quit the old app and replace it with the newer app from the macOS release. Subsequent updates are available from the footer.
 
@@ -35,6 +35,8 @@ Build when you are ready to package the changes on `main`:
 
 1. Open [Actions → macOS launcher](https://github.com/yagoaresarmesto/saveheavenhold/actions/workflows/macos-launcher.yml) and select **Run workflow** on **main**. Enter the launcher version, for example `1.3` or `1.3.1`, without a leading `v`. Leave **Publish the ZIP already tested on main** unchecked. The workflow sets the version before signing the app. After the tests pass, the run's **Artifacts** include `macos-launcher-arm64-<version>`.
 2. Run the workflow again on **main**, enter the **same version** and check **Publish the ZIP already tested on main**. Publication uses the original tested ZIP for that exact commit and version. The release tag keeps the build run's number (`launcher-mac-<build number>`).
+
+On the second run, when publishing, use the optional **What's new** field for player-facing changes. Separate entries with `|`, for example `New profile portraits | Fixed equipment previews`. The launcher reads the GitHub release text above `## Installation`. You can edit that text after publication. If it is empty, the preview indicates that no notes were supplied.
 
 A new build may keep the current public version or use a higher one. If another commit lands on `main` before publication, or the artifact expires, repeat step 1 for the current commit. Ordinary pushes and pull requests continue to run the project's **Tests** workflow.
 

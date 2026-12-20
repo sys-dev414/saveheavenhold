@@ -17,6 +17,10 @@ on:
         description: "Version to publish from main (e.g. 1.0 or 1.0.1)"
         required: true
         type: string
+      notes:
+        description: "What's new (optional when publishing, separate changes with |)"
+        required: false
+        type: string
       rebuild:
         description: "Publish a new build of the same public version"
         default: false
@@ -137,8 +141,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ needs.build.outputs.build }}
           RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_NOTES: ${{ inputs.notes }}
         run: |
+          {
+            changes=$(printf '%s\n' "$RELEASE_NOTES" | tr '|' '\n' | sed -E 's/[[:space:]]+$//; /^$/d; s/^[[:space:]]*/- /')
+            if [[ -n "$changes" ]]; then
+              printf "## What's new\n\n%s\n\n" "$changes"
+            fi
+            printf '## Installation\n\n%s\n' "Windows x64 launcher and local backend from main ($GITHUB_SHA). Download and extract the ZIP for a new installation. Builds 15 and later can use Check for updates. For older installations, [follow the migration steps](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/windows-launcher-preview.md#updating-an-older-installation) to keep your Player data."
+          } > "$RUNNER_TEMP/launcher-notes.md"
           gh release create "launcher-win-$BUILD_NUMBER" Guardian-Tales-Launcher-Windows-x64.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Windows launcher $RELEASE_VERSION" \
-            --notes "Windows x64 launcher and local backend from main ($GITHUB_SHA). Download and extract the ZIP for a new installation. Builds 15 and later can use Check for updates. For older installations, [follow the migration steps](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/windows-launcher-preview.md#updating-an-older-installation) to keep your Player data."
+            --notes-file "$RUNNER_TEMP/launcher-notes.md"

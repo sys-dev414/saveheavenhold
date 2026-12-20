@@ -57,6 +57,62 @@ class LauncherViewTests(unittest.TestCase):
         ui.render()
         return ui, target
 
+    def test_launcher_preview_waits_for_confirmation_even_for_a_same_version_rebuild(self):
+        from guardian_tales.launcher.ui import UpdatePreview
+
+        ui, _ = self.apk_update_launcher()
+        ui.package = ui.session.content
+        (ui.package / updates.STAMP).parent.mkdir()
+        (ui.package / updates.STAMP).write_text("20")
+        (ui.package / updates.VERSION_STAMP).write_text("1.3.5")
+        release = updates.Release(21, "unused", 1048576, "", "1.3.5", "Better profiles")
+
+        def preview():
+            ui.check_updates()
+            ui.poll()
+            return next(w for w in ui.root.winfo_children() if isinstance(w, UpdatePreview))
+
+        with (
+            patch.object(updates, "latest_release", return_value=release),
+            patch.object(updates, "install") as install,
+            patch.object(ui, "restart_after_update") as restart,
+        ):
+            dialog = preview()
+            self.assertEqual(dialog.notes.get("1.0", "end-1c"), release.notes)
+            labels = [
+                str(w["text"])
+                for frame in dialog.winfo_children()
+                for w in frame.winfo_children()
+                if w.winfo_class() == "Label"
+            ]
+            self.assertIn("1.3.5   ·   Build 20", labels)
+            self.assertIn("1.3.5   ·   Build 21", labels)
+            dialog.cancel.invoke()
+            dialog = preview()
+            install.assert_not_called()
+            dialog.confirm.invoke()
+            ui.poll()
+            install.assert_called_once_with(ui.package, release, ui.report)
+            restart.assert_called_once()
+
+    def test_current_build_notes_can_be_read_without_offering_an_install(self):
+        from guardian_tales.launcher.ui import UpdatePreview
+
+        ui, _ = self.apk_update_launcher()
+        ui.package = ui.session.content
+        (ui.package / updates.STAMP).parent.mkdir()
+        (ui.package / updates.STAMP).write_text("20")
+        release = updates.Release(20, "unused", 1048576, "", notes="New profiles")
+        with patch.object(updates, "latest_release", return_value=release):
+            ui.check_updates()
+            ui.poll()
+            self.assertEqual(ui.feedback.action.cget("text"), "What's new")
+            ui.feedback.action.invoke()
+            dialog = next(w for w in ui.root.winfo_children() if isinstance(w, UpdatePreview))
+            self.assertIsNone(dialog.confirm)
+            self.assertEqual(dialog.notes.get("1.0", "end-1c"), release.notes)
+            dialog.cancel.invoke()
+
     def test_play_confirms_an_in_place_update_and_resumes_with_the_imported_apks(self):
         from guardian_tales.launcher import ui as view
 
@@ -430,6 +486,19 @@ class LauncherUpdateTests(unittest.TestCase):
             self.install(self.root, wrong, blob)
         self.assertFalse((self.root / updates.STORE / "current").exists())
 
+    def test_release_notes_skip_installation_text_and_support_manual_releases(self):
+        for body in (
+            None,
+            "",
+            "## Installation\nDownload the ZIP",
+            "Windows x64 launcher and local backend from main (abc).",
+            "Apple Silicon launcher and local backend from main (abc).",
+        ):
+            self.assertEqual(updates.release_notes(body), "")
+        self.assertEqual(
+            updates.release_notes("New gear!\n* More choices"), "New gear!\n• More choices"
+        )
+
     def test_only_the_newest_published_windows_package_is_offered(self):
         def metadata(build, repository="some-owner/some-renamed-project"):
             tag = f"launcher-win-{build}"
@@ -444,6 +513,9 @@ class LauncherUpdateTests(unittest.TestCase):
             return dict(tag_name=tag, html_url=f"{base}/tag/{tag}", draft=False, assets=[asset])
 
         older, newer, draft = metadata(9), metadata(10), metadata(11)
+        newer["body"] = (
+            "## What's new\r\n\r\n- New heroes\r\n- New maps\r\n\r\n## Installation\r\nDownload"
+        )
         draft["draft"] = True
         with patch.object(
             updates,
@@ -455,7 +527,9 @@ class LauncherUpdateTests(unittest.TestCase):
                 io.BytesIO(json.dumps([newer]).encode()),
             ],
         ) as get:
-            self.assertEqual(updates.latest_release().build, 10)
+            release = updates.latest_release()
+            self.assertEqual(release.build, 10)
+            self.assertEqual(release.notes, "• New heroes\n• New maps")
         endpoint = "https://api.github.com/repositories/1460339275/releases"
         self.assertEqual(
             [call.args[0].full_url for call in get.call_args_list],

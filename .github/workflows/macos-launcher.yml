@@ -7,6 +7,10 @@ on:
         description: "Launcher version (e.g. 1.3 or 1.3.1). Enter the same version for both runs."
         required: true
         type: string
+      notes:
+        description: "What's new (optional when publishing, separate changes with |)"
+        required: false
+        type: string
       publish:
         description: "Publish the ZIP already tested on main (skip the macOS build)"
         type: boolean
@@ -130,6 +134,7 @@ jobs:
       - name: Verify the package and publish the original ZIP
         env:
           BUILD: ${{ steps.source.outputs.build }}
+          RELEASE_NOTES: ${{ inputs.notes }}
         run: |
           shopt -s nullglob
           files=(package/*.zip)
@@ -171,6 +176,13 @@ jobs:
             echo "::error::Release $tag already exists with different metadata or content."
             exit 1
           fi
+          {
+            changes=$(printf '%s\n' "$RELEASE_NOTES" | tr '|' '\n' | sed -E 's/[[:space:]]+$//; /^$/d; s/^[[:space:]]*/- /')
+            if [[ -n "$changes" ]]; then
+              printf "## What's new\n\n%s\n\n" "$changes"
+            fi
+            printf '## Installation\n\n%s\n' "Apple Silicon launcher and local backend from main ($GITHUB_SHA), verified in macOS build $BUILD. Download and extract the ZIP on macOS 13 or later. This build uses an ad-hoc signature."
+          } > "$RUNNER_TEMP/launcher-notes.md"
           gh release create "$tag" "$archive" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest=false --title "$title" \
-            --notes "Apple Silicon launcher and local backend from main ($GITHUB_SHA), verified in macOS build $BUILD. Download and extract the ZIP on macOS 13 or later. This build uses an ad-hoc signature."
+            --notes-file "$RUNNER_TEMP/launcher-notes.md"
