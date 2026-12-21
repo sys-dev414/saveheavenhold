@@ -4,7 +4,7 @@
 
 With the stock Global calendar and no local DKA practice selection, a guild
 member can enter the current Dungeon Kingdom Arena season from the Guild menu.
-Season 36 ran November 5–11, 2026. Season 37 runs December 3–9, 2026. The
+Season 36 ran November 5–11, 2026. Season 37 ran December 3–9, 2026. The
 stock Android 3.57.0 calendar has 37 seasons.
 
 Select an Arena team before entering the daily boss. A completed battle earns

@@ -1,6 +1,6 @@
 # Guardian Tales Local Server
 
-Play a local Guardian Tales save in the Android client. The launcher runs a private server for one account on your computer. Use the web dashboard to manage heroes and equipment, collect missing cards and costumes, customize relics, set up practice battles and adjust enemy levels by stage or tower floor.
+Run a private Guardian Tales server for one account on your computer. Play your save in the Android client or open the web dashboard without an emulator. Build teams, customize equipment, set up practice opponents and adjust the difficulty of individual stages.
 
 | Start here | What you need |
 | --- | --- |
@@ -34,8 +34,9 @@ For root and disk settings, profile location and update instructions, see the [m
 ## Backups and updates
 
 - **Back up progress.** With the session stopped, use **Setup → Local account → Export save ZIP**. Keep the ZIP outside the launcher folder. Restore it with **Select save ZIP** and supply the game files separately.
-- **Update the launcher.** Stop the session, close the game, emulator and web panel, and stop any separately running services. Leave only the launcher open. Click **Check for updates** in the footer and confirm.
+- **Update the launcher.** Stop the session and close the game, emulator, web panel and any separate services. Leave the launcher open. Choose **Check for updates** to compare versions and build numbers, see the download size and read any release notes. Choose **Later** or **Update & restart**. Older launchers show a simpler confirmation until updated.
 - **Update the Android game.** Stop the session. In **Setup → Game files → Change game files**, import the new matching files. Select your usual instance, click **Play** and confirm the upgrade. A supported upgrade from 3.57 to 3.58 keeps your local save.
+- **Local certificates.** Starting a Windows or macOS launcher session renews the local root when it has expired or has less than 48 hours left. You can leave the launcher closed between sessions. [Standalone setups use a different renewal procedure](docs/mumu-client.md#replace-an-expiring-or-expired-ca).
 
 ## Inventory editor
 
@@ -49,17 +50,19 @@ Browse while playing. Before saving, close Guardian Tales and choose **Services 
 
 | Inventory tab | What you can do |
 | --- | --- |
-| **Heroes** | Browse owned heroes by sprite, form and stars. Level, evolve, awaken or bless a hero for free. **Max hero** applies all eligible upgrades, including Ascension or Myth where supported. **Hero Reset** previews a return to level 1. |
-| **Equipment** | Browse standard weapons, shields and accessories by type or stars (1★–6★), including a dedicated collaboration weapon filter. Add an exact variant, raise its level, limit break it or engrave an eligible exclusive weapon. |
-| **[Card](docs/dashboard.md#card)** | Search by name, equipped hero or ID. Filter by bonus or ownership. Add one missing card or all missing cards. |
-| **[Costume](docs/dashboard.md#costume)** | Browse Hero, Equipment and Illustration Costumes. Check compatibility and wearers. Add one outfit or all missing outfits in the selected category. |
+| **[Heroes](docs/dashboard.md#heroes)** | Recruit missing heroes, level up, evolve, awaken, bless or reset them. **Max hero** applies eligible upgrades, including Ascension or Myth. The separate **Experimental** roster includes special characters and Raid bosses. |
+| **[Equipment](docs/dashboard.md#equipment-and-relics)** | Add weapons, shields and accessories. Edit levels, limit breaks, engraving and options. Browse **Hidden Equipment** or [create a custom weapon](docs/dashboard.md#custom-weapons) by copying an owned exclusive and choosing its appearance. |
+| **[Card](docs/dashboard.md#card)** | Search by name, equipped hero or ID. Filter by bonus or ownership. Add one or all missing regular cards. Add or remove Hidden Cards individually. |
+| **[Costume](docs/dashboard.md#costume)** | Browse Hero, Equipment and Illustration Costumes. Check compatibility and wearers. Add one or all missing outfits in a category. Manage Hidden Costumes separately. |
 | **[Relics](docs/dashboard.md#equipment-and-relics)** | Add 1★–5★ relics or create a custom 5★ Scripture, Grail, Candelabrum or Bell. Custom basic options allow up to 100% in the effect’s native steps. Sub-options keep their usual limits. |
-| **Merch** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |
+| **[Merch](docs/dashboard.md#merch)** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |
 | **Consumables** | Find an owned stack and change its quantity within the item limit. |
-| **Mastery** | Plan all four classes together, generate levels within a point budget, save browser presets and apply valid allocations. |
-| **Account** | Choose a profile portrait from your owned heroes, equip a frame and add badges. Edit player identity, wallet and materials. Pick a hero for Evolution or Myth Stones, or a world for Purple Coins. Review pending changes before applying them together. |
+| **[Mastery](docs/dashboard.md#planning-a-mastery-allocation)** | Plan all four classes together, generate levels within a point budget, save browser presets and apply valid allocations. |
+| **[Account](docs/dashboard.md#account-consumables-and-mastery)** | Choose an owned hero as your portrait, equip a frame and collect badges. Select the active badge in-game. Edit your name, player tag, wallet and materials, then review the changes before applying them. |
 
 **Add hero** lists the collectible heroes missing from the save, including collaborations. Each recruit starts at level 1 in its original form. Evolved, Ascended and Myth forms count as owned. The two Knights share one story choice, as do Fei and Mei. Saving checks ownership again, including when two tabs try to recruit the same hero. [Inventory controls and bulk actions](docs/dashboard.md#inventory)
+
+**Before experimenting**, export a save ZIP. Some hidden items, boss attacks and mixed weapon appearances depend on the Android client. Removing an experimental hero can also delete entire presets that contain it. [Review what each removal clears](docs/dashboard.md#removing-experimental-content).
 
 ## Game modes
 
@@ -67,20 +70,20 @@ Open **Game modes** in the launcher’s web panel, the standalone dashboard or t
 
 | Tab | What you can set up |
 | --- | --- |
-| **Raid** | Inspect four bosses on the encounter map. Select an original season or build a custom rotation with a boss and element per slot and a shared HP-per-bar setting. |
-| **DKA** | Preview the slime and its weakness for any day in the three seven-day Dungeon Kingdom Arena rotations. |
-| **Guild Wars** | Preview cooperative attack, cooperative defense, fortress siege and castle defense. Use the siege and Castle 21 presets for practice. |
+| **[Raid](docs/dashboard.md#raid-and-dungeon-kingdom-arena)** | Inspect four bosses on the encounter map. Select an original season or build a custom rotation with a boss and element per slot and a shared HP-per-bar setting. |
+| **[DKA](docs/dashboard.md#raid-and-dungeon-kingdom-arena)** | Choose a rotation and day, preview the slime and practice between seasons. Your best damage, score and team persist until you change the rotation or slime. |
+| **[Colosseum](docs/dashboard.md#colosseum)** | Build rival defenses with your heroes and gear. Arrange them on a four-column, five-row board, save variations and assign up to three practice opponents. |
+| **[Guild Wars](docs/dashboard.md#guild-wars)** | Preview cooperative attack, cooperative defense, fortress siege and castle defense. Use the siege and Castle 21 presets for practice. |
 | **[Meteor Excavation](docs/dashboard.md#meteor-excavation)** | Browse seasons by year, inspect daily missions and pickaxe rewards, activate a seven-day window or restore the original calendar. |
-| **Kama-ZONE** | Choose an event season or switch to **Old Kamazone** for one of the 40 preserved permanent rotations in the matching pack. |
-| **Expedition** | Enable Solo Expedition practice from the tab header. Pan and zoom the ten-district map, then select a stage to edit its enemy level or apply one level to every stage. |
-| **[Towers](docs/dashboard.md#towers)** | Browse Normal, Heavenhold, all six Towers of Horizon and Hero Towers. Preview rewards and set or restore enemy levels for one floor or an entire tower (1–180). |
-| **Orbital Lift** | Browse the ascending Tetis shaft (1–1,000) and descending Colony shaft (1,001–1,500). Select a cabin to load its enemy board. Edit formations, enemy levels and eligible elite modifiers, or set the next playable floor. |
-| **Colosseum** | Build practice defenses from owned heroes and gear, move defenders on a 4 by 5 board and assign up to three saved opponents. [Practice setup](docs/dashboard.md#colosseum) |
-| **Tetis** | Edit cleared floors across the three chapters. Manage Guardian Tactic training and specialties in seasons 2 and 3, along with the spell and artifact loadout. |
+| **[Kama-ZONE](docs/dashboard.md#kama-zone)** | Choose an event season or switch to **Old Kamazone** for one of the 40 preserved permanent rotations in the matching pack. |
+| **[Expedition](docs/dashboard.md#expedition)** | Enable Solo Expedition practice from the tab header. Pan and zoom the ten-district map, then select a stage to edit its enemy level or apply one level to every stage. |
+| **[Towers](docs/dashboard.md#towers)** | Preview rewards and change or restore enemy levels (1–180) per floor or tower across Normal, Heavenhold, Horizon and Hero Towers. Try [custom bosses on Normal Tower floor 40](docs/dashboard.md#custom-bosses-on-normal-tower-floor-40). |
+| **[Orbital Lift](docs/dashboard.md#orbital-lift)** | Edit formations, enemy levels and eligible elite modifiers across Tetis (1–1,000) and Colony (1,001–1,500). Try experimental Colony bosses, restore individual boards or set the next playable floor. |
+| **[Tetis](docs/dashboard.md#tetis)** | Edit cleared floors across the three chapters. Manage Guardian Tactic training and specialties in seasons 2 and 3, along with the spell and artifact loadout. |
 
-**In-game presets.** The source build supports six shared teams across all towers. Orbital Lift has its own slots. Solo Expedition lets you rearrange the three parties inside a preset with **Change Order**. [Preset controls](docs/dashboard.md#in-game-presets)
+**In-game presets.** Manage teams in Guardian Tales. All towers share six slots. Orbital Lift, Resource Dungeons and Event Rift each have separate lists. Normal Expedition’s **Change Order** moves the three parties with their gear. [Preset controls](docs/dashboard.md#in-game-presets) · [Slot counts by mode](docs/reference-data.md#preset-slots-and-ordering)
 
-Season and enemy-table settings live alongside the reference data. Orbital Lift progression and Tetis account edits use the working save. Each tab gives the reload steps for its changes. [Practice controls, CLI commands and mode guides](docs/dashboard.md#game-modes)
+Season choices and enemy overrides live with the reference data. Colosseum defenses, Orbital Lift progress and Tetis account edits live in the working save. Follow each tab’s reload instructions. [Practice controls and CLI commands](docs/dashboard.md#game-modes)
 
 ## Set up an imported account
 
@@ -167,7 +170,7 @@ On Apple Silicon, the [Guardian Tales - Local Launcher for macOS](experiments/ma
 | Hero and equipment changes | The backend supports [hero evolution](docs/reference-data.md#hero-evolution), [awakening](docs/reference-data.md#hero-awakening), [equipment changes](docs/reference-data.md#hero-equipment-changes) and [relic jewel sockets](docs/reference-data.md#opening-a-relic-jewel-socket) with matching data. Combat effects above the normal range for custom relics still need in-game verification. |
 | Guild | Imported members can open Guild Information. A read-only **Local master** fills the missing master role in partial rosters. It gives no extra permissions. |
 | Co-op Expedition | [Private rooms](docs/coop-expedition-private-room.md) support role and preset changes. An opt-in trial lets the host practice solo. This mode has separate teams from normal Expedition. |
-| Practice and online services | Raid, DKA, Guild Wars and Solo Expedition practice grant no battle rewards. Some social and event screens show empty local data. Official multiplayer, purchases and competitive settlement remain outside the local server. |
+| Practice and online services | Practice in Raid, DKA, Guild Wars, Solo Expedition and Colosseum grants no battle rewards. [Arena](docs/arena-bot-practice.md) and [Death Match](docs/death-match-practice.md) support local bot practice. Some social and event screens show empty local data. Official multiplayer, purchases and competitive settlement remain outside the local server. |
 
 For repeatable campaign testing, `campaign preview` shows the changes in memory and `campaign complete` backs up and prepares a local test save. Use a separate empty state directory for a fresh guest. [Campaign coverage and commands](docs/reference-data.md#main-story-and-completed-campaign-testing) · [Clean-client observations](docs/official-save-experiment.md#restore-an-existing-local-account-into-a-clean-client) · [Verification log](docs/status.md)
 

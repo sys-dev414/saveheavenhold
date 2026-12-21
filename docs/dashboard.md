@@ -2,6 +2,8 @@
 
 The dashboard has two sections, **Inventory** and **Game modes**. Both use the working save and reference catalogs configured for that session.
 
+[Inventory](#inventory) · [Custom weapons](#custom-weapons) · [Removal guide](#removing-experimental-content) · [Game modes](#game-modes) · [Presets](#in-game-presets) · [Colosseum](#colosseum) · [Services](#services-and-artwork)
+
 - **Launcher.** Start a local session and click **Open web panel**. Choose **Server only** to work without MuMu. Use the launcher’s link because it selects the session ports.
 - **Source.** By default the [backend dashboard](http://127.0.0.1:17658/) opens on Raid and the [standalone dashboard](http://127.0.0.1:17661/) opens on Equipment. Use the same save and catalog paths for both. [First-time setup](../README.md#set-up-an-imported-account)
 
@@ -53,16 +55,6 @@ Search the roster by name or ID, or filter by element and **Upgrades available**
 | Lock or unlock copies | Use **Lock** or **Unlock** on one copy. For a batch, use **Select items** and optionally **Select page**. The selection carries across pages and filters. Item protection is separate from option locks. |
 | Delete copies | **Delete** lists names, stars and copy IDs for review. You can omit individual copies. Ordinary deletion unequips the selected copies. A protected copy, attached jewel, preset or Training Room assignment blocks the batch. **Force delete** removes protection, clears those assignments and returns socketed jewels to inventory. The batch saves together after confirmation. |
 
-**Equipment → Custom weapon** creates a locked copy of an owned exclusive weapon. Choose the exact copy and browse **Regular**, **Hidden**, **Boss & NPC** or **Sprites**. The last two groups require **Mix types** to create a copy because their weapon class is unconfirmed. The available artwork depends on the installed item atlas. Weapon costumes are excluded and can hide the chosen appearance if equipped in game.
-
-**Equipment → Custom Weapons → Remove all** shows the total number of custom copies, including locked copies and those hidden by filters. Confirming permanently removes them and clears their slots on heroes, presets, Colosseum defenses and in the Training Room. Original weapons and Hidden Equipment stay in the inventory.
-
-The copy keeps the base weapon's level, limit breaks, engraving, options, weapon type, skill and hero association. Sprites without their own item definition use the base weapon's details. The panel never grants a boss weapon or a standalone sprite as equipment. If a standalone sprite is missing at startup, the copy uses its original artwork. Libera with the Master Blade appearance was confirmed in game. Preview images and backend checks do not verify how other combinations render in battle.
-
-The backend supplies the earlier rarity entries used by the Item Knowledge screen for evolved custom weapons. These entries are hidden from collection progress and add nothing to your inventory. Existing copies receive the updated definitions at login and keep their IDs. Backend tests cover the rarity links. The in-game details screen opened without errors for existing six-star copies of Fail-not, Blue Spear and Express Engine.
-
-**Mix types** allows experimental combinations. The sprite may clip, disappear or animate incorrectly. The web panel supports editing the copy's stats. In-game upgrades and special animations are unverified. Close the game and stop the backend before editing. To remove an equipped or locked copy, select it under **Custom Weapons → Delete → Force delete**. The original remains in your inventory.
-
 Custom relics are marked in the web panel and travel with the exported account database. In-game option changes roll the selected group within the normal catalog range. Rerolling sub-options preserves custom basic values. Combat effects above the normal range still need confirmation in the client.
 
 Exclusive weapons show the linked hero’s portrait. The book ribbon reports weapon knowledge and collection completion. The engraving ribbon shows the current bonus, with a rainbow star when it reaches its maximum. In the 3.57.0 EU catalog, a base level of 100 and five limit breaks bring shields and accessories to 115. With eligible engraving, a 5★ weapon reaches 130 and a 6★ weapon reaches 150.
@@ -70,6 +62,30 @@ Exclusive weapons show the linked hero’s portrait. The book ribbon reports wea
 The 40 hidden equipment variants available on Global 3.58 are experimental. Local server checks covered equipping and removing them. Combat and rendering in the game client may vary. Base stats come from the installed catalog and exclude hero bonuses and upgrades.
 
 **Oni's Two-Handed Club** (#9020100) can interrupt Auto-Equip and leave a party preset partially equipped. The panel no longer offers it in Hidden Equipment. Existing copies stay in your save. To remove one, close the game, stop the game backend and search for `9020100` under **Equipment → All types**. Check the copy ID, then choose **Delete** and confirm. Reopen the game and run Auto-Equip again before saving the preset.
+
+#### Custom weapons
+
+Use **Inventory → Equipment → Custom weapon** to give an owned exclusive weapon a different appearance. The creator makes a locked copy and leaves the original intact. For example, a player confirmed that Libera with the Master Blade appearance worked in-game.
+
+1. Close Guardian Tales and stop the game backend. Select the exact copy of the exclusive weapon to use as the base.
+2. Choose a look under **Regular** or **Hidden**. Turn on **Mix types** for a different weapon class or for **Boss & NPC** and **Sprites**, whose weapon classes are unconfirmed.
+3. Review the base and appearance, then choose **Create copy**. Restart the backend and reopen the game. If the original appearance is still visible, check for an equipped weapon costume. Costumes can cover the custom look.
+4. To change the copy's stats, select it under **Custom Weapons**. To delete a single equipped or locked copy, choose **Delete → Force delete**.
+
+The copy inherits the weapon type, skill, hero association, level, limit breaks, engraving and options from the base. Choosing a boss sprite does not grant the boss's weapon or attacks. Available artwork depends on the installed atlas. If a standalone sprite is missing at startup, the copy uses its original artwork. Mixed appearances can clip, disappear or animate incorrectly. In-game upgrades and special animations remain unverified.
+
+The backend supplies the earlier rarity entries used by the Item Knowledge screen for evolved custom weapons. These entries are hidden from collection progress and add nothing to your inventory. Existing copies receive the updated definitions at login and keep their IDs. Backend tests cover the rarity links. The in-game details screen opened without errors for existing six-star copies of Fail-not, Blue Spear and Express Engine.
+
+### Removing experimental content
+
+[Export a save ZIP](../README.md#backups-and-updates) first. Close the game and stop the game backend. Check the names and count in the confirmation dialog. **Remove all** includes locked copies and copies hidden by filters in the selected equipment category.
+
+| Selection | What removal changes |
+| --- | --- |
+| **Custom Weapons → Remove all** | Deletes the custom copies and clears their slots on heroes, presets, Colosseum defenses and in the Training Room. Original weapons and Hidden Equipment stay in the inventory. |
+| **Hidden Equipment → Remove all** | Clears the same kinds of assignments for hidden equipment. Regular gear and custom weapon copies stay in the inventory. |
+| **Hidden Cards** or **Hidden Costumes** | Remove one copy at a time. The editor unequips it and clears its saved preset references. |
+| **Heroes → Experimental** | Review the [hero removal rules](#heroes). Removing a hero can delete complete presets that contain that hero. Equipment stays in inventory. |
 
 ### Card
 
@@ -119,7 +135,7 @@ Use **Select items** to mark individual merch copies across pages and filters, o
 
 ## Game modes
 
-Use the same reference directory for the backend, dashboard and CLI selectors. Apply practice changes outside battle and follow the tab’s restart instructions. Reference overrides survive a save restore. Orbital floor progress and Tetis chapter progress, training and loadouts belong to the account database.
+Use the same reference directory for the backend, dashboard and CLI selectors. Apply practice changes outside battle and follow each tab’s reload instructions. A save restore leaves reference overrides such as boss and level selections in place. The account database holds Colosseum practice defenses, Orbital Lift progress, Tetis chapter progress, training and loadouts.
 
 ### Raid and Dungeon Kingdom Arena
 
@@ -159,10 +175,13 @@ Use the Solo Expedition district map to select a gate and browse its stages. Dra
 
 ### In-game presets
 
-The Tower and Expedition fixes below reached `main` after [launcher 1.3](status.md#december-2026-update). Manage these teams in Guardian Tales. Editing a map in the dashboard leaves the teams unchanged.
+Manage these teams in Guardian Tales. Map settings in the dashboard leave saved teams intact. To turn a Colosseum attack preset into a separate practice defense, use the [Colosseum editor](#colosseum).
 
 - **Towers** share six presets across Normal, Heavenhold, all elements and all heroes. Saving or selecting a team in one tower makes it available in the others. Orbital Lift has its own slots.
 - **Normal Expedition** uses up to 20 presets with three teams each. Select a preset, use **Change Order** to move the three teams, then confirm. Their equipment moves with them. Reordering the list of whole presets is a separate action.
+- **Resource Dungeons** share two Rift slots. **Event Rift** has one separate team. **Unexplored Expedition** has four slots for up to three heroes per team.
+- **Arena** and **Death Match** each have four slots. Both need three heroes to start practice. **Guild Scarecrow** has six slots and **Colosseum attack** has 30.
+- **DKA** has seven slots. Changing your team preserves your [practice record](#raid-and-dungeon-kingdom-arena).
 
 [Preset types, slot counts and save behavior](reference-data.md#preset-slots-and-ordering)
 
@@ -218,15 +237,26 @@ Orbital Lift has 15 in-game team slots with the matching static data. Older data
 
 ### Colosseum
 
-1. Open **Game modes > Colosseum**. Start from **My defense**, an in-game Colosseum attack preset or **Empty team**. These are starting points. Saving a practice team leaves the originals intact.
-2. Click a portrait to change the hero or a gear slot to choose an owned item. The hero picker lists 6★ heroes first. Combine an element filter with a name or ID search, or choose **All** to clear the element filter. Adding or replacing a hero equips the first available compatible exclusive weapon in the practice draft. Higher rarity takes priority, then higher level. You can switch weapons manually. Loading a saved team keeps its equipment. Both card slots support quick bonus filters and an **All bonuses** menu for specific effects. Relics with a PvP damage bonus appear first. Filter by family (books, grails, candelabra or bells) or search by name, copy ID or bonus. Within each family, higher PvP bonuses come first. Each copy can appear once per team, even when equipped elsewhere. In **Defense team**, drag a row to its new slot or focus its portrait and press **Alt + Up/Down**. The first hero leads. Each hero keeps their gear and board cell. Click the crown to swap a hero with the leader.
-3. Drag defenders or select two cells to move or swap. Rival sprites face left, as on the opponent side of Position Settings. The leader crown stays at the top left, with class and element icons in the bottom corners.
-4. Name the team and click **Save defense**. Use **Save as new** to keep variations. Choose saved teams in **Practice opponents**, then press **Refresh** in the game. Your attacking team is still controlled in-game.
-5. The lobby needs three cards. Empty slots repeat the first available assignment. **Use my defense** clears assignments and keeps the library. Press **Refresh** again to return to the original practice setup.
+Open **Game modes → Colosseum** to fight a practice opponent built from your own account. Set your attacking team in Guardian Tales. Practice grants no trophies or rewards.
 
-The editor stores practice teams separately in the local account database. Rivals use your current heroes, collection, mastery and equipment. **Max accessories** starts enabled for new teams. **Max weapons & shields** is optional. Saving with either option raises supported levels, limit breaks and existing option values on rival copies only. Rarity and engravings stay unchanged. Save again to recalculate after upgrading equipment. If a hero or item is removed, repair the saved team before using it again. The backend skips unavailable teams.
+#### Build a rival
 
-The web editor and local practice requests have been checked with three distinct teams. Combat and displayed stats for custom opponents still need verification in the game.
+1. Under **Load a preset or saved defense**, start with **My defense**, an in-game attack preset or **Empty team**. Saving a practice defense leaves the source team intact.
+2. Select a portrait to change the hero. The list shows 6★ heroes first. Filter by element or search by name or ID. The editor picks the first available compatible exclusive weapon, prioritizing rarity and then level. Loading a saved team keeps its equipment.
+3. Select a gear slot to change it. Each owned copy can appear once per team, even when equipped elsewhere. Filter cards by bonus and relics by family. PvP damage relics appear first. Within a family, higher PvP bonuses take priority.
+4. Drag a **Defense team** row or focus its portrait and press **Alt + Up/Down**. The first hero leads. The crown swaps a hero with the leader. Each hero keeps their gear and board cell.
+5. On **Rival positions**, drag a defender or select two cells to move or swap. The front is on the left, matching the red side of **Position Settings** in-game.
+6. Name the team and choose **Save defense**. Assign it under **Practice opponents**, then press **Refresh** in Colosseum. An empty slot repeats the first assigned rival.
+
+**Max accessories** starts enabled for new teams. **Max weapons & shields** is optional. Saving raises supported levels, limit breaks and existing option values on the rival copies only. Rarity and engravings stay unchanged. Rivals use your heroes, collection and Mastery. Save again to recalculate after upgrading equipment.
+
+#### Compare two defenses
+
+Load a saved defense, change the name and adjust the formation or gear. Choose **Save as new** to keep both versions. **Save changes** updates the selected defense instead. Assign the original to slot 1 and the variation to slot 2, then press **Refresh** in-game. Keep the same attack team to compare the two setups.
+
+**Use my defense** clears the assignments and keeps the saved teams. Press **Refresh** again to return to the usual opponents. If a team becomes unavailable after removing a hero or item, repair it and save again. The backend skips unavailable teams.
+
+Host checks covered three distinct opponents. A player confirmed that the web formation matched the opponent grid in-game. Individual stat bonuses and combat outcomes have not all been verified.
 
 ### Tetis
 
@@ -236,7 +266,10 @@ Select one of three chapters to edit its highest cleared floor. Seasons 2 and 3 
 
 **Services** controls the game backend, content CDN and inventory server individually. After updating the project, restart the inventory server and reload the dashboard. When upgrading from an older version with no service registration, relaunch each service once in its usual terminal.
 
-**Services** shows the expiration dates for the game backend’s server certificate and its signing CA in your local time zone. Starting or restarting the backend renews the server certificate if it has expired or has less than 48 hours left. When the CA itself expires, generate a new CA and restart the bridge so Android trusts it. [Replace the development CA](mumu-client.md#replace-an-expiring-or-expired-ca)
+**Services** shows the expiry dates of the backend’s server certificate and its signing certificate authority (CA) in local time. At startup, the backend renews an expired server certificate or one with less than 48 hours remaining, provided the CA permits it.
+
+- **Windows and macOS launchers.** Start a new launcher session to replace an expired root or one with less than 48 hours left. If recovery is pending, use **Restore MuMu** first. You can leave the launcher closed between sessions.
+- **Standalone backend and bridge.** Follow [Replace an expiring or expired CA](mumu-client.md#replace-an-expiring-or-expired-ca) and restart the bridge so Android uses the new CA.
 
 The panel uses sprites, UI atlases and scenery from your imported game resources. The standalone command installs missing readers with its own Python interpreter. If installation fails, it opens with placeholders and retries on the next launch. To install them explicitly, use the checkout’s virtual environment.
 

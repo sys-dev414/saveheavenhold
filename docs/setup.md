@@ -5,13 +5,15 @@ For a packaged installation, use the [Windows](windows-launcher-preview.md) or [
 ## Requirements
 
 - Python 3.11 or newer, including its standard `ssl` and `sqlite3` modules.
-- An OpenSSL executable to generate development certificates once.
+- OpenSSL for generating development certificates. The [MuMu bridge](mumu-client.md) uses a separate certificate directory from the host-only demo.
 - Docker only if you want the optional isolated tests.
 - A matching APK and compatible resource set for APK integration; the
   [offline content guide](offline-content.md) explains prepared packs.
 
 Commands below run from the repository root. On Windows, `py -3.11` can replace
-`python`. No virtual environment or `pip install` is needed to run from source.
+`python`. The core server and synthetic demo use the Python standard library.
+Use a virtual environment for the standalone dashboard, which can install
+[artwork and name readers](dashboard.md#services-and-artwork) on first use.
 
 ## Generate local TLS files
 
@@ -149,11 +151,11 @@ are relative to your working directory, not the installed package directory.
 |---|---|
 | Missing certificate file | Run the certificate generator or pass the correct `--cert-dir` |
 | Address already in use | Stop the earlier local process or choose another port |
-| Certificate verification fails | Check the received issuer, SAN and expiry; use the matching trusted certificate |
-| Windows TLS traffic receives a substituted certificate | The prepared lab uses an Android-local backend; the isolated Docker demo can test the code separately |
+| Certificate verification fails | Check the host name, issuer and both expiry dates in [Services](dashboard.md#services-and-artwork). For MuMu, use the same client certificate directory for the backend and bridge. |
+| The launcher works but the source setup cannot connect | Check the active processes, paths, port numbers, client version and certificate directory in the [PyCharm troubleshooting guide](pycharm.md#when-the-launcher-works-but-pycharm-does-not). |
 | Static-data request disconnects | Required bootstrap file is absent; configure `--reference-dir` |
 | Resource request returns 404 | Check the root, manifest entry and actual file; manifest membership alone does not create files |
-| Inn disconnects during an unsupported action | First-phase entry works; later campaign contracts are still being implemented |
-| Daily attendance disconnects on an item reward | Inventory/random-item rewards are not implemented; no claim is recorded |
+| A story stage disconnects | Identify the rejected route and stage ID. Compare the imported chapter and quest data with [campaign coverage](reference-data.md#main-story-and-completed-campaign-testing). The Inn clear has been verified on Android. |
+| Attendance advances without an item | Check which calendar and reward policy the account uses. The optional imported-account attendance mock advances the day without granting a reward. [Daily Login and Guild Attendance](reference-data.md#daily-login-and-guild-attendance) |
 
 Run `python -m guardian_tales COMMAND --help` for each command's options.

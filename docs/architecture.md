@@ -56,6 +56,7 @@ same subcommands.
 | Package | What belongs here |
 |---|---|
 | [runtime](../guardian_tales/runtime/) | Game and platform listeners, packet framing, sign-in dispatch, service control, Android bridge, TLS certificates and developer commands |
+| [launcher](../guardian_tales/launcher/) | Shared session, setup, release lookup and update preview. The [macOS launcher](../experiments/macos-launcher/) supplies its own bundle installer and emulator integration. |
 | [accounts](../guardian_tales/accounts/) | SQLite account persistence, snapshot import, profile cards, portraits and badges |
 | [administration](../guardian_tales/administration/) | Optional test pins and Head Hunter |
 | [content](../guardian_tales/content/) | Content packs, reference data, prepared static-data cache and the manifest-backed HTTP resource server |
@@ -110,6 +111,11 @@ Unknown game routes close the connection instead of returning invented success.
 Unknown platform routes return HTTP 503. The client can show a connection error
 at these boundaries. Initial empty read responses do not imply working shops,
 guilds, summoning, missions, progression or battle validation.
+
+## Campaign and training
+
+The examples below describe the initial guest flow. For imported or completed
+saves, see the [campaign and chapter checks](reference-data.md#main-story-and-completed-campaign-testing).
 
 The first chapter query returns an empty progress string for each of its seven
 stages. The native client constructs a `StageProgress` per entry and accepts an
@@ -192,14 +198,15 @@ retry inference or tutorial marker is shared with paid knight training. Exact
 into this separately validated policy; missing configuration still rejects.
 Without the catalog, the original one-time 37-point tutorial remains available.
 
-Beginner mission claims currently accept Inn (0), knight level 2 (1) or spending
-ten stamina (9), one
-distinct mission per batch. Prerequisites are checked against saved clear/training
-state or the sum of charged/reserve `Spent` counters. The transaction updates
-asset balances, shared ticket/material inventory,
-the base64 `GuideClaimed` bit array and a frozen reward receipt. A retry reuses
-the original item IDs and reward notice while returning current account state.
-Other missions and mixed batches remain unsupported.
+## Missions and lobby reads
+
+[Beginner mission claims](../guardian_tales/rewards/beginner.py) accept
+batches of up to 512 IDs after the prologue. With native definitions, the
+handler validates the IDs, checks each distinct mission and skips completed
+or ineligible entries. It saves earned rewards and the corresponding
+`GuideClaimed` bits together. Without those definitions, the fallback covers
+Inn, knight level 2, ten stamina spent and configured summon milestones.
+The fallback checks eligibility for the whole batch before granting rewards.
 
 Challenge claims use `(group_id, step)` reward receipts and the integer
 `ChallengeClaimed` map. The no-catalog fresh-account fallback grants only group
@@ -221,10 +228,12 @@ inbox while the global resource handler applies the returned saved `UserRecord`.
 It preserves the existing local ad state and does not create rewards or implement
 ad viewing/claims.
 
-`/summon/enter` returns the empty local pickup catalog's `Checksum` and
-`IsActiveEvent=false`. The scene loader compares these values before deciding
-whether to reload its catalog. The checksum matches `/summon/on-event`; entry
-does not modify the account or implement the actual summoning operations.
+[`/summon/enter` and `/summon/on-event`](../guardian_tales/lobby_ui/lobby.py)
+use the installed hero and weapon selection catalogs. The client compares
+checksums before reloading the available selections. An active local pickup
+changes the checksum on both routes, sets `IsActiveEvent` on entry and
+supplies the pickup data on the event read. Entering the menu does not draw
+a hero or weapon.
 
 The automatic `/user/exchange-summon-pickup-ticket` check returns current
 `UserShop` plus empty
@@ -237,20 +246,19 @@ coupon amounts are changed. This permits the automatic scene-entry check while
 actual redemption remains unsupported. Fresh local accounts still require empty
 coupon maps. Malformed counters and unexpected parameters are rejected.
 
-The contents-book loader queries `/coop-expedition/enter` and then `/rift/enter`
-before loading its tabs. The former accepts exactly a Boolean `IsPartial`; the
-latter accepts an empty body. Both require sign-in and perform no database writes.
-Rift entry returns the current full `UserProgress`, preserving captured evolution
-reward selections without daily refreshes. Cooperative entry returns a full
-`UserCoopExpedition` local placeholder with empty stage/narrative/reward state,
-zero counters and the captured `CoopExpeditionSlots` presets when available.
-That separate cooperative progress was not captured or recovered from the
-official account. The placeholder is not saved over the imported profile and
-does not enable matching, battles, clears or rewards. Request builders, client
-load order and model fields were inspected statically; the original response
-was not captured. After the backend reload, both APK reads succeeded and the
-owner reported recovery using Reconnect without closing the game. This does not
-establish working mode gameplay.
+## Co-op Expedition and Rift
+
+The Book of Contents reads `/coop-expedition/enter` and `/rift/enter`
+before loading its tabs. Early checks confirmed that a placeholder response
+let the client reopen the menu on an imported save. That check established
+menu access only.
+
+The [Co-op Expedition room guide](coop-expedition-private-room.md) covers
+role presets, private rooms, stage eligibility and the optional solo battle.
+These teams are separate from [Normal Expedition’s three-party presets](reference-data.md#expedition-multi-party-presets).
+Resource Dungeons and Event Rift also have independent preset groups.
+
+## Orbital Lift
 
 `/tower-infinity/enter` is another authenticated, parameterless read. Its native
 entry callback reads a top-level `TowerInfinity` object and assigns it to the
@@ -296,6 +304,12 @@ positions locally. Current `UserProgress` is also returned; delayed retries
 cannot overwrite later saved deployments or floor progression. Other formation
 maps, party/preset definitions, heroes/equipment and rewards are untouched.
 
+## Party presets
+
+See [preset slots and ordering](reference-data.md#preset-slots-and-ordering)
+for the complete mode table, including separate Rift, Event Rift and Unexplored
+Expedition teams. The examples below cover selected request paths.
+
 `/preset/set-selected-preset` accepts exactly integer `PresetId`. The native enum
 uses width-100 ID ranges: `InfiniteTower` is `[400,500)`, and the shared
 `GuildRaidAndConquest` selection uses `[700,800)`. Only existing saved definitions
@@ -340,7 +354,9 @@ reprocessing unrelated heroes/equipment on each small preset action. Cloned
 actual-account response/encoding measurements passed; APK latency and compact
 resource handling remain pending reload and reconnect.
 
-The following `/user/charge-stamina` failure was a separate parameterless natural
+### Stamina refresh during selection
+
+The observed `/user/charge-stamina` failure was a separate parameterless natural
 recharge request. Its local policy mirrors the native client arithmetic: below
 `MaxStaminaDefault + MaxAdj`, credit due ticks from `NextCharge` at the configured
 minute interval, clamp the balance and advance the saved anchor by elapsed ticks.
@@ -354,7 +370,9 @@ The original official response was not captured. The APK recharge subsequently
 succeeded; the saved balance/timer and later selection revisions matched their
 expected changes, with unrelated profile and captured reads preserved.
 
-`/preset/set-presets` edits one existing Orbital or Raid/Conquest party with `PartyPreset` and a
+### Saving and deleting single-party presets
+
+`/preset/set-presets` saves one single-party preset with `PartyPreset` and a
 Boolean `SetSelected`. The native party serializer includes ID/name/order/members;
 nullable character equipment fields are omitted and normalize to unequipped
 slots. The handler validates the existing mode ID, preserved order, bounded name,
@@ -399,6 +417,8 @@ their history reproduced the current group, selection and revisions with unrelat
 profile and captured reads intact. The expanded range is covered by backend tests
 for creation, selection, reordering and stage entry.
 
+## Village harvests
+
 `/lobby-village/harvest-all` collects configured gold and soul-point production
 from the preserved village. Inn production uses separate saved resource clocks
 and manufacture levels; ready facilities use saved `EndTime`, public effect
@@ -440,21 +460,38 @@ from simply starting this Python backend.
 
 ## Local browser panels
 
-Both panels use `guardian_tales/panel_common/` for loopback HTTP checks,
-response headers, HTML layout rendering and sprite decoding. Each server
-registers its own pages, APIs and permitted asset URLs.
+The [backend panel](../guardian_tales/web_panel/server.py) and the
+[standalone inventory server](../guardian_tales/inventory_panel/server.py)
+share the dashboard. The standalone server subclasses `WebPanel` and opens
+Inventory by default. Both use `guardian_tales/panel_common/` for loopback
+HTTP checks, response headers, layout rendering and sprite decoding.
+
+The [dashboard guide](dashboard.md) describes the user controls. When
+debugging an edit, check which state it changes.
+
+| State | Examples | What to check |
+| --- | --- | --- |
+| Reference directory | Raid and DKA selections, Tower levels and boss overrides, Orbital Lift boards | Use the same references for the server and editor. Restoring a save leaves these overrides in place. |
+| Account database | Inventory, profile, Colosseum practice library, Orbital Lift progress, Tetis training | Confirm the active profile before editing. Stop the game backend for inventory writes. |
+| Browser storage | Saved Guardian Mastery plans | Use the same browser profile and dashboard origin to reopen a plan. Applying a plan writes the allocation to the account. |
 
 ### Game modes
 
 The backend serves the mode registry in `guardian_tales/web_panel/routes.py`.
 Each mode owns its Python adapter, HTML view,
-stylesheet and browser module in one directory. Adapters call the same domain
-functions as the CLI. The shared directory contains the page layout, navigation
+stylesheet and browser module in one directory. Modes with CLI selectors
+share the corresponding domain functions. The shared directory contains the page layout, navigation
 styling and browser helpers. Register a mode once in `MODES` to expose its page,
 navigation link, static files and GET/POST API. Register fixed artwork URLs in
 `MEDIA`. Raid portraits use the frame names in the local monster table. The
 shared artwork reader caches decoded sheets and requested PNGs from the
 imported bosses and UI atlases.
+
+The [Colosseum adapter](../guardian_tales/web_panel/colosseum/adapter.py)
+uses the inventory application to resolve owned equipment for practice teams.
+The [game handlers](../guardian_tales/modes/colosseum.py) serve those teams
+as opponents on refresh. The in-game attack presets and shield defense
+remain independent of the dashboard library.
 
 ### Inventory
 
@@ -465,7 +502,14 @@ tile helpers and quantity editor. Register a tab in `inventory_panel/routes.py`
 to add the page, navigation link and browser assets. This registry maps public
 URLs to files, so bookmarks and browser imports are independent of disk paths.
 
-`inventory_panel/server.py` connects the read and edit endpoints to the Python
-editors. `catalog.py` loads item definitions, names and icons. The editors
-use `game_save.py` for access to the working save. `preview.py` handles the
-separate in-memory inventory preview.
+[`inventory_panel/http.py`](../guardian_tales/inventory_panel/http.py) handles
+HTTP requests. [`application.py`](../guardian_tales/inventory_panel/application.py)
+constructs the catalog and editors for the selected database. The editors
+use `game_save.py` for working-save access. `preview.py` handles the separate
+in-memory inventory preview.
+
+The [custom weapon editor](../guardian_tales/inventory_panel/custom_weapons.py)
+binds a copy to a base weapon and appearance in `custom_weapon_copies`.
+The [inventory definitions](../guardian_tales/inventory/custom_weapons.py)
+reconstruct the appearance and Item Knowledge rarity links from that binding
+and the native catalog. The original game files stay unchanged.

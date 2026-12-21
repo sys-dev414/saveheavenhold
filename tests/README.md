@@ -19,21 +19,21 @@ order. Omit `--group` or use `--group all` to run the full suite sequentially.
 
 | Group | Area |
 |---|---|
-| [core](core/) | Bootstrap packets, LZ4 and validation-runner checks |
-| [account](account/) | Snapshot import, profile reads, portraits, frames, badges, nicknames, Backroom entry and local administration |
+| [core](core/) | Launcher setup and update previews, bootstrap packets, LZ4 and validation-runner checks |
+| [account](account/) | Snapshot import, profiles, Colosseum practice defenses, Backroom entry and local administration |
 | [content](content/) | Content packs, references, archives, static nickname policy and catalog contracts |
-| [campaign](campaign/) | Story entry, stage progress/completion and play menus |
+| [campaign](campaign/) | Story progress, Expedition stages, Arena and Death Match practice, and play menus |
 | [heroes](heroes/) | Hero experience, evolution, official Myth, individual and auto awakening, limit breaks, free Hero Reset, blessings, equipment, training caps and Training Room slots |
-| [inventory](inventory/) | Weapons, relic options and jewel operations |
-| [teams](teams/) | Normal parties, presets, Orbital/Raid ordering and compact response payloads |
+| [inventory](inventory/) | Inventory dashboard, hidden collections, custom weapons, equipment, relics and jewels |
+| [teams](teams/) | Single-party and multi-party presets, slot selection, editing, reordering, deletion and response payloads |
 | [rewards](rewards/) | Missions, challenges, knowledge, passes, temporal events, stamina and attendance |
 | [summons](summons/) | Saved wishlists, hero/weapon draws and imported summon state |
 | [village](village/) | Harvest, gifts, obstacles, basecamp and guardian mastery |
 | [guild](guild/) | Guild reads, Raid, Meteor, Dungeon Kingdom Arena and Guild War |
 | [tetis](tetis/) | Offline battles, archived seasons, tactics progression, sweeps and the web editor |
-| [orbital](orbital/) | Orbital entry, progress and completion |
+| [orbital](orbital/) | Orbital Lift entry, progress, formation saves and board editor |
 | [android](android/) | Temporary Android bridge configuration and restoration |
-| [integration](integration/) | Loopback TLS/transport, packet codec and resource serving |
+| [integration](integration/) | Client certificates, loopback TLS and transport, resource serving and lobby notices |
 
 Grouping is by module responsibility. Some modules contain both small contract
 tests and integration checks; the labels do not replace their individual test

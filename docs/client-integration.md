@@ -106,7 +106,7 @@ and the clone shut down. The normal emulator instance was not used.
 
 The public [Windows bridge](mumu-client.md) runs the backend on the host. The private rootfs described above is unnecessary for that setup.
 
-## Expected behavior and current stopping point
+## Earlier Android 3.57.0 playthrough
 
 These observations document the earlier **3.57.0** test. For later features and their verification status, see [current scope](../README.md#current-scope).
 

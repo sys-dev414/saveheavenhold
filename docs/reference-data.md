@@ -8,7 +8,10 @@ build code and region of your installed content when checking a catalog.
 
 For player instructions, see the [dashboard guide](dashboard.md). For server
 contracts, jump to [presets](#preset-slots-and-ordering), [Expedition](#expedition-multi-party-presets),
-[Towers](#tower-enemy-levels) or [campaign testing](#main-story-and-completed-campaign-testing).
+[Towers](#tower-enemy-levels), [Colosseum](#colosseum-lobby), [DKA](#dungeon-kingdom-arena-practice-selector),
+[Guardian Mastery](#guardian-base-camp-and-mastery), [equipment options](#equipment-option-changes),
+[engraving](#weapon-engraving-and-rerolls), [relic options](#relic-option-changes)
+or [campaign testing](#main-story-and-completed-campaign-testing).
 
 ## Experimental Andras Myth view
 
@@ -111,6 +114,12 @@ the client's native start and end request fields. The result grants zero trophie
 and an empty reward list. The Colosseum requests require sign-in and a
 completed prologue. Defense saves update the defense and its retry receipt
 together. Practice battles leave the ticket balance intact.
+
+Use [Save as new](dashboard.md#compare-two-defenses) to create a separate
+defense ID from the current draft. Saving changes to an assigned defense
+keeps its ID. Refresh in the client before starting against an edited team.
+Empty slots repeat the first available assigned team. **Use my defense**
+clears assignments while keeping the saved practice library.
 
 ## Guild evolution stone requests
 
@@ -215,6 +224,13 @@ The earlier `tower-floor-50 enable` and `restore` commands still operate on
 Normal Tower floor 50 and share the panel's settings. Existing trial selections carry over.
 On Android 3.58 the original visible level for floor 50 is 60. The boss was
 confirmed at level 130 in combat after applying the override.
+
+The [Custom boss selector](dashboard.md#custom-bosses-on-normal-tower-floor-40)
+targets Normal Tower **floor 40** (stage `202010040`, slot `100142`).
+The [encounter definitions](../guardian_tales/modes/tower_boss.py) supply
+the replacement for that slot. Level and boss overrides can be restored
+independently. The original stage scripts still control the fight, so an
+enemy that relies on its own map may remain idle or prevent completion.
 
 Horizon uses the installed catalog's floor count for each element. Bulk edits and restores affect only the selected element. The web panel reads its map artwork from the matching elemental world-map bundle. The map uses that element's scenery and accent lighting, with distinct pieces for battle, elite and boss floors.
 
@@ -1366,6 +1382,8 @@ the original hammers nor catalog to remain present. A changed body under the sam
 operation identity rejects. A new operation can reuse retained hammers until the
 maximum, where new requests reject without writes.
 
+## Equipment option changes
+
 `/item/change-options` accepts exactly a positive integer `ItemId`, identifying
 the owned inventory instance, and returns current `User` plus `NewOptions` pairs
 containing `OptionId` and `Level`. Its opt-in `weapon_option_mock_catalog.json`
@@ -1428,6 +1446,8 @@ direction under the same identity reject. Old retries return current `User`
 without reinstating a lock after a later unlock or undoing subsequent option
 values, including after catalog removal. Later value rolls preserve the newly
 locked values; all-locked equipment requires an unlock before a new roll.
+
+## Weapon engraving and rerolls
 
 `/item/engrave-weapon` accepts exactly positive integer `TargetWeaponId` and
 `MaterialWeaponId`, identifying different owned inventory instances. The opt-in
@@ -1500,6 +1520,10 @@ target, accepting one public tier with ceiling in 1..`max_ceiling`. Malformed or
 unknown engraving data rejects before writes; unengraved accounts need no new
 catalog for the existing operations.
 
+## Relic option changes
+
+For the web editor and custom basic values, see [Equipment and Relics](dashboard.md#equipment-and-relics).
+
 `/item/change-relic-options/v2` accepts exactly positive inventory-instance
 `ItemId` and integer `OptionType` 1 (main/base) or 2 (secondary/change). The
 response contains current `User` plus `NewRelicOptions`, with `OptionId`, `Level`
@@ -1545,6 +1569,12 @@ including after external catalog removal, while retaining later jewel-slot or
 unrelated item changes. New resolutions target the item's latest pending
 proposal; the native apply body has no proposal ID/type. Session-epoch retry
 limitations across new logins still apply.
+
+## Guardian Base Camp and Mastery
+
+For direct level entry, a point budget and browser presets, use the
+[Mastery planner](dashboard.md#planning-a-mastery-allocation). The following
+requests describe in-game spending and reset behavior.
 
 `/lobby-village/harvest-basecamp` returns current user and village state with
 an empty `AddedItems` list. Its external `basecamp_harvest_catalog.json` (up to
@@ -1610,6 +1640,9 @@ erase newer skills. An older upgrade replay cannot restore reset skills. Catalog
 are unnecessary for an existing receipt. Ordinary camp production remains outside
 these operations.
 
+## Attendance fallback without a native calendar
+
+For the normal in-game calendars, see [Daily Login and Guild Attendance](#daily-login-and-guild-attendance).
 When the native monthly calendar is unavailable, the fresh-account attendance reader uses
 `origin_group`, `active_group` and `groups`. Each group contains rows with `Day` and
 `Rewards`, and each reward has an `ItemId` and `Amount`. Fresh guests can claim daily
@@ -1641,6 +1674,8 @@ catalog removal. A different request on an already claimed day also leaves the
 profile unchanged. A skipped reward is not deferred or placed in an inbox: that
 local day's reward is deliberately omitted. Fresh-account asset rewards retain
 their existing implementation; this mock does not add inventory/random rewards.
+
+## Training and tutorial catalogs
 
 The optional training catalog contains `experience_by_level`, an increasing
 integer array whose index 0 is level 1's zero experience, and `caps`, ordered
@@ -2363,6 +2398,8 @@ unverified. Paid gems, automatic stamina regeneration and counter upgrades are
 outside this operation's scope.
 
 ## Daily Login and Guild Attendance
+
+For accounts without a native calendar, see the [attendance fallback](#attendance-fallback-without-a-native-calendar).
 
 The local backend uses the matching client's `attendance` table for both
 calendars. Daily Login advances through 28 claims and Guild Attendance through

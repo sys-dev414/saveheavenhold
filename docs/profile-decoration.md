@@ -1,5 +1,19 @@
 # Local profile summary and decoration
 
+## Choose a portrait, frame or badge
+
+Open **Inventory → Account → Profile appearance** in the [dashboard](dashboard.md#account-consumables-and-mastery).
+Select an owned regular hero under **Portraits** and preview the frame before
+choosing **Use portrait**. Close the game and stop the game backend before
+clicking **Apply**. The change leaves your teams, equipment and costumes intact.
+The portrait picker excludes enemies and experimental heroes.
+
+Use **Frames** to equip or clear a frame. **Badges** adds missing badges to
+the account. Choose the active badge in Guardian Tales on each device.
+Profile boards and stickers use the separate in-game editor described below.
+
+## Guild profile cards
+
 The guild member panel's `/user/get-user-summary` read serves the saved local
 player. It returns the player's Arena trophy and rank, the local guild view,
 and six personal scarecrow scores when the player is in a guild.
@@ -11,8 +25,11 @@ summary now accept that ID only while the current guild roster lists the
 placeholder. They use a temporary guest with the roster's Knight avatar,
 empty equipment, no stickers and zero scores. No second account is saved.
 Protocol tests cover both reads with SQLite writes disabled, including a
-player whose ID would otherwise collide with the placeholder. Rendering the
-temporary card in the Android client still needs confirmation.
+player whose ID would otherwise collide with the placeholder. A player
+[confirmed that the profile opens](status.md#guild-information-on-imported-accounts)
+from Guild Member Status. Other entry points have not all been checked.
+
+## Profile boards and stickers
 
 | Request | Local behavior |
 |---|---|

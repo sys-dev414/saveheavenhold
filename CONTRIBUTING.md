@@ -1,6 +1,9 @@
 # Contributing
 
-This prototype currently targets one local guest and the 3.57.0 Android client.
+The server runs one local account, either a fresh guest or an imported save.
+The supported European Google Play clients are **3.57.0 (431)** and **3.58.0 (433)**.
+Use [matching APKs and resources](docs/client-integration.md#client-version-and-content-compatibility)
+and record which build you tested.
 Start with [architecture](docs/architecture.md), [status](docs/status.md), and
 [development](docs/development.md).
 

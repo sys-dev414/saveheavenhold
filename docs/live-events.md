@@ -53,7 +53,7 @@ list of currently active or independently playable events. Historical rows,
 regional overrides, eligibility and missing account progress must be considered
 before selecting a season. The content itself remains external.
 
-| Family | Source table / collection | Base rows | Main additional work |
+| Family | Source table / collection | Base rows | Local behavior and limits |
 |---|---|---:|---|
 | Point/story live events | `s3liveevents.LiveEvents` | 38 | Individual/all point milestones and event-cash shops on saved records. Earning and battle support are separate |
 | Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Single, multi-node and remaining-point claims implemented. Uses points already earned on the saved path |
@@ -63,12 +63,12 @@ before selecting a season. The content itself remains external.
 | Roulette | `turntable.TurntableEvents` | 2 | Single or multiple spins, published prize odds and saved local paid-gem spending |
 | Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
 | Returning players | `s3returnevents.ReturnEvents` | 22 | Eligible sign-in, seven attendance rewards, earned missions and the return-point shop |
-| Quiz | `quizevents.QuizEvents` | 5 | Board setup, answers, progress and claims |
+| [Speedy Quiz](reference/speed-quiz.md) | `quizevents.QuizEvents` | 5 | Board setup, answers, progress and claims |
 | Hero growth | `s3herogrowthevent.Seasons` | 3 | Objective evaluation, clear/claim state and rewards |
 | Slime juice shop | `s3slimejuiceevents.SlimeJuiceEvents` | 2 | Run results, upgrades, coin/social claims and persistence |
 | Summon festival | `s3summonfestivalevents.SummonFestivalEvents` | 2 | Summon counters and milestone claims |
 | Visitor | `visitorevents.VisitorEvents` | 1 | Gift eligibility, saved state and delivery |
-| Web / Yutnori | `webevents.WebEvents` | 1 | Web component, local backend integration and point/cash claims |
+| [Web / Yutnori](reference/web-event.md) | `webevents.WebEvents` | 1 | Milestones and shop purchases on eligible saved records. Fresh board play requires the separate web service. |
 
 The web definition has type `Yutnori` and a configured external event URL. Its
 presence in static data does not preserve that website. Fully offline play would
@@ -237,9 +237,9 @@ changes have not been verified through an eligible APK session.
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward
    mock can be a separate explicit policy when requested.
 4. **Minigames.** Roulette and Slime Juice use their preserved catalogs, state
-   and reward calendars. Speed Quiz still needs its own board and answer state.
-5. **Web and combat content.** Preserve or replace the web component separately;
-   story/rift/combat events also depend on the unfinished stage engine.
+   and reward calendars. [Speedy Quiz](reference/speed-quiz.md) tracks answers, scores and claims during eligible event periods.
+5. **Web and combat content.** The [Web Event](reference/web-event.md) reads saved balances for claims and purchases.
+   Check battle support for each event separately from its shop and rewards.
 
 A historical-event selector, similar to the existing Raid/Dungeon Kingdom Arena
 commands, is feasible but **not implemented by this change**. It should select a

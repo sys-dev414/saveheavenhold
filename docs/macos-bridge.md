@@ -1,6 +1,8 @@
 # Test a Mac emulator against the local backend
 
-Use this procedure on an Apple Silicon Mac with a dedicated ARM64 Android instance. The Mac adapter checks the installed 3.57.0/431 build and forwards Android loopback ports to the local services. For the stock game on MuMu, use **Play** in the [Mac launcher](../experiments/macos-launcher/README.md) or the `play` command below. These also set up temporary local hostname routing and certificate trust.
+Use an Apple Silicon Mac with a dedicated ARM64 Android instance. For a packaged installation of the stock game, use **Play** in the [Mac launcher](../experiments/macos-launcher/README.md). The commands here run from a source checkout. The `run` command tests loopback forwarding. The `play` command also sets up temporary hostname routing and certificate trust.
+
+The examples use the European Global Google Play build **3.57.0 (431)** by default. For **3.58.0 (433)**, append `--client-version 3.58.0` to **check**, **run** and **play**. Use [matching resources and APK splits](client-integration.md#client-version-and-content-compatibility) throughout.
 
 ## Select the instance
 
@@ -17,7 +19,7 @@ Expect **ADB CHECK PASSED** with the Android release and game version. You can r
 
 ## Test the connection
 
-Start the backend with your restored state and `local/client-tls`. Start the CDN on host port 18081. Use the same Mac terminal and device serial as above:
+Start the backend with your restored state and `local/client-tls`. Use the [standalone certificate instructions](mumu-client.md#replace-an-expiring-or-expired-ca) if the local root has expired. Start the CDN on host port 18081. Use the same Mac terminal and device serial as above.
 
 ```zsh
 ./.venv/bin/python -m guardian_tales android-bridge mac run --serial "$GT_SERIAL" --cert-dir local/client-tls --cdn-port 18081 --minutes 0.5

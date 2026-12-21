@@ -2,13 +2,19 @@
 
 ## December 2026 update
 
-Reviewed on **December 13, 2026**. The launcher bundles a specific revision of the server and dashboard. **Check for updates** installs a published launcher for the platform. For changes after a release, use a [source checkout](../README.md#set-up-an-imported-account) or wait for a build containing those commits.
+The published **1.3.6** launchers for [Windows build 24](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-win-24) and [macOS build 43](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-mac-43) both package [revision 6597064](https://github.com/yagoaresarmesto/saveheavenhold/commit/659706436f900eeb37dfb6a9cb79dc561a7d97ad). A later push changes the source checkout. Installed launchers receive those changes when a new package is published for their platform.
 
-| Available in | Changes and checks |
+| Area | Evidence and limits |
 | --- | --- |
-| **1.3** on December 12 · [Windows build 19](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-win-19) · [macOS build 33](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-mac-33) | [Dashboard](dashboard.md) additions include the Towers map, Card and Costume collections, custom 5★ relics and the Meteor Excavation season browser. Imported guilds can display an offline master and open its profile. |
-| [Tower presets](https://github.com/yagoaresarmesto/saveheavenhold/commit/0e08954) · after 1.3 | Normal, Heavenhold, Horizon and Hero Towers share six slots. Backend checks covered entry to 505 floors across 14 towers on a test account with prerequisites met. The player confirmed the preset fix in game. Clears and rewards remain unverified across the full set. |
-| [Expedition preset order](https://github.com/yagoaresarmesto/saveheavenhold/commit/ca26e2f) · after 1.3 | The player confirmed **Change Order** in normal Expedition. Protocol checks cover all six permutations of the three parties in a preset, their equipment and persistence across reconnects. |
+| [Launcher](../README.md#backups-and-updates) | Both packages include the update preview and automatic local CA renewal. An older installation uses its existing confirmation dialog for the update that installs the preview. Release notes depend on the publisher supplying them. |
+| [Custom weapons](dashboard.md#custom-weapons) | A player tested Libera with Master Blade artwork and opened the details of three evolved custom weapons after the Item Knowledge fix. Mixed weapon types can still display incorrectly. |
+| [Hidden items](dashboard.md#removing-experimental-content) | Player checks on Global 3.58 covered seven cards, eleven hero costumes and the Tea Cup gauntlet. Hidden equipment varies by client. Oni's Two-Handed Club was removed from the picker after an Auto-Equip failure. |
+| [Experimental heroes](dashboard.md#heroes) | Host checks covered equipping and removing eight weapon types across 30 Raid boss families. The game can handle leaders, companions and animations differently. |
+| [Colosseum](dashboard.md#colosseum) | Host checks covered three different practice opponents. A player confirmed rival placement in Position Settings. Exact combat stat parity remains unverified. |
+| [DKA](dashboard.md#raid-and-dungeon-kingdom-arena) | A player confirmed Day 1 entry and personal best persistence. Practice records are separate from scheduled event rewards. |
+| [Towers](dashboard.md#towers) | Host checks covered entry to 505 floors across 14 towers with prerequisites met. A player confirmed the shared preset fix and tried Calypso and Plague Doctor on floor 40. Some custom bosses depend on missing stage mechanics. Full clear and reward coverage remains unverified. |
+| [Orbital Lift](dashboard.md#orbital-lift) | A player confirmed Garam and Sandmonster on Colony floors. Other experimental bosses may fail to appear, attack or finish the encounter. |
+| [Party presets](reference-data.md#preset-slots-and-ordering) | A player confirmed **Change Order** in Normal Expedition. Host tests cover all six team orders, equipment and reconnects. See the mode table for additional editors and their verification limits. |
 
 **How to read the records below.** Each observation applies to its client, data and save at the time of the check. A host test can establish that a request succeeds and persists without demonstrating that Android renders the next screen. Much of the original testing used 3.57.0. See [supported clients](client-integration.md#client-version-and-content-compatibility), [route coverage](reference/route-coverage.md) and [current scope](../README.md#current-scope) for context.
 
@@ -85,6 +91,8 @@ Both selections persisted and the main account database received zero writes.
 Verification of the reward screen and escalator in the Android client is pending.
 
 ## Automated checks
+
+The entries below are snapshots from different revisions. Test counts, pending work and previously installed files refer to the checkout used for each observation. To inspect the current suite, run `python -m guardian_tales validate --list-groups`. See [test groups](../tests/README.md) for targeted runs and the [route audit](reference/route-coverage.md) for current dispatch coverage.
 
 The optional [Kama-ZONE selector](kamazone.md) lists/selects the three preserved
 Global/EU seasons and restores their original calendar. Native inspection locates
@@ -2508,6 +2516,8 @@ with external networking disabled; Black and Ruff pass. This data-distribution
 work does not establish another end-to-end APK run or implement pending routes.
 
 ## Prioritized implementation work
+
+**Historical plan from November 2026.** Several items below now have working implementations. Refer to [current scope](../README.md#current-scope) and [campaign coverage](reference-data.md#main-story-and-completed-campaign-testing) before picking up one of these tasks.
 
 Use the [API inventory and implementation plan](implementation-plan.md) to
 implement coherent systems independently of manual failures. The initial static

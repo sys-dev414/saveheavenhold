@@ -71,7 +71,7 @@ python -m black guardian_tales tests scripts
 python -m ruff check guardian_tales tests scripts
 ```
 
-Runtime code uses only the standard library. Keep local paths and client inputs
+The core server uses the standard library. The [dashboard](dashboard.md#services-and-artwork) can install optional display readers. Keep local paths and client inputs
 in command-line arguments or the documented environment variables. Preserve
 packet body kinds, transaction semantics and existing database state when
 changing handlers. Add behavior tests for new mutations and failure recovery.
@@ -128,6 +128,10 @@ A push updates the source. Dashboard and backend fixes reach installed launchers
 
 - [Windows workflow](windows-launcher-preview.md#building-and-publishing) publishes on a manual run. Use the same-version checkbox only when replacing a build without increasing the public version.
 - [macOS workflow](../experiments/macos-launcher/README.md#build-and-verification) builds and tests first. Publish the tested artifact in a second run with the same version and commit.
+
+When publishing, enter player-facing changes in **What's new**. Separate entries with `|`. On macOS, supply the text on the publish run. Both workflows put the notes above `## Installation` in the GitHub release. The launcher reads that section at update time, so corrections to the text do not require a new ZIP. Leave the release title, tag and asset name intact.
+
+For a documentation-only change, run `python scripts/check_repository.py` and inspect `git diff --cached --check` and `git diff --cached`. Check section links after renaming headings.
 
 ## CI
 
