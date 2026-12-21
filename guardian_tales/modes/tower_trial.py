@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Set normal Tower floor 50 to level 130 or restore its original level."""
+"""Legacy shortcut to set Normal Tower floor 50 to level 130 or restore its original level.
+
+Use Game modes > Towers in the web dashboard to choose any floor and level.
+"""
 
 import argparse
 import json

@@ -220,10 +220,12 @@ Open [Game modes → Towers](http://127.0.0.1:17658/towers), choose **Normal Tow
 or use the floor dropdown. Each map uses its own installed stage catalog and artwork. Close the game. Under **Edit levels for**, choose the selected floor or all floors in this tower.
 Enter a visible enemy level between **1 and 180** and click **Set**. Use **Restore** to return the selected floor to its displayed original level or to return every floor in this tower to its own original level. Reopen the game after editing to load the updated stage table.
 
-The earlier `tower-floor-50 enable` and `restore` commands still operate on
-Normal Tower floor 50 and share the panel's settings. Existing trial selections carry over.
-On Android 3.58 the original visible level for floor 50 is 60. The boss was
-confirmed at level 130 in combat after applying the override.
+**Compatibility with older scripts.** The `tower-floor-50` shortcut uses the
+same settings as the dashboard. Its `enable` action sets Normal Tower floor 50
+to level 130. Its `restore` action resets only that floor to the original
+level, even if you last changed it in the dashboard. Use **Game modes → Towers**
+for other levels or floors. On Android 3.58 the original level was 60 and
+a player confirmed level 130 in combat.
 
 The [Custom boss selector](dashboard.md#custom-bosses-on-normal-tower-floor-40)
 targets Normal Tower **floor 40** (stage `202010040`, slot `100142`).

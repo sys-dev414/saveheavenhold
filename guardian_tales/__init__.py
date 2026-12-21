@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Experimental local server for the Guardian Tales 3.57.0 Android client."""
+"""Local server and dashboard for Guardian Tales on Android.
+
+See guardian_tales.content.versions for supported Global Google Play builds.
+"""
 
 from . import _compat
 

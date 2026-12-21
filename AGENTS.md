@@ -16,8 +16,10 @@
 - Keep game binaries/content, captured bootstrap bodies, credentials, certificate
   keys, account databases and machine-specific lab tools outside the source tree.
 - Preserve the saved local account when changing persistence or lab tooling.
-- The current compatibility baseline is Android 3.57.0, Google Play, European
-  service, with matching external content. Keep backend campaign tests distinct
+- Support the European Global Google Play builds 3.57.0 (431) and 3.58.0 (433)
+  with matching APKs and resources. Check `guardian_tales/content/versions.py`
+  for supported builds and the default for unversioned content. Record the
+  client build used for each Android check. Keep backend campaign tests distinct
   from APK playthroughs. All 39 story chapter variants are covered on the host.
   The Inn clear and entry/exit on a completed Normal World 22 save have
   been verified in-game. See the main story section of
