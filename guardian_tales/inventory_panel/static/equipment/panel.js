@@ -1,4 +1,4 @@
-import { confirmAction, confirmDiscard, notify, withLoading } from "/panel.js";
+import { confirmAction, confirmDiscard, listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
@@ -58,12 +58,13 @@ const ribbonLabels = {
   "book-complete": "Book complete", exclusive: "Exclusive weapon", "exclusive-collab": "Exclusive collaboration weapon",
   engraved: "Engraved", "engraved-max": "Maximum engraving bonus", "engraved-collab": "Engraved collaboration weapon",
 };
-const params = new URLSearchParams(location.hash.slice(1));
+const params = location.hash || location.search ? new URLSearchParams(location.hash.slice(1)) : listFilters();
 // Old necklace bookmarks carry the inventory copy ID as a bare fragment.
 const initialSearch = new URLSearchParams(location.search).get("q");
 if (initialSearch && /^#\d+$/.test(location.hash)) {
   params.set("id", location.hash.slice(1));
 }
+restoreChoice($("hidden-filter"), params.get("ownership"));
 let pageSize = 24;
 const collator = new Intl.Collator("en", {numeric: true, sensitivity: "base"});
 let items = [], hammers = [], visible = [], page = 0, hasIcons = false, saving = false;
@@ -103,6 +104,8 @@ function updateUrl() {
   if (kind !== "all") query.set("type", kind);
   if ($("search").value) query.set("q", $("search").value);
   if ($("sort").value !== "level") query.set("sort", $("sort").value);
+  if (kind === "hidden" && $("hidden-filter").value !== "all") query.set("ownership", $("hidden-filter").value);
+  rememberFilters(query);
   history.replaceState(null, "", location.pathname + (query.size ? "#" + query : ""));
 }
 async function applyType(value) {
@@ -449,6 +452,8 @@ window.addEventListener("hashchange", () => {
   const query = new URLSearchParams(location.hash.slice(1));
   selected = Number(query.get("id")) || null;
   kind = query.get("type") || "all";
+  $("hidden-filter").value = "all";
+  restoreChoice($("hidden-filter"), query.get("ownership"));
   $("search").value = query.get("q") || "";
   $("sort").value = ["rating","name","id"].includes(query.get("sort")) ? query.get("sort") : "level";
   if (items.length || hammers.length) { drawTypes(); filter(); }

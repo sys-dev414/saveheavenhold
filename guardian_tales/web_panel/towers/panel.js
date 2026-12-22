@@ -1,10 +1,12 @@
-import { $, setPending, feedback, setArtwork } from "/panel.js";
+import { $, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 
 function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towers/" + $("tower").value; }
 const types = {elite: "Elite", boss: "Boss", puzzle: "Puzzle", battle: "Battle", run: "Run", battlepuzzle: "Battle & puzzle"};
 let data, selected;
 let busy = false;
-let bossCategory = "All";
+const filters = listFilters("bosses");
+$("boss-search").value = filters.get("q") || "";
+let bossCategory = filters.get("category") || "All";
 let customView = location.hash === "#custom";
 
 function bossName(boss) {
@@ -99,7 +101,8 @@ function buildGallery(choices) {
     categories.add(new Option(category + " · " + total, category));
   }
   categories.value = bossCategory;
-  const element = $("boss-element"), previous = element.value;
+  const element = $("boss-element"), previous = filters.get("element") ?? element.value;
+  filters.delete("element");
   const available = new Set(choices.map(boss => boss.element));
   element.replaceChildren(new Option("All elements", ""));
   for (const [key, name] of Object.entries(elements)) {
@@ -113,6 +116,7 @@ function filterBosses(preferred = Number($("boss-options").querySelector("input:
     .trim().split(/\s+/).filter(Boolean);
   const all = bossCategory === "All";
   const element = $("boss-element").value;
+  rememberFilters({q: $("boss-search").value, category: bossCategory, element}, "bosses");
   const groups = new Map();
   variants = new Map();
   spriteLoader.disconnect();
@@ -479,8 +483,6 @@ $("tower").onchange = () => {
   customView = false;
   history.replaceState(null, "", location.pathname);
   $("tower-views").hidden = true;
-  $("boss-search").value = $("boss-element").value = "";
-  bossCategory = "All";
   $("scope-floor").checked = true;
   selected = null;
   data = null;

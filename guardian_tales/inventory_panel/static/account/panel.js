@@ -1,4 +1,4 @@
-import { notify, setPending, withLoading } from "/panel.js";
+import { listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
 import { profileAppearance } from "/account-appearance.js";
 
@@ -149,7 +149,9 @@ function filterBalances(container, words, selectedKey = "") {
   return count;
 }
 
+$("material-search").value = listFilters("materials").get("q") || "";
 function filterMaterials() {
+  rememberFilters({q: $("material-search").value}, "materials");
   const words = $("material-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length && !groupsBeforeSearch) groupsBeforeSearch = expandedGroups();
   const groups = $("material-groups");

@@ -149,7 +149,7 @@ function displayLevel(skill, field) {
   const value = input.valueAsNumber, valid = input.validity.valid;
   input.classList.toggle("modified", value !== skill.level);
   input.setAttribute("aria-invalid", String(!valid));
-  input.title = "Saved level " + skill.level + " · Level 0–" + state.maxLevel;
+  input.dataset.hint = "Saved level " + skill.level + " · Current " + input.value + " · Level 0–" + state.maxLevel;
   field.down.disabled = value <= 0;
   field.up.disabled = value >= state.maxLevel;
   const saved = skill.bonuses?.[skill.level], projected = skill.bonuses?.[value];

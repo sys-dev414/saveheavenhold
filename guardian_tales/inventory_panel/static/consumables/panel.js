@@ -1,10 +1,10 @@
-import { confirmDiscard, withLoading } from "/panel.js";
+import { confirmDiscard, listFilters, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
 import { quantityEditor, quantityFormat as format } from "/quantity-editor.js";
 
 const api = "/api/game/consumables";
-const query = new URLSearchParams(location.hash.slice(1));
+const query = location.hash || location.search ? new URLSearchParams(location.hash.slice(1)) : listFilters();
 let visible = [], page = 0, pageSize = 24;
 let rows = [], selected = null, hasIcons = false, statusRequest = 0;
 $("search").value = query.get("q") || "";
@@ -50,6 +50,7 @@ function syncUrl() {
   if (selected) params.set("id", selected.id);
   if ($("search").value) params.set("q", $("search").value);
   if ($("filter").value) params.set("type", $("filter").value);
+  rememberFilters(params);
   history.replaceState(null, "", location.pathname + (params.size ? "#" + params : ""));
 }
 

@@ -10,6 +10,7 @@ export function el(tag, className, text) {
 export function image(url) {
   const img = el("img");
   img.alt = "";
+  img.decoding = "async";
   img.src = url;
   return img;
 }
@@ -140,4 +141,5 @@ export function watchGridPageSize(grid, resizePage, rows = 4) {
   }
   measure();
   new ResizeObserver(measure).observe(grid);
+  window.addEventListener("densitychange", measure);
 }

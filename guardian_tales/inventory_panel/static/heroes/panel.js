@@ -1,11 +1,15 @@
-import { notify, withLoading } from "/panel.js";
+import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, inventoryTile, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { heroCatalog } from "/hero-add.js";
 
 const api = "/api/game/heroes";
 let heroes = [], selected = null, detail = null, page = 0, pageSize = 24;
 let generation = 0, applying = false, writable = false;
-let pendingReset = null, rank = null;
+const filters = listFilters();
+let pendingReset = null, rank = Number(filters.get("rank")) || null;
+$("search").value = filters.get("q") || "";
+$("upgradable").checked = filters.get("upgradable") === "true";
+restoreChoice($("sort"), filters.get("sort"));
 const recruits = heroCatalog(json, heroTile, id => load(id));
 
 async function json(url, body) {
@@ -56,6 +60,7 @@ function sprite(hero, className) {
   if (hero.sprite || hero.spriteFallback) {
     const img = el("img");
     img.alt = "";
+    img.decoding = "async";
     img.loading = "lazy";
     img.decoding = "async";
     img.onerror = () => {
@@ -155,6 +160,7 @@ function draw(revealId = null) {
   drawRanks(matches);
   const items = rank ? matches.filter(h => h.stars === rank) : matches;
   const sort = $("sort").value;
+  rememberFilters({q: $("search").value, element, sort, rank: rank || "", upgradable: $("upgradable").checked});
   items.sort((a, b) => (sort === "low" ? a.level - b.level : sort === "high" ? b.level - a.level : 0)
     || a.name.localeCompare(b.name) || a.id - b.id);
   if (revealId !== null) page = Math.floor(items.findIndex(h => h.id === revealId) / pageSize);
@@ -234,7 +240,7 @@ async function load(revealId = null) {
     const data = await json(api);
     if (ticket !== generation) return;
     heroes = data.heroes;
-    const previousElement = $("element").value;
+    const previousElement = $("element").options.length > 1 ? $("element").value : filters.get("element");
     const elements = [...new Set(heroes.map(h => h.element).filter(Boolean))].sort();
     $("element").replaceChildren(new Option("All elements", ""), ...elements.map(e => new Option(e, e)));
     if (elements.includes(previousElement)) $("element").value = previousElement;

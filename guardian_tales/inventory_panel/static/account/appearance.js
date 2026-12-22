@@ -1,3 +1,4 @@
+import { listFilters, rememberFilters } from "/panel.js";
 import { $, el } from "/inventory-dom.js";
 
 const noFrame = {id: null, name: "No frame", owned: true};
@@ -7,6 +8,7 @@ const tabs = document.querySelectorAll("#appearance [data-kind]");
 function artwork(url, className, lazy = false) {
   const img = el("img", className);
   img.alt = "";
+  img.decoding = "async";
   if (lazy) img.loading = "lazy";
   img.src = url;
   img.onerror = () => img.replaceWith(el("span", "look-fallback", "?"));
@@ -166,16 +168,25 @@ export function profileAppearance(onChange) {
     $("look-counts").textContent = data.portraits.length + " portraits · " + owned(data.frames) + " frames · " + owned(data.badges) + " badges";
   }
 
+  function restoreFilters() {
+    const saved = listFilters(kind);
+    search.value = saved.get("q") || "";
+    missing.checked = saved.get("missing") === "true";
+  }
+  restoreFilters();
   for (const tab of tabs) tab.onclick = () => {
     kind = tab.dataset.kind;
     for (const button of tabs) button.setAttribute("aria-pressed", String(button === tab));
     selected = null;
-    search.value = "";
-    missing.checked = false;
+    restoreFilters();
     grid.scrollTop = 0;
     draw();
   };
-  search.oninput = missing.onchange = () => { grid.scrollTop = 0; draw(); };
+  search.oninput = missing.onchange = () => {
+    rememberFilters({q: search.value, missing: missing.checked}, kind);
+    grid.scrollTop = 0;
+    draw();
+  };
   search.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
   $("look-select").onclick = () => {
     if (!selected) return;

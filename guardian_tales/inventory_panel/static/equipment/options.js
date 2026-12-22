@@ -111,6 +111,9 @@ export function equipmentOptions(reload, onAccess) {
       const changes = [];
       if (before[id] !== draft[id]) changes.push(format(id,before[id]) + " → " + format(id,draft[id]));
       if (savedLocks.has(id) !== isLocked) changes.push(isLocked ? "Unlocked → Locked" : "Locked → Unlocked");
+      row.classList.toggle("edited-value", !!changes.length);
+      stat.dataset.hint = [name(id), "Saved " + format(id,before[id]), "Current " + format(id,draft[id]),
+        "Range " + range.textContent, isLocked ? "Locked" : "Unlocked"].join(" · ");
       diff.hidden = !changes.length;
       diff.textContent = changes.join(" · ");
     }

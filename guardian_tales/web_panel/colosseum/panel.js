@@ -1,4 +1,4 @@
-import { $, feedback, confirmAction, setPending, withLoading } from "/panel.js";
+import { $, confirmAction, feedback, listFilters, rememberFilters, restoreChoice, setPending, withLoading } from "/panel.js";
 import { equipmentColor, sizeItemSprite } from "/inventory-dom.js";
 
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
@@ -30,6 +30,7 @@ function button(label, cls, action, title = label) {
 function image(src, cls, fallback) {
   const img = el("img", cls);
   img.alt = "";
+  img.decoding = "async";
   img.onerror = () => {
     if (fallback) { img.src = fallback; fallback = null; }
     else img.remove();
@@ -417,12 +418,15 @@ function choose(i,key=null,pos=null) {
   const choices = key ? gearChoices(i,h,key) : [...heroes.values()]
     .filter(hero => hero.id === current || !draft.members.some(row => row.Id === hero.id))
     .sort((a,b) => Number(b.stars === 6) - Number(a.stars === 6));
+  // Weapons depend on the current hero. Keep those searches temporary.
+  const scope = !key ? "heroes" : key === "Relic" ? "relics" : types[key] === "orb" ? "cards" : null;
+  const saved = scope ? listFilters(scope) : null;
   cardFilters(types[key] === "orb" ? choices : null, filter);
   picker = choices.map(it=>({
     it, info:key ? description(it) : [it.name,it.element,it.stars && it.stars + "★","Lv. "+it.level,it.form,"#"+it.spec].filter(Boolean).join(" · ")
   }));
   $("pick-title").textContent = key ? (h?.name || "Missing hero") + " · " + fields[key] : m ? "Replace hero" : "Add hero";
-  $("search").value = "";
+  $("search").value = saved?.get("q") || "";
   $("search").placeholder = key ? "Search by name, bonus or ID" : "Search by hero name or ID";
   let category = "";
   const bar = $(key === "Relic" ? "relic-filters" : "hero-elements");
@@ -432,6 +436,7 @@ function choose(i,key=null,pos=null) {
   if (!key || key === "Relic") {
     const groups = key ? Object.keys(relicFamilies).filter(name => choices.some(it => it.family === name))
       : [...new Set(choices.map(hero => hero.element).filter(Boolean))].sort();
+    if (groups.includes(saved.get("category"))) category = saved.get("category");
     for (const name of ["", ...groups]) {
       const label = key ? relicFamilies[name] || "All relics" : name || "All elements";
       const chip = button("", "", () => {
@@ -439,7 +444,7 @@ function choose(i,key=null,pos=null) {
         for (const entry of bar.children) entry.setAttribute("aria-pressed", String(entry === chip));
         filter();
       }, label);
-      chip.setAttribute("aria-pressed", String(!name));
+      chip.setAttribute("aria-pressed", String(category === name));
       if (!name) chip.textContent = "All";
       else if (key) {
         const sample = choices.find(it => it.family === name);
@@ -474,6 +479,7 @@ function choose(i,key=null,pos=null) {
   function filter() {
     const q = $("search").value.trim().toLowerCase();
     const bonus = $("card-bonus").value;
+    if (scope) rememberFilters({q: $("search").value, category, bonus}, scope);
     const list = $("choices");
     list.replaceChildren();
     let previousGroup, count = 0;
@@ -505,6 +511,10 @@ function choose(i,key=null,pos=null) {
     $("pick-count").textContent = count + " / " + picker.length;
     if (!count) list.append(el("p", "no-matches", "No compatible matches. Try another filter or search."));
     list.scrollTop = 0;
+  }
+  if (scope === "cards") {
+    restoreChoice($("card-bonus"), saved.get("bonus"));
+    for (const chip of $("quick-bonuses").children) chip.setAttribute("aria-pressed", String(chip.value === $("card-bonus").value));
   }
   $("search").oninput = filter;
   filter();

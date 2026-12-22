@@ -32,7 +32,7 @@
 #areas button:hover, .scope label:hover span, #restore:enabled:hover { border-color: var(--ice); color: var(--ink); }
 #areas [aria-pressed="true"], .scope :checked + span { border-color: #c49f56; color: #ffda8a; background: #33353a; }
 .tools { justify-content: space-between; gap: 10px 18px; }
-#search { max-width: 32rem; }
+.tools .search-field { flex: 1 1 24rem; max-width: 32rem; }
 .custom-filter { flex-shrink: 0; font-size: .88rem; cursor: pointer; }
 .custom-filter input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--gold); }
 .catalog-meta {

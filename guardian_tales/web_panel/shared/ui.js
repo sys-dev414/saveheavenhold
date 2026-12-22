@@ -10,12 +10,14 @@ export function feedback(message, error = false, info = false) {
 
 export function setArtwork(image, url) {
   if (image.getAttribute("src") === url) return;
-  image.hidden = true;
+  image.decoding = "async";
+  image.hidden = !url;
+  image.style.visibility = "hidden";
   if (!url) {
     image.removeAttribute("src");
     return;
   }
-  image.onload = () => { image.hidden = false; };
+  image.onload = () => { image.style.visibility = ""; };
   image.onerror = () => { image.hidden = true; };
   image.src = url;
 }
@@ -138,4 +140,29 @@ export async function withLoading(id, request) {
     target.removeAttribute("aria-busy");
     target.classList.remove("loading-cards");
   }
+}
+
+// Store list controls only. Explicit links always win over the last local view.
+export function preference(key) {
+  try { return localStorage.getItem("dashboard." + key); }
+  catch { return null; }
+}
+
+export function savePreference(key, value) {
+  try { localStorage.setItem("dashboard." + key, value); }
+  catch { /* The current view still works without browser storage. */ }
+}
+
+export function listFilters(scope = "") {
+  return new URLSearchParams(preference("filters." + location.pathname + "." + scope) || "");
+}
+
+export function rememberFilters(values, scope = "") {
+  const filters = new URLSearchParams(values);
+  filters.delete("id");
+  savePreference("filters." + location.pathname + "." + scope, filters.toString());
+}
+
+export function restoreChoice(select, value) {
+  if (Array.from(select.options).some(option => option.value === value)) select.value = value;
 }

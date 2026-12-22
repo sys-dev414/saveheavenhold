@@ -1,4 +1,4 @@
-import { notify, withLoading } from "/panel.js";
+import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { itemCatalog } from "/catalog-picker.js";
@@ -114,7 +114,13 @@ function drawGrid() {
   $("next").disabled = end >= visible.length;
 }
 
+const filters = listFilters();
+rarity = filters.get("rarity") || "";
+$("search").value = filters.get("q") || "";
+restoreChoice($("show"), filters.get("show"));
+
 function filter(focusId) {
+  rememberFilters({rarity, q: $("search").value, show: $("show").value});
   const query = $("search").value.trim().toLowerCase(), show = $("show").value;
   visible = copies.filter(row =>
     (!rarity || String(row.stars) === rarity) &&

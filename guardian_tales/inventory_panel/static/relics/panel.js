@@ -1,4 +1,4 @@
-import { confirmDiscard, notify, setPending, withLoading } from "/panel.js";
+import { confirmDiscard, listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
@@ -9,7 +9,7 @@ const groups = {
   main: {pools: "mainPools", container: "basic"},
   bonus: {pools: "pools", container: "slots"},
 };
-const initialQuery = new URLSearchParams(location.hash.slice(1));
+const initialQuery = location.hash || location.search ? new URLSearchParams(location.hash.slice(1)) : listFilters();
 let selected = Number(initialQuery.get("id")), family = initialQuery.get("type") || "";
 let page = 0, data, visible = [], draft = [], saving = false, grantDialog;
 const relicApi = "/api/game/relics";
@@ -59,6 +59,7 @@ function syncUrl() {
   if (family) q.set("type", family);
   if ($("search").value) q.set("q", $("search").value);
   if ($("show").value !== "all") q.set("show", $("show").value);
+  rememberFilters(q);
   history.replaceState(null, "", location.pathname + (q.size ? "#" + q : ""));
 }
 function drawFamilies() {
@@ -171,6 +172,9 @@ function slotEditor(row, entry) {
   function showChange() {
     compare.hidden = entry.option === source.OptionId && entry.level === source.Level;
     compare.textContent = summary(source.OptionId,source.Level) + " → " + summary(entry.option,entry.level);
+    section.classList.toggle("edited-value", !compare.hidden);
+    range.dataset.hint = [effectName(entry.option), "Saved " + summary(source.OptionId,source.Level),
+      "Current " + stat(entry.option,entry.level), range.textContent].join(" · ");
     updateApplyButton();
   }
   function values() {

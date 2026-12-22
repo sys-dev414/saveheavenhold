@@ -1,9 +1,12 @@
-import { $, setPending, feedback, setArtwork } from "/panel.js";
+import { $, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 import { selectGate, showMap } from "/expedition-map.js";
 
 const endpoint = "/api/expedition";
 let state;
-let areaFilter = "";
+const filters = listFilters();
+$("search").value = filters.get("q") || "";
+$("only-custom").checked = filters.get("custom") === "true";
+let areaFilter = filters.get("area") || "";
 let districtFilter = null;
 
 function stageInfo(row) {
@@ -77,6 +80,7 @@ function renderAreas() {
 }
 
 function renderRows() {
+  rememberFilters({area: areaFilter, q: $("search").value, custom: $("only-custom").checked});
   const query = $("search").value.toLowerCase().replaceAll("·", " ").replace(/\s+/g, " ").trim();
   const filtered = state.stages.filter(row =>
     (!areaFilter || row.area === areaFilter) && (!districtFilter || row.district_id === districtFilter)

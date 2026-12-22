@@ -1,4 +1,4 @@
-import { confirmAction, notify, withLoading } from "/panel.js";
+import { confirmAction, listFilters, notify, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, renderTypeFilters, selectTypeFilter, readOnlyMessage } from "/inventory-dom.js";
 
 export function collection({ noun, groups }) {
@@ -6,7 +6,8 @@ export function collection({ noun, groups }) {
   const api = "/api/game/" + noun;
   const plural = noun + "s";
   const costumes = noun === "costume";
-  let kind = Object.keys(groups)[0];
+  const saved = listFilters();
+  let kind = Object.hasOwn(groups, saved.get("kind")) ? saved.get("kind") : Object.keys(groups)[0];
   const filters = {
     all: () => true,
     owned: card => card.owned,
@@ -14,6 +15,8 @@ export function collection({ noun, groups }) {
     missing: card => !card.owned,
   };
   let entries = [], cards = [], missing = [], selected, version, filter = "all";
+  if (Object.hasOwn(filters, saved.get("filter"))) filter = saved.get("filter");
+  $("search").value = saved.get("q") || "";
   let saving = false, writable = false, checking = false;
 
   function note(text, error = false) {
@@ -39,6 +42,7 @@ export function collection({ noun, groups }) {
   function artwork(card, lazy = false) {
     const img = el("img");
     img.alt = "";
+    img.decoding = "async";
     img.loading = lazy ? "lazy" : "eager";
     img.onerror = () => img.replaceWith(el("small", "", "#" + card.spec));
     img.src = "/icon/" + card.spec + ".png";
@@ -131,7 +135,8 @@ export function collection({ noun, groups }) {
       all = hidden ? "All targets" : weapon ? "All types" : "All heroes";
     }
     const names = new Set(cards.flatMap(choices));
-    const bonus = reset ? "" : $("bonus").value;
+    const bonus = reset ? "" : saved.get("bonus") ?? $("bonus").value;
+    saved.delete("bonus");
     $("bonus").replaceChildren(new Option(all, ""));
     for (const name of [...names].sort()) $("bonus").add(new Option(name, name));
     if (names.has(bonus)) $("bonus").value = bonus;
@@ -159,6 +164,7 @@ export function collection({ noun, groups }) {
       button.setAttribute("aria-pressed", String(key === filter));
       button.querySelector("span").textContent = matches.filter(filters[key]).length;
     }
+    rememberFilters({kind, filter, q: $("search").value, bonus});
     const visible = matches.filter(filters[filter]);
     inspect(visible.find(c => c.spec === selected?.spec) || visible[0]);
     $("cards").replaceChildren(...visible.map(tile));

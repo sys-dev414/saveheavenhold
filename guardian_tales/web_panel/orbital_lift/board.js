@@ -1,4 +1,4 @@
-import { $, confirmAction, setPending, notify } from "/panel.js";
+import { $, confirmAction, listFilters, notify, rememberFilters, restoreChoice, setPending } from "/panel.js";
 
 const api = "/api/orbital-lift/boards";
 const positions = Array.from({length: 20}, (_, i) => i - i % 4 + 4 - i % 4);
@@ -45,7 +45,11 @@ function enemyChooser(onPick) {
     for (const card of gallery.children) {
       card.setAttribute("aria-pressed", String(Number(card.dataset.id) === selectedEnemy));
     }
-    resetFilters();
+    const saved = listFilters(showExperiments ? "experimental" : "standard");
+    search.value = saved.get("q") || "";
+    element.value = "";
+    restoreChoice(element, saved.get("element"));
+    filter();
   }
 
   standard.onclick = () => selectGroup(false);
@@ -58,6 +62,7 @@ function enemyChooser(onPick) {
   }
 
   function filter() {
+    rememberFilters({q: search.value, element: element.value}, showingExperiments ? "experimental" : "standard");
     const query = search.value.trim().toLowerCase();
     let count = 0;
     for (const card of gallery.children) {

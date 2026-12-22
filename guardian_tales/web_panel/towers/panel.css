@@ -222,7 +222,7 @@
   .boss-toolbar { flex-wrap: wrap; }
   #boss-categories { flex: 1 1 52%; min-width: 0; }
   #boss-element { flex: 1 1 36%; min-width: 0; }
-  #boss-search { flex-basis: 65%; }
+  .boss-toolbar .search-field { flex-basis: 65%; }
 }
 @container (max-width: 450px) {
   .boss-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
