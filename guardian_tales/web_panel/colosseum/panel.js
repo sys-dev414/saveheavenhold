@@ -1,4 +1,5 @@
 import { $, feedback, confirmAction, setPending } from "/panel.js";
+import { equipmentColor, sizeItemSprite } from "/inventory-dom.js";
 
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
 const types = { Orb1: "orb", Orb2: "orb", Accessory: "accessory", Merch: "merch", Relic: "relic" };
@@ -35,6 +36,21 @@ function image(src, cls, fallback) {
   };
   img.src = src;
   return img;
+}
+
+function itemArt(item, lazy = false) {
+  const img = image("/icon/" + item.spec + ".png");
+  if (lazy) img.loading = "lazy";
+  if (item.kind === "orb" || item.kind === "relic") return img;
+
+  const art = el("span", "item-art");
+  const merch = item.kind === "merch";
+  // Older running panels only report the current star count.
+  if (merch) art.dataset.baseStars = Math.min(3, (item.grade ?? item.stars - 1) + 1);
+  else art.dataset.equipmentColor = equipmentColor(item, item.grade ?? item.stars - 1);
+  img.onload = () => sizeItemSprite(img, merch ? 0.8 : 1);
+  art.append(img);
+  return art;
 }
 
 function portrait(h) {
@@ -304,7 +320,7 @@ function render() {
       slot.dataset.field = k;
       slot.disabled = !m[k] && !accepted(h,m,k).length;
       if (item) {
-        slot.append(image("/icon/" + item.spec + ".png"));
+        slot.append(itemArt(item));
         slot.dataset.stars = item.stars;
       }
       row.append(slot);
@@ -447,11 +463,11 @@ function choose(i,key=null,pos=null) {
         }
       }
       const b = button("", "", ()=>pick(it.id),info);
-      const img = key ? image("/icon/" + it.spec + ".png") : portrait(it);
-      img.loading = "lazy";
+      const art = key ? itemArt(it, true) : portrait(it);
+      if (!key) art.loading = "lazy";
       const text = el("div","",it.name);
       text.append(el("small","",info.slice(it.name.length+3)));
-      b.append(img,text);
+      b.append(art,text);
       b.setAttribute("aria-pressed",String(current===it.id));
       list.append(b);
     }

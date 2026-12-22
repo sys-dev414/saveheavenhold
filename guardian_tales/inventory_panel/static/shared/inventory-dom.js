@@ -35,6 +35,14 @@ export function maxSelectedOptions(button, container) {
   return () => { button.disabled = !belowMaximum().length && !numbersBelowMaximum().length; };
 }
 
+const gradeColors = ["normal", "rare", "unique", "legend", "epic", "myth"];
+
+export function equipmentColor(item, grade = item.grade) {
+  if (item.stars === 6) return "myth";
+  if (item.exclusiveHero || item.exclusiveFor) return "epic";
+  return gradeColors[grade];
+}
+
 export function sizeItemSprite(img, maxScale = 1) {
   // A 45px sprite fills its allotted space. Keep tiny artwork legible on narrow cards.
   const nativeEdge = Math.max(img.naturalWidth, img.naturalHeight);

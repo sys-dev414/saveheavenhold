@@ -116,3 +116,27 @@
   .dashboard-confirm[open],.dashboard-notice { animation:dashboard-in .15s ease-out; }
   @keyframes dashboard-in { from { opacity:0; transform:translateY(6px); } }
 }
+
+/* Shared by inventory tiles and Colosseum loadouts. */
+[data-equipment-color="normal"] {
+  --card-mid: #39475b; --card-lower: #526473; --card-band: #8999a5; --card-highlight: #c0e4ef;
+}
+[data-equipment-color="rare"] {
+  --card-mid: #2c496b; --card-lower: #205e8b; --card-band: #348dcc; --card-highlight: #6dd0ff;
+}
+[data-equipment-color="unique"] {
+  --card-mid: #494355; --card-lower: #82503c; --card-band: #b8764c; --card-highlight: #ffae7a;
+}
+[data-equipment-color="legend"] {
+  --card-mid: #514952; --card-lower: #80642e; --card-band: #cf9a24; --card-highlight: #ffdf63;
+}
+[data-equipment-color="epic"] {
+  --card-mid: #274f56; --card-lower: #087b39; --card-band: #4dc100; --card-highlight: #b4f671;
+}
+[data-equipment-color="myth"] {
+  --card-top: #2c3b88; --card-mid: #4b3d80; --card-lower: #9e416b;
+  --card-band: #e4437e; --card-highlight: #ffafce; --star-color: #b4f671;
+}
+[data-base-stars="1"] { --mid: #394466; --lower: #465272; --band: #607492; --star: #c7e8ef; }
+[data-base-stars="2"] { --mid: #29436d; --lower: #0c4f8d; --band: #006fbc; --star: #57c9fb; }
+[data-base-stars="3"] { --mid: #483c51; --lower: #7c3728; --band: #ae4321; --star: #ffab74; }

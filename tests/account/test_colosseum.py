@@ -364,7 +364,13 @@ class ColosseumEntryTests(unittest.TestCase):
             catalog=SimpleNamespace(
                 specs={
                     101: dict(Type="orb"),
-                    102: dict(Type="weapon", WeaponType="basket", ExclusiveCharacterId=542),
+                    102: dict(
+                        Type="weapon",
+                        WeaponType="basket",
+                        ExclusiveCharacterId=542,
+                        OriginRarity=4,
+                        Rarity=5,
+                    ),
                 },
                 names={101: "Test card", 102: "Test basket"},
                 equipment=SimpleNamespace(facts=lambda *_: {"level": 115}),
@@ -385,6 +391,7 @@ class ColosseumEntryTests(unittest.TestCase):
         self.assertIn("Skill damage +10%", card["detail"])
         weapon = adapter.item_info(app, dict(Id=2, ItemId=102))
         self.assertEqual((weapon["exclusiveFor"], weapon["level"]), (542, 115))
+        self.assertEqual((weapon["grade"], weapon["stars"]), (4, 6))
 
     def test_web_practice_teams_use_separate_slots_and_leave_the_profile_untouched(self):
         self.db.execute("PRAGMA query_only=OFF")

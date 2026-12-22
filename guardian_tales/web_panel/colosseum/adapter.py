@@ -110,6 +110,7 @@ def item_info(app, item):
         id=item["Id"],
         spec=ident,
         kind=kind,
+        grade=spec.get("OriginRarity"),
         exclusiveFor=weapon_family(app.heroes.specs, spec.get("ExclusiveCharacterId")),
         name=app.catalog.names.get(ident) or spec.get("Name", str(ident)),
         stars=spec.get("Rarity", spec.get("OriginRarity", 0)) + 1,

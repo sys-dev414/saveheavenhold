@@ -1,7 +1,3 @@
-[data-base-stars="1"] { --mid: #394466; --lower: #465272; --band: #607492; --star: #c7e8ef; }
-[data-base-stars="2"] { --mid: #29436d; --lower: #0c4f8d; --band: #006fbc; --star: #57c9fb; }
-[data-base-stars="3"] { --mid: #483c51; --lower: #7c3728; --band: #ae4321; --star: #ffab74; }
-
 .tile[data-base-stars], .hero-art[data-base-stars] {
   background: linear-gradient(to bottom, #343f62 28%, var(--mid) 59%, var(--lower) 91%, var(--band) 91%);
   border-radius: 4px;

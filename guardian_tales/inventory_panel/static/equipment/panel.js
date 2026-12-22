@@ -2,7 +2,7 @@ import { confirmAction, confirmDiscard, notify } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
-import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
+import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, equipmentColor, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
 import { equipmentOptions, showLimitBreakFact } from "/equipment-options.js";
 import { quantityEditor, quantityFormat } from "/quantity-editor.js";
 
@@ -54,7 +54,6 @@ const types = new Map(Object.entries({
   claw: "Claw", shield: "Shield", accessory: "Accessory",
 }));
 const typeName = key => types.get(key) || key || "Other equipment";
-const gradeColors = ["normal", "rare", "unique", "legend", "epic", "myth"];
 const ribbonLabels = {
   "book-complete": "Book complete", exclusive: "Exclusive weapon", "exclusive-collab": "Exclusive collaboration weapon",
   engraved: "Engraved", "engraved-max": "Maximum engraving bonus", "engraved-collab": "Engraved collaboration weapon",
@@ -153,9 +152,8 @@ function stars(item) {
 }
 function decorateEquipment(square, item) {
   const labels = [];
-  let color = gradeColors[item.grade];
+  const color = equipmentColor(item);
   if (item.exclusiveHero) {
-    color = "epic";
     const label = "Exclusive to " + (item.exclusiveHeroName || "hero #" + item.exclusiveHero);
     const face = image("/hero-face/" + item.exclusiveHero + ".png");
     face.className = "exclusive-portrait";
@@ -165,7 +163,6 @@ function decorateEquipment(square, item) {
     square.append(face);
     labels.push(label);
   }
-  if (item.stars === 6) color = "myth";
   if (types.has(item.kind) && color) square.dataset.equipmentColor = color;
   else delete square.dataset.equipmentColor;
   if (item.ribbons?.length) {
