@@ -4,7 +4,7 @@ import { heroCatalog } from "/hero-add.js";
 
 const api = "/api/game/heroes";
 let heroes = [], selected = null, detail = null, page = 0, pageSize = 24;
-let generation = 0, applying = false, writable = false;
+let generation = 0, applying = false, writable = false, selectionVisible = false;
 const filters = listFilters();
 let pendingReset = null, rank = Number(filters.get("rank")) || null;
 $("search").value = filters.get("q") || "";
@@ -34,13 +34,18 @@ function tell(text = "", error = false) {
   $("message").hidden = !text;
 }
 
+function canEditHero() {
+  return writable && !applying && selectionVisible && detail?.hero.id === selected;
+}
+
 function updateAccess(allowed) {
   writable = allowed;
   $("access").hidden = writable;
   $("access").textContent = readOnlyMessage;
-  $("apply").disabled = applying || !writable || !detail?.actions[$("action").value];
-  $("max-hero").disabled = applying || !writable || !detail || !Object.keys(detail.actions).length;
-  $("hero-reset").disabled = applying || !writable || !detail?.reset.target;
+  const locked = !canEditHero();
+  $("apply").disabled = locked || !detail.actions[$("action").value];
+  $("max-hero").disabled = locked || !Object.keys(detail.actions).length;
+  $("hero-reset").disabled = locked || !detail.reset.target;
   $("reset-confirm").disabled = $("hero-reset").disabled || !pendingReset;
   $("reset-access").textContent = readOnlyMessage;
   $("reset-access").hidden = writable;
@@ -166,7 +171,9 @@ function draw(revealId = null) {
   if (revealId !== null) page = Math.floor(items.findIndex(h => h.id === revealId) / pageSize);
   page = Math.max(0, Math.min(page, Math.ceil(items.length / pageSize) - 1));
   const start = page * pageSize;
-  const cards = items.slice(start, start + pageSize).map(h => {
+  const visible = items.slice(start, start + pageSize);
+  selectionVisible = visible.some(h => h.id === selected);
+  const cards = visible.map(h => {
     const card = heroTile(h, h.id === selected);
     card.disabled = applying;
     return card;
@@ -176,6 +183,18 @@ function draw(revealId = null) {
   $("range").textContent = items.length ? (start + 1) + "–" + (start + cards.length) + " of " + items.length : "0 heroes";
   $("previous").disabled = page === 0;
   $("next").disabled = start + pageSize >= items.length;
+  syncInspector();
+  updateAccess(writable);
+}
+
+function syncInspector() {
+  if (!detail) return;
+  $("detail").hidden = !selectionVisible;
+  $("copy-id").textContent = selectionVisible ? "#" + detail.hero.id : "";
+  $("placeholder").hidden = selectionVisible;
+  if (!selectionVisible) {
+    $("placeholder").textContent = detail.hero.name + " is not on this page. Adjust the filters or select another hero.";
+  }
 }
 
 function targets() {
@@ -187,10 +206,8 @@ function targets() {
 function display(result, preferredAction) {
   detail = result;
   const hero = result.hero;
-  $("placeholder").hidden = true;
-  $("detail").hidden = false;
+  syncInspector();
   $("hero-art").replaceChildren(...sprite(hero).childNodes);
-  $("copy-id").textContent = "#" + hero.id;
   $("hero-name").textContent = hero.name;
   $("hero-element").textContent = [hero.element, rarityLabel(hero)].filter(Boolean).join(" · ");
   $("hero-stars").replaceChildren(rankStars(hero));
@@ -271,7 +288,7 @@ $("tiles").onclick = event => {
   if (card) selectHero(Number(card.dataset.id), true);
 };
 function applyUpgrade(maxHero) {
-  if (applying || !writable || !detail) return;
+  if (!canEditHero()) return;
   const action = maxHero ? "max" : $("action").value;
   const body = { id: selected, version: detail.version, action };
   let message = detail.hero.name + " · All available upgrades applied.";
@@ -284,11 +301,10 @@ function applyUpgrade(maxHero) {
 }
 
 async function applyChange(body, message, progress) {
-  if (applying || !writable || !detail || body.id !== selected || body.version !== detail.version) return;
+  if (!canEditHero() || body.id !== selected || body.version !== detail.version) return;
   applying = true;
   $("action").disabled = $("target").disabled = $("refresh").disabled = true;
   tell(progress);
-  updateAccess(writable);
   draw();
   try {
     const result = await json(api, body);
@@ -303,14 +319,13 @@ async function applyChange(body, message, progress) {
   } finally {
     applying = false;
     $("action").disabled = $("target").disabled = $("refresh").disabled = false;
-    updateAccess(writable);
     draw();
   }
 }
 $("upgrade").onsubmit = event => { event.preventDefault(); applyUpgrade(false); };
 $("max-hero").onclick = () => applyUpgrade(true);
 $("hero-reset").onclick = () => {
-  if (applying || !writable || !detail?.reset.target) return;
+  if (!canEditHero() || !detail.reset.target) return;
   const target = detail.reset.target;
   pendingReset = { id: selected, version: detail.version, action: "reset" };
   $("reset-heading").textContent = "Reset " + detail.hero.name + "?";

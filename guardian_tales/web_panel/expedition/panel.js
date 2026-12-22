@@ -1,4 +1,4 @@
-import { $, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
+import { $, confirmDiscard, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 import { selectGate, showMap } from "/expedition-map.js";
 
 const endpoint = "/api/expedition";
@@ -8,6 +8,7 @@ $("search").value = filters.get("q") || "";
 $("only-custom").checked = filters.get("custom") === "true";
 let areaFilter = filters.get("area") || "";
 let districtFilter = null;
+let currentStage, currentScope;
 
 function stageInfo(row) {
   const key = typeof row.name === "string" ? row.name : "";
@@ -41,6 +42,8 @@ function isGlobal() {
 }
 
 function renderTarget() {
+  currentStage = $("stage").value;
+  currentScope = $("editor").elements.scope.value;
   const all = isGlobal();
   const selected = state.stages.filter(row => all || row.stage_id === Number($("stage").value));
   $("stage-field").hidden = all;
@@ -176,8 +179,13 @@ async function save(body, message) {
   }
 }
 
-$("editor").addEventListener("change", event => {
+$("editor").addEventListener("change", async event => {
   if (event.target.name === "scope" || event.target.id === "stage") {
+    if (!await confirmDiscard()) {
+      $("stage").value = currentStage;
+      $("editor").elements.scope.value = currentScope;
+      return;
+    }
     if (event.target.id === "stage" && districtFilter) {
       const next = state.stages.find(row => row.stage_id === Number($("stage").value));
       if (next?.district_id !== districtFilter) {
@@ -193,36 +201,45 @@ $("editor").addEventListener("submit", event => {
   event.preventDefault();
   if (!$("controls").disabled && !$("apply").disabled) saveLevels("set-level");
 });
-$("restore").addEventListener("click", () => saveLevels("restore-level"));
-$("trial-toggle").addEventListener("click", () => {
+$("restore").addEventListener("click", async () => {
+  if (await confirmDiscard()) saveLevels("restore-level");
+});
+$("trial-toggle").addEventListener("click", async () => {
+  if (!await confirmDiscard()) return;
   $("trial-controls").after($("feedback"));
   if (state.trial_enabled) save({action: "disable-trial"}, "Expedition disabled. Fully reopen the game.");
   else save({action: "enable-trial"}, "Expedition enabled. Fully reopen the game.");
 });
-$("rows").addEventListener("click", event => {
-  const pick = event.target.closest("button[data-stage]");
-  if (!pick || $("controls").disabled) return;
+async function selectStage(id) {
+  if (currentScope === "stage" && currentStage === String(id)) return true;
+  if (!await confirmDiscard()) return false;
   $("editor").elements.scope.value = "stage";
-  $("stage").value = pick.dataset.stage;
+  $("stage").value = id;
   renderTarget();
   feedback("");
+  return true;
+}
+
+$("rows").addEventListener("click", async event => {
+  const pick = event.target.closest("button[data-stage]");
+  if (!pick || $("controls").disabled) return;
+  if (!await selectStage(pick.dataset.stage)) return;
   ($("level").disabled ? $("stage") : $("level")).focus();
 });
-$("reload").addEventListener("click", () => refresh());
-function filterDistrict(id) {
+$("reload").addEventListener("click", async () => {
+  if (await confirmDiscard()) refresh();
+});
+async function filterDistrict(id) {
   const row = state.stages.find(stage => stage.district_id === id);
-  districtFilter = id;
   if (id && row) {
+    if (!await selectStage(row.stage_id)) return;
     areaFilter = row.area;
     $("search").value = "";
     $("only-custom").checked = false;
-    $("stage").value = row.stage_id;
-    $("editor").elements.scope.value = "stage";
-    renderTarget();
-    feedback("");
     $("clear-district").textContent = "District " + row.district_number + " ×";
     $("clear-district").setAttribute("aria-label", "Clear District " + row.district_number + " filter");
   }
+  districtFilter = id;
   $("clear-district").hidden = !id;
   selectGate(id, areaFilter);
   renderAreas();

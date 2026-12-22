@@ -108,7 +108,7 @@ export function setPending(editor, changed) {
 export function confirmDiscard() {
   if (!edits.size) return true;
   return confirmAction("Unsaved changes",
-    "Discard the pending changes in " + [...edits].join(", ") + " before switching selection?",
+    "Discard the pending changes in " + [...edits].join(", ") + "?",
     "Discard", true);
 }
 

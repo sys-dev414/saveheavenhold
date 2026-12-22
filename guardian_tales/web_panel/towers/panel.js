@@ -1,4 +1,4 @@
-import { $, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
+import { $, confirmDiscard, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 
 function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towers/" + $("tower").value; }
 const types = {elite: "Elite", boss: "Boss", puzzle: "Puzzle", battle: "Battle", run: "Run", battlepuzzle: "Battle & puzzle"};
@@ -8,6 +8,7 @@ const filters = listFilters("bosses");
 $("boss-search").value = filters.get("q") || "";
 let bossCategory = filters.get("category") || "All";
 let customView = location.hash === "#custom";
+let activeTower = $("tower").value;
 
 function bossName(boss) {
   return boss.name + (boss.phase ? " · Phase " + boss.phase : "");
@@ -234,15 +235,11 @@ $("boss-apply").onclick = () => {
 $("boss-restore").onclick = () => save({boss: 0});
 $("custom-view").onclick = () => {
   if (busy || customView) return;
-  customView = true;
-  history.replaceState(null, "", "#custom");
-  choose(data.floors.find(row => row.id === data.customBoss.stage));
+  choose(data.floors.find(row => row.id === data.customBoss.stage), true);
 };
 $("floors-view").onclick = () => {
   if (busy || !customView) return;
-  customView = false;
-  history.replaceState(null, "", location.pathname);
-  choose(selected);
+  choose(selected, false);
 };
 
 function art(row) {
@@ -252,8 +249,17 @@ function art(row) {
   return towerPath() + "/" + (Object.hasOwn(types, row.kind) ? row.kind : "stage") + ".png";
 }
 
-function choose(row) {
+async function choose(row, custom = false) {
   if (!row || busy) return;
+  if (row === selected && custom === customView && $("scope-floor").checked) return;
+  if (!await confirmDiscard()) {
+    $("jump").value = String(selected.id);
+    return;
+  }
+  if (custom !== customView) {
+    customView = custom;
+    history.replaceState(null, "", custom ? "#custom" : location.pathname);
+  }
   $("scope-floor").checked = true;
   selected = row;
   feedback("");
@@ -475,11 +481,22 @@ $("editor").onsubmit = event => {
   if (!$("apply").disabled) save({level: $("level").valueAsNumber});
 };
 $("restore").onclick = () => save({restore: true});
-$("scope").onchange = () => {
+$("scope").onchange = async () => {
+  if (!await confirmDiscard()) {
+    ($("scope-all").checked ? $("scope-floor") : $("scope-all")).checked = true;
+    return;
+  }
   feedback("");
   render();
 };
-$("tower").onchange = () => {
+$("tower").onchange = async () => {
+  if (!await confirmDiscard()) {
+    $("tower").value = activeTower;
+    return;
+  }
+  activeTower = $("tower").value;
+  setPending("Tower level", false);
+  setPending("Custom boss", false);
   customView = false;
   history.replaceState(null, "", location.pathname);
   $("tower-views").hidden = true;

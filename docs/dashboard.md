@@ -17,6 +17,8 @@ The browser remembers the layout and list filters separately for each dashboard 
 
 An amber dot on the active tab marks pending edits. Following a dashboard link prompts you to discard those changes or cancel. Refreshing or closing the page uses the browser's own warning where supported. Drafts are not saved automatically. Successful actions show a brief notification. Dismiss errors with **×**.
 
+The same prompt protects a pending level when you switch floors, towers or views in **Towers**, or change districts or stages in **Expedition**. It also appears before switching between individual and global edits or reloading saved progress in **Tetis**. Choose **Cancel** to keep editing the current selection.
+
 ## Inventory
 
 If you use the launcher, open **Inventory** in its web panel. For a standalone panel from source, run this command from the repository root after setting up the save and content.
@@ -47,6 +49,7 @@ Search the roster by name or ID, or combine the element, star count and **Upgrad
 - **Include equipped** shows eligible copies worn by other heroes. Confirming a transfer clears only the previous wearer's corresponding slot. A main weapon cannot be transferred away while the wearer has a second slot occupied. Saved presets stay unchanged. These checks cover saved equipment. Combat and animations still depend on the game client.
 - **Remove bosses** targets all owned Raid bosses, including Boss Portrait. **Remove all** in the All view targets the entire experimental roster. Individual and group removals show which heroes and complete saved presets will be deleted. A shared preset is removed once, including its other members’ loadouts. Matching mode selections are cleared. Co-op Expedition keeps its fixed slots and clears affected slots. Other heroes and all equipment stay in inventory. Removed heroes lose their progress without a refund.
 - Clear any active party, representative, defense, Training Room or village assignments first. The backend checks the roster and linked presets again when saving. If anything blocks the operation, no heroes or presets are removed.
+- If a filter, sort or page change hides the selected hero, the panel hides their details and disables upgrades and reset. Return to that hero’s page to resume editing or explicitly select a different hero.
 - **Apply upgrade** changes the selected progression step. **Max hero** applies every eligible step together, including Ascension or Myth where available. Both respect story progress, the Training Room, the hero’s level cap and its awakening tree. They spend no materials.
 - **Hero Reset** previews the selected hero at level 1. It clears limit breaks, blessing and awakening. Unique heroes return to their original rarity. Story and Normal heroes keep ordinary evolutions, with Ascended and Myth forms returning to five stars. Equipment stays assigned. Reset is free and grants no material refund. [Hero Reset rules](reference-data.md#hero-reset)
 

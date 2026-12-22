@@ -161,9 +161,8 @@ select:focus-visible, .search:focus-within, .sort:focus-within, .mobile-types:fo
 }
 @media (max-width:440px) {
   .dashboard-top .dashboard-brand { display:none; }
-}
-@media (max-width:355px) {
   .dashboard-top { flex-wrap:wrap; }
+  .dashboard-top .backend-control { margin-left:auto; }
 }
 .dashboard-bar { border-top:1px solid #304259; }
 .dashboard-rail { flex:1; display:flex; align-items:center; min-width:0; }
@@ -289,11 +288,11 @@ select:focus-visible, .search:focus-within, .sort:focus-within, .mobile-types:fo
 .season-status::before { content: ""; width: 17px; height: 4px; background: var(--gold); transform: skewX(-27deg); }
 
 /* Search controls also work inside the catalog and opponent dialogs. */
-.search-field { position:relative; display:flex; flex:1; min-width:0; align-items:center; }
+.search-field { position:relative; isolation:isolate; display:flex; flex:1; min-width:0; align-items:center; }
 .search-field input[type=search] { min-width:0; width:100%; padding-right:32px; }
 .search-field input::-webkit-search-cancel-button { appearance:none; }
 .search-field button.clear-search {
-  position:absolute; right:3px; top:50%; transform:translateY(-50%);
+  position:absolute; right:3px; top:50%; transform:translateY(-50%); z-index:2;
   display:grid; place-items:center; width:26px; min-width:0; height:26px; min-height:0;
   background:transparent; color:#c6d9ee; font:500 1.28rem/1 system-ui;
   padding:0; border:0; border-radius:4px;

@@ -1,4 +1,4 @@
-import { $, setPending, feedback } from "/panel.js";
+import { $, confirmDiscard, setPending, feedback } from "/panel.js";
 import { SpecialtyTree } from "/tetis-specialty.js";
 import { renderLoadout, loadoutChanges, loadoutValid, syncLoadoutSkills } from "/tetis-loadout.js";
 
@@ -100,7 +100,9 @@ $("experience").oninput = () => {
 $("floor").oninput = update;
 $("season").onchange = renderSeason;
 $("discard").onclick = () => { if (stale) load(); else { renderSeason(); feedback(""); } };
-$("refresh").onclick = () => load();
+$("refresh").onclick = async () => {
+  if (await confirmDiscard()) load();
+};
 $("tetis-form").onsubmit = async event => {
   event.preventDefault();
   if ($("apply").disabled) return;
