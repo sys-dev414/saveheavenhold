@@ -1,4 +1,4 @@
-import { $ } from "/inventory-dom.js";
+import { $, readOnlyMessage } from "/inventory-dom.js";
 
 export function copyDeletion(api, selection, reload, note) {
   const dialog = $("delete-dialog"), opener = $("delete-copy"), confirm = $("delete-confirm");
@@ -12,7 +12,7 @@ export function copyDeletion(api, selection, reload, note) {
     confirm.textContent = force.checked ? "Force delete copy" : "Delete copy";
     const protection = target.locked ? "This copy is locked." : target.jewels ? "This relic has socketed jewels." :
       target.training ? "This copy is in the Training Room." : "";
-    const reason = blocked || (!writable ? "Close Guardian Tales and stop the backend to delete this copy." :
+    const reason = blocked || (!writable ? readOnlyMessage :
       protection && !force.checked ? protection + " Release it or choose Force delete." : "");
     $("delete-status").textContent = reason;
     $("delete-status").hidden = !reason;

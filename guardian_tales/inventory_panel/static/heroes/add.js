@@ -1,5 +1,5 @@
 import { confirmAction } from "/panel.js";
-import { $, el, image } from "/inventory-dom.js";
+import { $, el, image, readOnlyMessage } from "/inventory-dom.js";
 
 export function heroCatalog(json, heroTile, onChanged) {
   const dialog = $("hero-catalog"), grid = $("missing-heroes"), add = $("recruit-hero");
@@ -190,7 +190,7 @@ export function heroCatalog(json, heroTile, onChanged) {
     $("hero-catalog-status").textContent = message || (selected?.blocked && writable ? "Hero removal locked. " + selected.blocked : "") ||
       (version && !candidates.length ? (experimental ? "No supported special characters in this catalog." : "No heroes left to add to this roster.") :
         version && !grid.childElementCount ? "No heroes match this search." :
-        !writable ? "Close Guardian Tales, then stop the game backend in Services to make changes." : "");
+        !writable ? readOnlyMessage : "");
   }
 
   function filter() {

@@ -1,5 +1,5 @@
-import { notify, setPending } from "/panel.js";
-import { $, el } from "/inventory-dom.js";
+import { notify, setPending, withLoading } from "/panel.js";
+import { $, el, readOnlyMessage } from "/inventory-dom.js";
 import { profileAppearance } from "/account-appearance.js";
 
 const api = "/api/game/account";
@@ -69,7 +69,7 @@ function update() {
   $("apply").disabled = !changeCount || !valid || !account.ready || !writable || saving || stale;
 }
 
-function access(allowed, message = "Close Guardian Tales and stop the backend to enable Apply.") {
+function access(allowed, message = readOnlyMessage) {
   writable = allowed === true;
   const notice = $("access");
   notice.hidden = writable && account.ready;
@@ -312,7 +312,7 @@ $("account-form").onsubmit = async event => {
   }
 };
 
-load();
+withLoading("loading", load());
 window.setInterval(checkAccess, 2500);
 window.addEventListener("focus", checkAccess);
 document.addEventListener("visibilitychange", checkAccess);

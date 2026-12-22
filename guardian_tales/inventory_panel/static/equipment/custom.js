@@ -1,4 +1,4 @@
-import { $, el } from "/inventory-dom.js";
+import { $, el, readOnlyMessage } from "/inventory-dom.js";
 
 const endpoint = "/api/game/equipment/custom";
 const pageSize = 8;
@@ -71,7 +71,7 @@ export function customWeapons(types, tile, drawArt, created, reload) {
     const notice = "Creates a locked copy with the same stats, skill and engraving. The original stays in your inventory.";
     $("custom-warning").textContent = cross ? notice :
       "Experimental · A weapon costume can hide the new look. Remove it in game to see the weapon.";
-    const message = error || (!writable ? "Close Guardian Tales and stop the game backend to create a copy."
+    const message = error || (!writable ? readOnlyMessage
       : !data.spaceAvailable ? "Free an equipment slot first."
       : cross && !mixed.checked ? "Enable Mix types to use this appearance. Its weapon type is unconfirmed." : "");
     $("custom-status").classList.toggle("mixed", !!cross || !!error);

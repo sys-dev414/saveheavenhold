@@ -22,8 +22,7 @@
 #period { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 15px 0 0; padding-top: 13px; border-top: 1px solid var(--line); }
 #period dt { color: var(--muted); }
 #period dd { margin: 0; text-align: right; }
-#restore { margin-top: 16px; padding: 8px 12px; border: 1px solid #526580; border-radius: 4px; color: var(--ink); background: var(--field); }
-#restore:hover { border-color: var(--ice); }
+#restore { margin-top: 16px; }
 #archive-controls { margin-bottom: 16px; }
 .archive-toggle { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; font-weight: 650; }
 .archive-toggle input { width: 2.3rem; height: 1.3rem; appearance: none; cursor: pointer;

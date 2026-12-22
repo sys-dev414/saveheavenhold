@@ -152,8 +152,6 @@
 #tower-views[hidden], #scope[hidden], #floor-panel[hidden], #custom-panel[hidden] { display: none; }
 #tower-views button { border-color: transparent; background: transparent; color: var(--muted); padding: 7px 18px; }
 #tower-views button[aria-pressed="true"] { color: #242135; background: var(--gold); }
-.boss-notice { margin: 0 0 12px; color: var(--muted); font-size: .83rem; line-height: 1.5; }
-.boss-notice strong { display: inline-block; margin-right: 5px; font-size: .77rem; color: #ffda8c; background: #544436; border-radius: 5px; padding: 2px 7px; }
 .boss-body { padding: 14px; container-type: inline-size; }
 .boss-body [hidden] { display: none !important; }
 .boss-body [data-element] { --glow: #7d8ca5; }

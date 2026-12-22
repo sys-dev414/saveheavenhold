@@ -1,4 +1,4 @@
-import { confirmAction, confirmDiscard, notify } from "/panel.js";
+import { confirmAction, confirmDiscard, notify, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
@@ -497,4 +497,4 @@ watchGridPageSize($("tiles"), size => {
   page = Math.floor(Math.max(0, visible.findIndex(row => row.id === selected)) / size);
   draw();
 });
-load().catch(error => note(error.message, true));
+withLoading("tiles", load()).catch(error => note(error.message, true));

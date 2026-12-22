@@ -1,4 +1,4 @@
-import { $, el, image } from "/inventory-dom.js";
+import { $, el, image, readOnlyMessage } from "/inventory-dom.js";
 
 export function bulkSelection({api, version, focusId, describe, onProtection, reload}) {
   const workspace = document.querySelector(".workspace"), toolbar = $("bulk-toolbar");
@@ -40,7 +40,7 @@ export function bulkSelection({api, version, focusId, describe, onProtection, re
       force.disabled = busy;
       $("bulk-force-note").hidden = !force.checked;
       const reason = reviewError || (!force.checked && rows.some(row => row.locked || row.jewels || row.training) ? "Omit protected copies or choose Force delete." :
-        !writable ? "Close Guardian Tales and stop the backend to delete these copies." : "");
+        !writable ? readOnlyMessage : "");
       $("bulk-problem").hidden = !reason;
       $("bulk-problem").textContent = reason;
       $("bulk-confirm").disabled = busy || !rows.length || !!reason;

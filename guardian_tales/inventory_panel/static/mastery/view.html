@@ -1,6 +1,6 @@
   <main>
-    <header class="mastery-heading">
-      <h1>Guardian Mastery</h1>
+    <header class="title-row mastery-heading">
+      <div><span class="season-status">Inventory</span><h1>Guardian Mastery</h1></div>
       <details class="rules"><summary>Mastery rules</summary>
         <div><p>Every 10 levels in your lowest class unlocks the next 10 in each class. Type any target levels in any order. Only the final distribution needs to meet this rule.</p><p>The budget covers the whole plan, including points already invested. Leave it empty to use all available points. Generate creates a balanced draft within the budget and available points. Copy to all repeats one class’s levels across the others.</p><p id="ceiling"></p></div>
       </details>
@@ -18,8 +18,8 @@
           <progress id="meter" aria-label="Budget used"></progress>
         </div>
         <div class="actions">
-          <button type="button" id="generate" title="Replace draft levels using the total budget">Generate</button>
-          <button type="button" id="presets">Presets</button>
+          <button class="secondary-action" type="button" id="generate" title="Replace draft levels using the total budget">Generate</button>
+          <button class="secondary-action" type="button" id="presets">Presets</button>
         </div>
       </section>
       <div class="plan-guide">
@@ -32,13 +32,13 @@
       <footer class="mastery-footer">
         <div class="toolbar">
           <div class="balance"><span class="point-icon" aria-hidden="true"></span><div><span>Mastery points</span><strong id="balance"></strong></div></div>
-          <div class="actions"><button type="button" id="reset">Reset all levels</button><button type="button" id="max">Max all levels</button><button type="button" id="undo" disabled>Discard edits</button><button class="apply-button" id="apply" disabled>Apply</button></div>
+          <div class="actions"><button class="secondary-action" type="button" id="reset">Reset all levels</button><button class="secondary-action" type="button" id="max">Max all levels</button><button class="secondary-action" type="button" id="undo" disabled>Discard edits</button><button class="apply-button" id="apply" disabled>Apply</button></div>
         </div>
         <div id="review" hidden>
           <dl><div><dt id="delta-label">Point change</dt><dd id="delta"></dd></div><div><dt>After applying</dt><dd id="after"></dd></div></dl>
           <p id="excess" role="status" hidden></p>
           <p id="issue" role="status" hidden></p>
-          <button type="button" id="reload" hidden>Reload saved allocation</button>
+          <button class="secondary-action" type="button" id="reload" hidden>Reload saved allocation</button>
         </div>
         <p id="message" role="status" hidden></p>
       </footer>

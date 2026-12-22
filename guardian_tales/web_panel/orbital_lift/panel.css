@@ -15,7 +15,6 @@
 .armor-option { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); font-weight: 650; }
 #colony-armor { width: 1rem; height: 1rem; margin: 0; accent-color: var(--ice); }
 #armor-help { display: block; margin: .4rem 0 0; color: var(--muted); line-height: 1.4; }
-#restore-level { padding: 9px 12px; border: 1px solid #526580; border-radius: 5px; color: var(--ink); background: var(--field); }
 #restore-level:disabled { opacity: .55; }
 #level-feedback { margin-top: 24px; }
 #level-feedback[data-error="true"] { color: #ffb8a7; }
@@ -101,8 +100,7 @@ main { max-width: 1240px; }
 #enemy-groups { display: flex; flex: none; gap: 6px; padding: 10px var(--inset) 0; }
 #enemy-groups[hidden] { display: none; }
 #enemy-groups button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #44392a; }
-#experimental-note { margin: 10px var(--inset) 0; border-left: 3px solid var(--gold); padding: 8px 12px; background: #44392a; color: #fff1d7; line-height: 1.4; font-size: .88rem; }
-#experimental-note strong { color: var(--gold); }
+#experimental-note { margin: 10px var(--inset) 0; }
 #enemy-picker.experimental { height: fit-content; max-height: 89dvh; width: min(800px, 96vw); }
 #enemy-picker.experimental #enemy-choices { flex: 0 1 auto; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #enemy-picker.experimental .picker-filters { grid-template-columns: minmax(0, 1fr) minmax(135px, 30%); }

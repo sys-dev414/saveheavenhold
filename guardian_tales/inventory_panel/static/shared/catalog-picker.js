@@ -1,4 +1,4 @@
-import { $, el, watchGridPageSize } from "/inventory-dom.js";
+import { $, el, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
 function textStars(target, item) {
   target.textContent = "★".repeat(item.stars);
@@ -34,7 +34,7 @@ export function itemCatalog({section, types = new Map(), tile, drawArt, drawStar
     confirm.disabled = busy || !version || !filtered[index] || !writable || !spaceAvailable;
     $("catalog-close").disabled = busy;
     dialog.querySelector(".catalog-body").inert = busy;
-    status.textContent = message || (!writable ? "Close Guardian Tales and stop the backend to add items." :
+    status.textContent = message || (!writable ? readOnlyMessage :
       !spaceAvailable ? "An available inventory slot is required." :
       customRelic ? "After creating the relic, set its basic options and click Apply." : "");
   }

@@ -1,4 +1,4 @@
-import { $, setPending, feedback } from "/panel.js";
+import { $, setPending, feedback, withLoading } from "/panel.js";
 
 const endpoint = "/api/kamazone";
 const phaseLabels = {
@@ -153,4 +153,4 @@ $("editor").addEventListener("submit", event => {
 });
 $("restore").addEventListener("click", () => save({action: "disable"}));
 $("reload").addEventListener("click", () => refresh());
-refresh();
+withLoading("seasons", refresh());

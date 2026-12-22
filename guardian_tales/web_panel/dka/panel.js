@@ -1,4 +1,4 @@
-import { $, setPending, elementIcon, feedback, setArtwork } from "/panel.js";
+import { $, setPending, elementIcon, feedback, setArtwork, withLoading } from "/panel.js";
 
 const elements = {None: "Basic", Darkness: "Dark", Ice: "Water", Nebula: "Space"};
 const weaknesses = {Down: "Downed", Poison: "Injured", Aerial: "Airborne"};
@@ -150,4 +150,4 @@ $("editor").addEventListener("submit", async event => {
   }
 });
 
-refresh();
+withLoading("days", refresh());

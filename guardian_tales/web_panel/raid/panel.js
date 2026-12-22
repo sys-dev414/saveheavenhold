@@ -1,4 +1,4 @@
-import { $, setPending, elementIcon, feedback, setArtwork } from "/panel.js";
+import { $, setPending, elementIcon, feedback, setArtwork, withLoading } from "/panel.js";
 
 const editor = $("editor");
 const number = new Intl.NumberFormat("en-US");
@@ -254,4 +254,4 @@ editor.addEventListener("submit", async event => {
   }
 });
 
-reload();
+withLoading("slots", reload());

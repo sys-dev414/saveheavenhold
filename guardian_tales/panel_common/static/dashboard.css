@@ -1,3 +1,121 @@
+/* Shared visual language for the game and inventory panels. */
+:root {
+  color-scheme: dark;
+  font-family: "Barlow", "Segoe UI", sans-serif;
+  --ink: #eff5ff;
+  --muted: #bbcadf;
+  --gold: #ffcf69;
+  --ice: #8edcff;
+  --blue: var(--ice);
+  --success: #71edc6;
+  --danger: #ff999b;
+  --experimental: #d3baff;
+  --line: #384961;
+  --field: #101b2f;
+  --tone: #bfccdd;
+  --surface: linear-gradient(125deg, #202f46, #19263a 76%);
+  --heading: linear-gradient(100deg, #2a3c55, #233044);
+  --tile: linear-gradient(155deg, #24364b, #192638);
+  --control-radius: 6px;
+  --panel-radius: 9px;
+  --control-edge: #536e8b;
+  --panel-gap: clamp(12px, 1.25vw, 16px);
+  color: var(--ink);
+  background: #0d1525;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  background: radial-gradient(ellipse at 83% 0, #263953, transparent 47rem), #0d1525;
+}
+[hidden] { display: none !important; }
+:where(button, select):disabled { cursor: default; }
+:where(main, dialog) :focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+/* Keep the browser's native picker and keyboard handling. */
+select:not([multiple], [size]) {
+  appearance: none; padding-right: 26px; border-radius: var(--control-radius);
+  background-image: linear-gradient(45deg, transparent 50%, #b5c8dc 51%),
+    linear-gradient(135deg, #b5c8dc 50%, transparent 51%);
+  background-size: 5px 5px; background-position: right 14px center, right 9px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+select option { background: var(--field); color: var(--ink); }
+select:enabled { cursor: pointer; }
+select:focus-visible, .search:focus-within, .sort:focus-within, .mobile-types:focus-within {
+  border-color: var(--ice); box-shadow: 0 0 0 2px #8edcff26;
+}
+/* Highlight the entire field, including its label or search icon. */
+:is(.search, .sort, .mobile-types):focus-within { outline: 2px solid var(--ice); outline-offset: 1px; }
+:is(.search, .sort, .mobile-types) :is(input, select):focus-visible { outline: none; box-shadow: none; }
+:is(.sort, .mobile-types) select { background-color: transparent; padding-left: 4px; padding-right: 24px; }
+:is(.sort, .mobile-types, .search):hover { border-color: #7093b5; }
+@media (forced-colors: active) {
+  select:not([multiple], [size]) { appearance: auto; background-image: none; padding-right: 4px; }
+}
+
+/* Gold commits a change. Blue opens tools. Red removes data. */
+:is(#apply, .apply-button, .primary-action):not(.remove) {
+  min-height: 38px; padding: 8px 18px; border: 1px solid #ffe4a5; border-bottom: 3px solid #c38d3c;
+  border-radius: var(--control-radius); color: #32250f; font-size: .94rem; font-weight: 800;
+  background: linear-gradient(175deg, #ffe399, #ffc561);
+}
+:is(#apply, .apply-button, .primary-action):not(.remove):enabled:hover { background: #ffe0a0; }
+:is(#apply, .apply-button, .primary-action):not(.remove):disabled {
+  opacity: 1; color: #aebed3; background: #273748; border: 1px solid #43556d;
+}
+.open-item-catalog, .secondary-action {
+  min-height: 34px; padding: 6px 12px; border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius); background: #263e55; color: var(--ink); font-size: .88rem; font-weight: 650;
+}
+:is(.open-item-catalog, .secondary-action):enabled:hover { background: #314f6c; border-color: var(--ice); }
+.delete-copy-button, .apply-button.remove, .colo .edit #delete {
+  border: 1px solid #a7676a; border-radius: var(--control-radius); background: #3b2933;
+  color: #ffc1c1; padding: 5px 10px; font-size: .86rem; font-weight: 650; min-height: 31px;
+}
+:is(.delete-copy-button, .apply-button.remove):enabled:hover, .colo .edit #delete:enabled:hover {
+  background: #60343f; border-color: var(--danger); color: white;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.dashboard-header a, button, select, .search, .sort, .mobile-types, .day-card, .encounter-card, .mode span) {
+    transition: background-color .14s, color .14s, box-shadow .14s, border-color .14s;
+  }
+  :is(#apply, .apply-button, .primary-action, .open-item-catalog, .secondary-action):active:enabled {
+    transform: translateY(1px);
+  }
+  :where(.tile, .day-card, .encounter-card, .item-art):hover { filter: brightness(1.06); }
+}
+
+/* Experimental tools use violet until selected. Keep gold for the current choice. */
+:is(#custom-view, #enemy-experimental)[aria-pressed=false] { color: var(--experimental); }
+:is(#experimental-warning, #experimental-note, #hidden-info, .boss-notice) {
+  padding: 9px 12px; border-left: 3px solid var(--experimental);
+  border-radius: 0 5px 5px 0; background: #332c4b; color: #ede5ff; font-size: .87rem; line-height: 1.45;
+}
+:is(#experimental-warning, #experimental-note, #hidden-info, .boss-notice) strong { color: var(--experimental); }
+#hidden-info, .boss-notice { margin: 0 0 12px; }
+#experimental-warning { margin: 0; }
+.boss-notice strong { margin-right: 5px; }
+:is(#empty, #catalog-empty, #material-empty, #look-empty, #boss-empty, #weapon-empty) {
+  margin: 12px 0; padding: 24px 12px; text-align: center; line-height: 1.5;
+  color: var(--muted); border: 1px dashed #455b79; border-radius: var(--panel-radius); background: #101b2f66;
+}
+
+/* Placeholders occupy one grid row without affecting page-size calculations. */
+.loading-cards:empty::after, #loading.loading-cards::after {
+  content: ""; display: block; grid-column: 1 / -1; grid-row: 1 / -1; height: clamp(86px, 12vw, 134px);
+  border-radius: var(--control-radius);
+  background: linear-gradient(145deg, #324662, #22324b);
+  mask: repeating-linear-gradient(90deg, black 0 calc(100% - 8px), transparent 0 100%) 0 0 / 112px 100%;
+}
+#loading.loading-cards::after { margin-top: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .loading-cards::after { animation: card-pulse 1s .15s ease-in-out infinite alternate backwards; }
+  @keyframes card-pulse { from { opacity: .35; } to { opacity: .9; } }
+}
+
 .dashboard-header {
   color: #eff5ff; background: linear-gradient(110deg,#172940,#111d30 48%,#101b2c);
   border-bottom: 1px solid #384961; box-shadow: 0 3px 14px #050b1526;
@@ -81,7 +199,7 @@
   background:#18273c; border:1px solid #506580; border-radius:12px; box-shadow:0 18px 80px #020711aa;
 }
 .dashboard-confirm::backdrop { background:#040b18b8; }
-.dashboard-confirm[data-tone="danger"] { --accent:#ff999b; }
+.dashboard-confirm[data-tone="danger"] { --accent:var(--danger); }
 .dashboard-confirm h2 {
   display:flex; align-items:center; gap:10px; margin:0; padding:17px 20px; font-size:1.14rem;
   background:linear-gradient(110deg,#304561,#22334a); border-bottom:1px solid #3a4e68;
@@ -98,13 +216,13 @@
 .dashboard-confirm button:last-child { background:var(--accent); color:#211909; border-color:transparent; }
 .dashboard-confirm button:hover { filter:brightness(1.09); }
 .dashboard-notice {
-  --accent:#71e1ba; display:flex; align-items:center; gap:12px; position:fixed; z-index:100;
+  --accent:var(--success); display:flex; align-items:center; gap:12px; position:fixed; z-index:100;
   right:clamp(10px,2vw,32px); bottom:16px; width:min(380px,94vw); max-height:35dvh; overflow:auto;
   padding:12px 10px 12px 14px; background:#1c2d44; color:white; border:1px solid #4b617e;
   border-left:4px solid var(--accent); border-radius:9px; box-shadow:0 8px 30px #04091270;
 }
-.dashboard-notice[data-tone="info"] { --accent:#8edcff; }
-.dashboard-notice[data-tone="error"] { --accent:#ff999b; }
+.dashboard-notice[data-tone="info"] { --accent:var(--ice); }
+.dashboard-notice[data-tone="error"] { --accent:var(--danger); }
 .dashboard-notice span {
   flex:none; display:grid; place-items:center; width:23px; height:23px; font-weight:800;
   border:2px solid currentColor; border-radius:50%; color:var(--accent);
@@ -140,3 +258,9 @@
 [data-base-stars="1"] { --mid: #394466; --lower: #465272; --band: #607492; --star: #c7e8ef; }
 [data-base-stars="2"] { --mid: #29436d; --lower: #0c4f8d; --band: #006fbc; --star: #57c9fb; }
 [data-base-stars="3"] { --mid: #483c51; --lower: #7c3728; --band: #ae4321; --star: #ffab74; }
+
+.season-status {
+  display: inline-flex; align-items: center; gap: 9px; color: #ffda8c;
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.season-status::before { content: ""; width: 17px; height: 4px; background: var(--gold); transform: skewX(-27deg); }

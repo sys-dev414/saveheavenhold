@@ -1,8 +1,8 @@
-import { confirmDiscard, notify, setPending } from "/panel.js";
+import { confirmDiscard, notify, setPending, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
-import { $, el, image, inventoryTile, maxSelectedOptions, renderTypeFilters, selectTypeFilter, watchGridPageSize } from "/inventory-dom.js";
+import { $, el, image, inventoryTile, maxSelectedOptions, renderTypeFilters, selectTypeFilter, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
 let size = 24;
 const groups = {
@@ -126,7 +126,7 @@ function setAccess(available, message = "") {
   protection.setWritable(writable);
   bulk.setWritable(writable);
   $("access").hidden = writable;
-  const text = message || "Apply is locked while the game save is in use. Close Guardian Tales and stop the backend to enable it.";
+  const text = message || readOnlyMessage;
   if (!writable && $("access").textContent !== text) $("access").textContent = text;
   if (current()) updateApplyButton();
 }
@@ -338,7 +338,7 @@ watchGridPageSize($("tiles"), pageSize => {
   page = Math.floor(Math.max(0, visible.findIndex(row => row.id === selected)) / size);
   drawGrid();
 });
-load().catch(error => { $("error").hidden = false; $("error").textContent = error.message; $("range").textContent = "Relics unavailable"; });
+withLoading("tiles", load()).catch(error => { $("error").hidden = false; $("error").textContent = error.message; $("range").textContent = "Relics unavailable"; });
 window.setInterval(checkAccess, 2500);
 document.addEventListener("visibilitychange", checkAccess);
 window.addEventListener("focus", checkAccess);

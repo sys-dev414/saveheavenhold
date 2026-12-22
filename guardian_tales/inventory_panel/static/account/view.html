@@ -1,5 +1,5 @@
   <main class="account-page">
-    <div class="title-row"><h1>Account</h1></div>
+    <div class="title-row"><div><span class="season-status">Inventory</span><h1>Account</h1></div></div>
     <p id="access" class="save-access" role="status" hidden></p>
     <p id="loading" role="status">Loading account…</p>
     <form id="account-form" hidden>
@@ -51,7 +51,7 @@
               <p id="look-empty" hidden>No matching designs.</p>
             </div>
           </div>
-          <div id="look-pending" hidden><span role="status"></span><button type="button" id="look-undo">Undo profile edits</button></div>
+          <div id="look-pending" hidden><span role="status"></span><button class="secondary-action" type="button" id="look-undo">Undo profile edits</button></div>
         </details>
         <section class="account-card" aria-labelledby="wallet-heading">
           <h2 id="wallet-heading">Wallet</h2>
@@ -77,7 +77,7 @@
       <footer class="account-actions">
         <span id="change-count"></span>
         <p id="message" role="status"></p>
-        <button type="button" id="reload" hidden>Reload account</button>
+        <button class="secondary-action" type="button" id="reload" hidden>Reload account</button>
         <button type="submit" id="apply" class="apply-button" disabled>Apply</button>
       </footer>
     </form>

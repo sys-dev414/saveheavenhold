@@ -40,7 +40,7 @@
         <form id="board-picker">
           <label for="board-floor">Floor to edit</label>
           <input id="board-floor" type="number" min="1" max="1500" value="1" required>
-          <button id="board-open" disabled>Open floor</button>
+          <button class="secondary-action" id="board-open" disabled>Open floor</button>
         </form>
         <fieldset id="modified-floors" aria-labelledby="modified-heading" disabled hidden>
           <h3 id="modified-heading">Modified floors <span id="modified-count"></span></h3>
@@ -69,7 +69,7 @@
               </div>
               <div class="board-actions">
                 <button class="primary-action" id="board-save" type="button" disabled>Save floor</button>
-                <button type="button" id="board-restore" disabled>Restore original floor</button>
+                <button class="secondary-action" type="button" id="board-restore" disabled>Restore original floor</button>
               </div>
             </div>
           </div>
@@ -113,7 +113,7 @@
             <small id="level-range"></small>
             <div class="actions">
               <button type="submit" id="apply-level" class="primary-action" disabled>Apply to all floors</button>
-              <button type="button" id="restore-level" disabled>Restore original levels</button>
+              <button class="secondary-action" type="button" id="restore-level" disabled>Restore original levels</button>
             </div>
             <label class="armor-option" for="colony-armor">
               <input type="checkbox" id="colony-armor" aria-describedby="armor-help">Use Colony armor growth

@@ -1,4 +1,4 @@
-import { $, feedback, confirmAction, setPending } from "/panel.js";
+import { $, feedback, confirmAction, setPending, withLoading } from "/panel.js";
 import { equipmentColor, sizeItemSprite } from "/inventory-dom.js";
 
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
@@ -498,7 +498,7 @@ $("delete").onclick = async () => {
   if (await confirmAction("Delete defense", "Delete this saved defense and remove it from all practice slots?", "Delete", true)) write({action:"delete",id:savedId()},"Defense deleted.");
 };
 $("reset").onclick = () => write({action:"reset"},"Custom opponents disabled. Refresh in Colosseum to return to your usual defense.");
-request().then(result=>{
+withLoading("members", request()).then(result=>{
   data = result;
   for (const h of data.heroes) heroes.set(h.id,h);
   for (const item of data.items) items.set(item.id,item);

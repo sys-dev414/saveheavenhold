@@ -1,5 +1,5 @@
-import { notify } from "/panel.js";
-import { $, el, inventoryTile, watchGridPageSize } from "/inventory-dom.js";
+import { notify, withLoading } from "/panel.js";
+import { $, el, inventoryTile, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { heroCatalog } from "/hero-add.js";
 
 const api = "/api/game/heroes";
@@ -33,11 +33,12 @@ function tell(text = "", error = false) {
 function updateAccess(allowed) {
   writable = allowed;
   $("access").hidden = writable;
-  $("access").textContent = "Close Guardian Tales and stop the game backend to edit heroes.";
+  $("access").textContent = readOnlyMessage;
   $("apply").disabled = applying || !writable || !detail?.actions[$("action").value];
   $("max-hero").disabled = applying || !writable || !detail || !Object.keys(detail.actions).length;
   $("hero-reset").disabled = applying || !writable || !detail?.reset.target;
   $("reset-confirm").disabled = $("hero-reset").disabled || !pendingReset;
+  $("reset-access").textContent = readOnlyMessage;
   $("reset-access").hidden = writable;
   $("open-hero-catalog").disabled = applying;
   $("open-experimental").disabled = applying;
@@ -300,4 +301,4 @@ $("refresh").onclick = () => load();
 watchGridPageSize($("tiles"), count => { pageSize = count; draw(); });
 window.addEventListener("focus", checkAccess);
 setInterval(checkAccess, 5000);
-load();
+withLoading("tiles", load());

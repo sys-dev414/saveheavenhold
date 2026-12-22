@@ -1,7 +1,8 @@
-import { confirmAction, notify } from "/panel.js";
-import { $, el, image, renderTypeFilters, selectTypeFilter } from "/inventory-dom.js";
+import { confirmAction, notify, withLoading } from "/panel.js";
+import { $, el, image, renderTypeFilters, selectTypeFilter, readOnlyMessage } from "/inventory-dom.js";
 
 export function collection({ noun, groups }) {
+  $("access").textContent = readOnlyMessage;
   const api = "/api/game/" + noun;
   const plural = noun + "s";
   const costumes = noun === "costume";
@@ -270,7 +271,7 @@ export function collection({ noun, groups }) {
   $("bonus").onchange = () => render();
   $("add").onclick = () => add([selected], false);
   $("all-missing").onclick = () => add(missing, true);
-  load().catch(error => {
+  withLoading("cards", load()).catch(error => {
     $("placeholder").textContent = "Collection unavailable";
     note(error.message, true);
   });

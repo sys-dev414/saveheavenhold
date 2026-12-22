@@ -1,5 +1,4 @@
 .account-page { --inset: clamp(12px, 1.35vw, 20px); }
-.account-page .title-row { min-height: 72px; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .account-card, .account-actions { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .account-card { overflow: clip; }
@@ -57,12 +56,12 @@
 #look-state { color: var(--blue); }
 #look-note { font-size: .8rem; line-height: 1.4; color: var(--muted); }
 #look-note:empty { display: none; }
-#look-note.experimental { color: var(--gold); }
-.look-button, .look-tools button, #look-undo {
+#look-note.experimental { color: var(--experimental); }
+.look-button, .look-tools button {
   font-size: .86rem; font-weight: 650; border: 1px solid #506985; background: #20344c; border-radius: 5px; padding: 7px 12px;
 }
 .look-button, .look-tools [aria-pressed="true"] { border-color: #69bde7; color: #b6eaff; background: #204766; }
-.look-button:hover, .look-tools button:hover, #look-undo:hover { background: #315979; }
+.look-button:hover, .look-tools button:hover { background: #315979; }
 .look-browser { padding: 14px var(--inset); min-width: 0; }
 .look-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .look-tools [role="group"] { display: flex; gap: 5px; }
@@ -157,7 +156,6 @@
 #change-count.changed { color: var(--gold); }
 .account-actions p, #change-count { font-size: .88rem; }
 .account-actions p { flex: 1; }
-.account-actions #reload { padding: 7px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
 @media (max-width: 1000px) {
   .account-grid, #materials { grid-template-columns: minmax(0, 1fr); }
   #material-groups { border-left: 0; border-top: 1px solid var(--line); }

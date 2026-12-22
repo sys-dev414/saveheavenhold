@@ -1,5 +1,5 @@
 import { notify, setPending } from "/panel.js";
-import { $, el, maxSelectedOptions } from "/inventory-dom.js";
+import { $, el, maxSelectedOptions, readOnlyMessage } from "/inventory-dom.js";
 
 const api = "/api/game/equipment";
 
@@ -31,7 +31,7 @@ export function equipmentOptions(reload, onAccess) {
     onAccess(writable);
     $("equipment-access").hidden = writable;
     const text = unavailable ? "Cannot check the game save. Apply is locked until the editor reconnects." :
-      "Apply is locked while the game save is in use. Close Guardian Tales and stop the backend to enable it.";
+      readOnlyMessage;
     if (!writable && $("equipment-access").textContent !== text) $("equipment-access").textContent = text;
     state();
   }

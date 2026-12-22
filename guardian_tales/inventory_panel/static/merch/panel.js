@@ -1,5 +1,5 @@
-import { notify } from "/panel.js";
-import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
+import { notify, withLoading } from "/panel.js";
+import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { itemCatalog } from "/catalog-picker.js";
 
@@ -61,6 +61,7 @@ function updateMax() {
 
 function setAccess(allowed) {
   writable = allowed === true;
+  $("access").textContent = readOnlyMessage;
   $("access").hidden = writable;
   picker.setWritable(writable);
   bulk.setWritable(writable);
@@ -233,7 +234,7 @@ $("max-merch").onclick = async () => {
     updateMax();
   }
 };
-load().catch(error => {
+withLoading("tiles", load()).catch(error => {
   $("error").textContent = error.message;
   $("error").hidden = false;
   $("range").textContent = "Merch unavailable";

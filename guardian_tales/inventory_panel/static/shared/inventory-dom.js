@@ -1,3 +1,5 @@
+export const readOnlyMessage = "To edit your inventory, close Guardian Tales and stop the game backend in Services.";
+
 export const $ = id => document.getElementById(id);
 export function el(tag, className, text) {
   const node = document.createElement(tag);

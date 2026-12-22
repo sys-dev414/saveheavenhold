@@ -1,5 +1,5 @@
-import { confirmDiscard } from "/panel.js";
-import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
+import { confirmDiscard, withLoading } from "/panel.js";
+import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
 import { quantityEditor, quantityFormat as format } from "/quantity-editor.js";
 
@@ -25,7 +25,7 @@ function art(item, container) {
   container.replaceChildren(icon);
 }
 
-function setAccess(allowed, text = "Close Guardian Tales and stop the backend to apply quantity changes.") {
+function setAccess(allowed, text = readOnlyMessage) {
   const writable = allowed === true;
   $("access").hidden = writable;
   if (!writable) $("access").textContent = text;
@@ -159,7 +159,7 @@ watchGridPageSize($("tiles"), size => {
   page = Math.floor(Math.max(0, visible.indexOf(selected)) / pageSize);
   if (visible.length) drawGrid();
 });
-load(Number(query.get("id")), query.get("type")).catch(error => { $("range").textContent = error.message; });
+withLoading("tiles", load(Number(query.get("id")), query.get("type"))).catch(error => { $("range").textContent = error.message; });
 window.setInterval(checkAccess, 2500);
 document.addEventListener("visibilitychange", checkAccess);
 window.addEventListener("focus", checkAccess);

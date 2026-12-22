@@ -127,3 +127,15 @@ export function guardNavigation(header) {
     if (edits.size) window.addEventListener("beforeunload", warnBeforeExit);
   });
 }
+
+export async function withLoading(id, request) {
+  const target = $(id);
+  target.setAttribute("aria-busy", "true");
+  target.classList.add("loading-cards");
+  try {
+    return await request;
+  } finally {
+    target.removeAttribute("aria-busy");
+    target.classList.remove("loading-cards");
+  }
+}

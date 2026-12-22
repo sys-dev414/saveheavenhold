@@ -30,13 +30,13 @@
           <label for="name" class="sr">Defense name</label>
           <input id="name" maxlength="32" placeholder="Defense name" autocomplete="off">
           <button id="delete" hidden>Delete</button>
-          <button id="duplicate" hidden>Save as new</button>
+          <button class="secondary-action" id="duplicate" hidden>Save as new</button>
           <button class="primary-action" id="save">Save defense</button>
         </div>
       </section>
     </div>
     <section class="surface lobby">
-      <header class="panel-heading"><span class="section-icon sliders"></span><h2>Practice opponents</h2><span id="live"></span><button id="reset">Use my defense</button></header>
+      <header class="panel-heading"><span class="section-icon sliders"></span><h2>Practice opponents</h2><span id="live"></span><button class="secondary-action" id="reset">Use my defense</button></header>
       <div id="slots"></div>
       <p>Assign a saved defense, then press <b>Refresh</b> in Colosseum. Empty slots repeat the first active rival. Your attack team stays in-game.</p>
     </section>

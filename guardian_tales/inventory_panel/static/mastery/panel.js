@@ -1,5 +1,5 @@
-import { confirmAction, setPending, notify } from "/panel.js";
-import { $, el } from "/inventory-dom.js";
+import { confirmAction, setPending, notify, withLoading } from "/panel.js";
+import { $, el, readOnlyMessage } from "/inventory-dom.js";
 
 const api = "/api/game/mastery";
 const number = new Intl.NumberFormat("en-GB");
@@ -18,7 +18,7 @@ function buttons() {
   $("apply").disabled = busy || stale || !writable || !previewBody;
 }
 
-function access(allowed, reason = "Close Guardian Tales and stop the backend to apply mastery changes.") {
+function access(allowed, reason = readOnlyMessage) {
   writable = allowed === true;
   show("access", writable ? "" : reason);
   buttons();
@@ -453,7 +453,7 @@ const scene = document.querySelector(".training-scene");
 scene.addEventListener("error", () => { scene.hidden = true; });
 if (scene.complete && !scene.naturalWidth) scene.hidden = true;
 
-load();
+withLoading("loading", load());
 window.setInterval(checkAccess, 2500);
 document.addEventListener("visibilitychange", checkAccess);
 window.addEventListener("focus", checkAccess);

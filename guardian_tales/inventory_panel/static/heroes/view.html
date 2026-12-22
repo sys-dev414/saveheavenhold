@@ -1,5 +1,5 @@
 <main>
-  <div class="title-row"><h1>Heroes</h1><span id="owned-count" hidden></span></div>
+  <div class="title-row"><div><span class="season-status">Inventory</span><h1>Heroes</h1></div><span id="owned-count" hidden></span></div>
   <p id="access" class="save-access" role="status" hidden></p>
   <div class="workspace">
     <section class="inspector" id="inspector" aria-labelledby="details-heading">
@@ -33,7 +33,7 @@
       <header class="collection-bar"><h2 id="roster-heading">Owned heroes</h2>
         <button id="open-hero-catalog" class="open-item-catalog" type="button" aria-haspopup="dialog">Add hero</button>
         <button id="open-experimental" class="open-item-catalog" type="button" aria-haspopup="dialog">Experimental</button>
-        <button id="refresh" type="button">Reload</button>
+        <button class="secondary-action" id="refresh" type="button">Reload</button>
       </header>
       <div class="rack">
         <div class="tools">
@@ -102,7 +102,7 @@
     <div class="delete-body">
       <div class="delete-identity"><span id="reset-art"></span><div><strong id="reset-name"></strong><small id="reset-result"></small></div></div>
       <p id="reset-explanation">Clears experience, limit breaks, blessing and awakening. The hero keeps their equipment. No reset stone is spent and no materials are refunded.</p>
-      <p id="reset-access" hidden>Stop the game backend to confirm.</p>
+      <p id="reset-access" hidden></p>
     </div>
     <footer><button type="button" id="reset-cancel" autofocus>Cancel</button>
       <button type="button" class="delete-copy-button" id="reset-confirm">Reset hero</button></footer>
