@@ -52,7 +52,7 @@ Browse while playing. Before saving, close Guardian Tales and choose **Services 
 | --- | --- |
 | **[Heroes](docs/dashboard.md#heroes)** | Recruit missing heroes, level up, evolve, awaken, bless or reset them. **Max hero** applies eligible upgrades, including Ascension or Myth. The separate **Experimental** roster includes special characters and Raid bosses. |
 | **[Equipment](docs/dashboard.md#equipment-and-relics)** | Add weapons, shields and accessories. Edit levels, limit breaks, engraving and options. Browse **Hidden Equipment** or [create a custom weapon](docs/dashboard.md#custom-weapons) by copying an owned exclusive and choosing its appearance. |
-| **[Card](docs/dashboard.md#card)** | Search by name, equipped hero or ID. Filter by bonus or ownership. Add one or all missing regular cards. Add or remove Hidden Cards individually. |
+| **[Card](docs/dashboard.md#card)** | Search by name, effect, equipped hero or ID. Filter by bonus or ownership. Add one or all missing regular cards. Add or remove Hidden Cards individually. |
 | **[Costume](docs/dashboard.md#costume)** | Browse Hero, Equipment and Illustration Costumes. Check compatibility and wearers. Add one or all missing outfits in a category. Manage Hidden Costumes separately. |
 | **[Relics](docs/dashboard.md#equipment-and-relics)** | Add 1★–5★ relics or create a custom 5★ Scripture, Grail, Candelabrum or Bell. Custom basic options allow up to 100% in the effect’s native steps. Sub-options keep their usual limits. |
 | **[Merch](docs/dashboard.md#merch)** | Browse owned copies or use **Add merch** to choose a piece and its stars. **Max merch** raises the selected copy to its family's highest stars and level. Both actions are free. |

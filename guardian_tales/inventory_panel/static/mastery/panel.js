@@ -83,6 +83,22 @@ function addClass(skill) {
   copy.setAttribute("aria-label", copy.title);
   header.append(icon, text, copy);
   panel.append(header);
+  panel.id = "class-" + skill.group;
+  const jump = el("button", "", name);
+  jump.type = "button";
+  jump.setAttribute("aria-controls", panel.id);
+  jump.onclick = () => {
+    panel.querySelector("input").focus({preventScroll: true});
+    panel.style.scrollMarginTop = (document.querySelector(".plan-guide").offsetHeight + 8) + "px";
+    panel.scrollIntoView({block: "start"});
+  };
+  panel.addEventListener("focusin", () => {
+    for (const button of $("role-jumps").children) {
+      if (button === jump) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+  });
+  $("role-jumps").append(jump);
   $("classes").append(panel);
   groups.set(skill.group, {name, panel, total, copy, skills: []});
 }
@@ -102,6 +118,7 @@ function stepButton(label, step, input, name) {
 function renderSkills() {
   fields.clear(); groups.clear();
   $("classes").replaceChildren();
+  $("role-jumps").replaceChildren();
   for (const skill of state.skills) {
     if (!groups.has(skill.group)) addClass(skill);
     const group = groups.get(skill.group);

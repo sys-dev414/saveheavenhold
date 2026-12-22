@@ -102,7 +102,7 @@ The backend supplies the earlier rarity entries used by the Item Knowledge scree
 
 ### Card
 
-**Inventory → Card** shows the available cards in a compact grid that adapts to the window width. Search by card name, equipped hero or item ID. Filter by bonus or choose **Owned**, **Equipped** or **Missing**. An **E** marks equipped cards. Select a card to highlight it in gold and see its larger preview, bonus and hero.
+**Inventory → Card** shows the available cards in a compact grid that adapts to the window width. Search by card name, equipped hero, item ID, effect or bonus value. Try `crit`, `atk`, `fire atk` or `skill dmg`. The search includes effects in the selected category, including **Hidden Cards** when selected. Use **Bonus** to narrow a broad search like `atk` to an exact effect. Choose **Owned**, **Equipped** or **Missing** to filter further. An **E** marks equipped cards. Select a card to highlight it in gold and see its larger preview, bonus and hero.
 
 Missing cards appear in grayscale with a **+**. Select one and confirm **Add card** to add it unequipped. **Add all missing** includes every missing regular card, even outside the current filters. It skips hidden cards. Close Guardian Tales and stop the game backend before editing. The game’s collection book reads new cards during its usual inventory sync.
 
@@ -130,14 +130,15 @@ Use **Select items** to mark individual merch copies across pages and filters, o
 
 ### Account, Consumables and Mastery
 
-- Open **Account → Profile appearance → Portraits** to preview a hero with your selected frame. The current hero appears first. Search your owned roster by name or inventory ID and choose **Use portrait**. Click **Apply** with the game and backend stopped. This changes your representative hero and leaves teams, costumes and equipment intact. Experimental heroes and enemies are excluded.
+- In **Account**, choose **Review changes** to compare saved and proposed values, including edits hidden by filters or collapsed sections. You can review a draft in read-only mode. Choose **Back to editing** to keep working or **Apply** to save all valid changes together with the game and backend stopped.
+- Open **Account → Profile appearance → Portraits** to preview a hero with your selected frame. The current hero appears first. Search your owned roster by name or inventory ID and choose **Use portrait**. This changes your representative hero after you apply the draft and leaves teams, costumes and equipment intact. Experimental heroes and enemies are excluded.
 - Under **Frames**, search by name or ID, or filter to **Missing only**. **Use frame** equips an owned design. **Add & equip** adds one missing frame and equips it. Choose **None** and **Clear frame** to remove the active frame while keeping it in inventory. The experimental **China Season Frame** (#220008, marked **CN**) requires matching local artwork. Global may show a placeholder name or display it incorrectly.
 - The Account header shows the saved profile and a sample of up to three owned badges. Under **Badges**, choose **Add badge** for each missing design you want. Review the pending changes and click **Apply** with the game and backend stopped. Select the active badge in the in-game profile on each device. The client stores that choice locally, so the dashboard shows ownership only.
 - **Account** edits nickname, five-character player tag, gems, gold, reserve coffee and materials. Wallet entries add the amount shown. Material entries use **Set total**. Review **After applying** before saving. Free gems, paid gems and gold each have a panel limit of 100,000,000. Reserve coffee follows the catalog cap (3,000 in the EU pack).
 - **Materials** can be searched by material, hero, world or season, including rows in collapsed groups. **Hero Evolution Stones** lists stones used by playable heroes. **Hero Myth Stones** has its own hero selector, and **Purple Coins** has a world selector. Choose the corresponding “All” option to scroll the full group. Pending edits are kept as you switch filters.
 - **Summoning and material limits** apply per balance. Mileage Ticket, Summon Controller and Selectable Summon Controller can each be set up to 100,000. Experience and Jewel Powder accept up to 1,000,000,000. Other editable material totals accept up to 100,000, subject to a lower catalog limit.
 - **Consumables** changes the quantity on an individual owned stack. Select the item to see its allowed range.
-- **Mastery** lets you plan all four classes together. Type target levels in any order. Press **Enter** to move to the next skill or **Shift+Enter** to go back. **Copy to all** repeats one class’s skill levels across all four classes.
+- **Mastery** lets you plan all four classes together. Use **Warrior**, **Ranged**, **Tank** or **Support** above the skill grid to jump to the first level field for that class. Type target levels in any order. Press **Enter** to move to the next skill or **Shift+Enter** to go back. **Copy to all** repeats one class’s skill levels across all four classes.
 
 #### Planning a Mastery allocation
 

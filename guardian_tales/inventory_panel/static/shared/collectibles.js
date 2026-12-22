@@ -1,6 +1,13 @@
 import { confirmAction, listFilters, notify, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, renderTypeFilters, selectTypeFilter, readOnlyMessage } from "/inventory-dom.js";
 
+function cardSearchText(card) {
+  const bonuses = card.bonuses.map(b => b.name + " " + b.value).join(" ").toLowerCase();
+  const aliases = bonuses.replace(/\batk\b/g, "attack").replace(/\bdef\b/g, "defense")
+    .replace(/\bdamage\b/g, "dmg").replace(/\bcritical hit chance\b/g, "crit chance crit rate");
+  return [card.name, card.spec, card.heroName, bonuses, aliases].join(" ").toLowerCase();
+}
+
 export function collection({ noun, groups }) {
   $("access").textContent = readOnlyMessage;
   const api = "/api/game/" + noun;
@@ -155,10 +162,15 @@ export function collection({ noun, groups }) {
     missing = cards.filter(filters.missing);
     $("progress").textContent = (cards.length - missing.length) + " / " + cards.length + " owned";
     const query = $("search").value.trim().toLowerCase();
+    const terms = query.split(/\s+/);
     const bonus = $("bonus").value;
-    const matches = cards.filter(card =>
-      (!bonus || choices(card).includes(bonus)) &&
-      [card.name, card.spec, card.heroName, ...(card.targets || [])].join(" ").toLowerCase().includes(query));
+    const matches = cards.filter(card => {
+      if (bonus && !choices(card).includes(bonus)) return false;
+      if (!query) return true;
+      if (costumes) return [card.name, card.spec, card.heroName, ...(card.targets || [])].join(" ").toLowerCase().includes(query);
+      const text = cardSearchText(card);
+      return terms.every(term => text.includes(term));
+    });
     for (const button of $("filters").children) {
       const key = button.dataset.filter;
       button.setAttribute("aria-pressed", String(key === filter));

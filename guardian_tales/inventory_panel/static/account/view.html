@@ -85,7 +85,16 @@
         <span id="change-count"></span>
         <p id="message" role="status"></p>
         <button class="secondary-action" type="button" id="reload" hidden>Reload account</button>
-        <button type="submit" id="apply" class="apply-button" disabled>Apply</button>
+        <button type="submit" id="review-changes" class="secondary-action" aria-haspopup="dialog" formnovalidate disabled>Review changes</button>
       </footer>
     </form>
+    <dialog class="item-catalog" id="account-review" aria-labelledby="review-title">
+      <header><h2 id="review-title">Review account changes</h2><span id="review-count"></span></header>
+      <div id="review-list" tabindex="0" role="region" aria-label="Pending changes"></div>
+      <p id="review-notice" role="status" hidden></p>
+      <footer>
+        <button type="button" class="secondary-action" id="back-to-edits" autofocus>Back to editing</button>
+        <button type="button" id="apply" class="apply-button" disabled>Apply</button>
+      </footer>
+    </dialog>
   </main>

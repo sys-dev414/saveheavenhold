@@ -41,7 +41,19 @@ function update() {
   preview.hidden = !identityChanged;
   preview.textContent = !validName ? "Enter a valid nickname." : !validTag ? "Enter five letters or digits." : "After applying: " + name + "#" + tag;
   let valid = validName && validTag;
-  let changeCount = Number(name !== account.name) + Number(tag !== account.tag) + appearance.count();
+  const rows = [], add = {}, set = {};
+  const body = {version: account.version, name, tag, add};
+  if (name !== account.name || !validName) {
+    rows.push({label: "Nickname", before: account.name, after: validName ? name : "Check nickname", invalid: !validName});
+  }
+  if (tag !== account.tag || !validTag) {
+    rows.push({label: "Player tag", before: "#" + account.tag, after: validTag ? "#" + tag : "Check tag", invalid: !validTag});
+  }
+  const looks = appearance.changes();
+  if (looks.length) {
+    rows.push(...looks);
+    body.appearance = appearance.edits();
+  }
   const materialEdits = [];
   for (const {item, input, result, note, setTotal, row} of controls.values()) {
     const ok = input.disabled || input.validity.valid;
@@ -56,17 +68,30 @@ function update() {
     valid &&= ok;
     const edited = !ok || total !== item.balance;
     row.toggleAttribute("data-edited", edited);
-    if (edited) changeCount++;
+    if (edited) {
+      const action = setTotal ? "Set total" : ok ? "Add " + number.format(input.valueAsNumber) : "Add";
+      rows.push({label: item.label, action, before: number.format(item.balance),
+        after: ok ? result.textContent : "Check amount", invalid: !ok});
+      if (ok) (setTotal ? set : add)[item.key] = input.valueAsNumber;
+    }
     if (item.key.startsWith("material-") && edited) {
       materialEdits.push(item.label + " → " + (ok ? number.format(total) : "check amount"));
     }
   }
   $("material-edits").hidden = !materialEdits.length;
   $("material-edits").textContent = materialEdits.length ? "Pending: " + materialEdits.join(" · ") : "";
+  if (Object.keys(set).length) body.set = set;
+  const changeCount = rows.length;
   $("change-count").textContent = changeCount ? changeCount + " pending change" + (changeCount === 1 ? "" : "s") : "No pending changes";
   $("change-count").classList.toggle("changed", changeCount > 0);
   setPending("Account", changeCount || !valid);
+  $("review-changes").disabled = !changeCount || saving;
+  const notice = stale ? "Reload the account before applying changes." : !valid ? "Correct the highlighted entries before applying."
+    : !account.ready || !writable ? $("access").textContent : "";
+  $("review-notice").textContent = notice;
+  $("review-notice").hidden = !notice;
   $("apply").disabled = !changeCount || !valid || !account.ready || !writable || saving || stale;
+  return {rows, body};
 }
 
 function access(allowed, message = readOnlyMessage) {
@@ -282,20 +307,35 @@ $("material-search").onkeydown = event => {
   if (event.key === "Enter") event.preventDefault();
 };
 $("reload").onclick = load;
-$("account-form").onsubmit = async event => {
+const review = $("account-review");
+let reviewedBody;
+$("account-form").onsubmit = event => {
   event.preventDefault();
-  if ($("apply").disabled) return;
-  const add = {}, set = {};
-  for (const [key, {item, input, setTotal}] of controls) {
-    if (input.disabled || input.value === "") continue;
-    if (setTotal) {
-      if (input.valueAsNumber !== item.balance) set[key] = input.valueAsNumber;
-    } else if (input.valueAsNumber > 0) add[key] = input.valueAsNumber;
+  if (saving || review.open) return;
+  const {rows, body} = update();
+  if (!rows.length) return;
+  reviewedBody = JSON.stringify(body);
+  $("review-count").textContent = $("change-count").textContent;
+  $("review-list").replaceChildren(...rows.map(({label, action, before, after, invalid}) => {
+    const row = el("div", "review-row");
+    const title = el("div", "review-label", label);
+    if (action) title.append(el("small", "", action));
+    row.toggleAttribute("data-invalid", !!invalid);
+    row.append(title, el("span", "", before), el("span", "review-arrow", "→"), el("strong", "", after));
+    return row;
+  }));
+  review.showModal();
+  $("review-list").scrollTop = 0;
+};
+$("back-to-edits").onclick = () => review.close();
+$("apply").onclick = async () => {
+  if (!review.open || $("apply").disabled) return;
+  const {body} = update();
+  if ($("apply").disabled || JSON.stringify(body) !== reviewedBody || !$("account-form").checkValidity()) {
+    review.close();
+    return;
   }
-  const body = {version: account.version, name: $("name").value,
-    tag: $("tag").value === account.tag ? account.tag : tagValue(), add};
-  if (Object.keys(set).length) body.set = set;
-  if (appearance.count()) body.appearance = appearance.edits();
+  review.close();
   saving = true; ++statusRequest;
   $("account-form").inert = true; update();
   try {

@@ -31,8 +31,18 @@ export function profileAppearance(onChange) {
     return box;
   }
 
-  function count() {
-    return data ? Number(frame !== data.frame) + Number(hero !== savedHero) + badges.size : 0;
+  function changes() {
+    const rows = [];
+    if (!data) return rows;
+    if (hero !== savedHero) rows.push({label: "Portrait", before: savedHero?.name || "Default", after: hero.name});
+    if (frame !== data.frame) {
+      const missing = data.frames.find(item => item.id === frame)?.owned === false;
+      rows.push({label: missing ? "Frame · Add & equip" : "Frame", before: frameName(data.frame), after: frameName(frame)});
+    }
+    for (const badge of data.badges) {
+      if (badges.has(badge.id)) rows.push({label: badge.name + " · Badge", before: "Missing", after: "Owned"});
+    }
+    return rows;
   }
 
   function edits() {
@@ -198,5 +208,5 @@ export function profileAppearance(onChange) {
     onChange();
   };
   $("look-undo").onclick = () => { reset(); onChange(); };
-  return {render, count, edits};
+  return {render, changes, edits};
 }
