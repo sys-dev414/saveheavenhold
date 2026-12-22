@@ -1,3 +1,4 @@
+import { notify } from "/panel.js";
 import { $, el, inventoryTile, watchGridPageSize } from "/inventory-dom.js";
 import { heroCatalog } from "/hero-add.js";
 
@@ -25,6 +26,7 @@ async function json(url, body) {
 function tell(text = "", error = false) {
   $("message").textContent = text;
   $("message").classList.toggle("error", error);
+  notify(text, error);
   $("message").hidden = !text;
 }
 

@@ -1,4 +1,56 @@
+import { guardNavigation, notify } from "/panel.js";
+
 const root = document.getElementById("service-controls");
+const header = document.querySelector(".dashboard-header");
+
+const sectionPaths = {
+  modes: ["/raid", "/dka", "/colosseum", "/guild-war", "/meteor", "/kamazone", "/expedition", "/towers", "/orbital-lift", "/tetis"],
+  inventory: ["/equipment", "/card", "/costume", "/relics", "/merch", "/heroes", "/consumables", "/mastery", "/account"],
+};
+
+function navigation() {
+  const tabs = header.querySelector(".dashboard-tabs");
+  const current = tabs.querySelector("[aria-current]");
+  for (const link of header.querySelectorAll(".dashboard-sections a")) {
+    const section = link.pathname === "/raid" ? "modes" : "inventory";
+    try {
+      const key = "dashboard.last." + section;
+      if (link.hasAttribute("aria-current")) sessionStorage.setItem(key, current.pathname);
+      const last = sessionStorage.getItem(key);
+      if (sectionPaths[section].includes(last)) link.href = last;
+    } catch { /* Section links still work when browser storage is disabled. */ }
+  }
+
+  const before = document.createElement("button"), after = document.createElement("button");
+  const resize = () => {
+    before.disabled = tabs.scrollLeft < 1;
+    after.disabled = tabs.scrollWidth - tabs.clientWidth - tabs.scrollLeft < 1;
+    tabs.parentElement.classList.toggle("scrollable", tabs.scrollWidth > rail.clientWidth + 1);
+  };
+  for (const [button, direction] of [[before, -1], [after, 1]]) {
+    button.type = "button";
+    button.className = "tab-scroll";
+    button.textContent = direction < 0 ? "‹" : "›";
+    button.setAttribute("aria-label", direction < 0 ? "Scroll tabs left" : "Scroll tabs right");
+    button.onclick = () => tabs.scrollBy({left: direction * tabs.clientWidth * .72});
+  }
+  const rail = document.createElement("div");
+  rail.className = "dashboard-rail";
+  tabs.replaceWith(rail);
+  rail.append(before, tabs, after);
+  const reveal = () => {
+    const rect = current.getBoundingClientRect(), viewport = tabs.getBoundingClientRect();
+    if (rect.left < viewport.left || rect.right > viewport.right) {
+      tabs.scrollLeft += rect.left - viewport.left - (viewport.width - rect.width) / 2;
+    }
+  };
+  tabs.addEventListener("scroll", resize);
+  new ResizeObserver(() => { resize(); reveal(); }).observe(rail);
+  resize();
+  reveal();
+  guardNavigation(header);
+}
+if (header) navigation();
 
 async function services() {
   const response = await fetch("/api/services", {cache: "no-store", signal: AbortSignal.timeout(2500)});
@@ -35,7 +87,15 @@ if (root) {
   const menu = document.createElement("details");
   menu.className = "service-menu";
   const heading = document.createElement("summary");
-  heading.textContent = "Services";
+  const indicator = document.createElement("span");
+  indicator.className = "service-indicator";
+  indicator.textContent = "Checking";
+  const label = document.createElement("span");
+  label.textContent = "Services";
+  heading.setAttribute("aria-label", "Services");
+  indicator.id = "backend-state";
+  heading.setAttribute("aria-describedby", indicator.id);
+  heading.append(indicator, label);
   const popover = document.createElement("div");
   popover.className = "service-popover";
   const list = document.createElement("div");
@@ -46,7 +106,40 @@ if (root) {
   root.append(menu);
   let pending = false;
 
+  let checking = false;
+  function showState(rows) {
+    const games = rows.filter(row => row.id === "game");
+    const state = games.some(row => row.canStop) ? "Running" :
+      games.some(row => row.stopped) ? "Stopped" :
+      games.some(row => row.instance) ? "Unknown" : "Offline";
+    indicator.dataset.state = state;
+    indicator.textContent = state;
+    indicator.title = "Game backend · " + state;
+    heading.title = indicator.title;
+  }
+
+  async function checkState() {
+    if (document.hidden || checking || pending || menu.open) return;
+    checking = true;
+    try {
+      const rows = await services();
+      if (!pending && !menu.open) showState(rows);
+    } catch {
+      if (!pending && !menu.open) unknown();
+    } finally { checking = false; }
+  }
+  function unknown() {
+    indicator.dataset.state = "Unknown";
+    indicator.textContent = "Unknown";
+    indicator.title = "Cannot reach local services";
+    heading.title = indicator.title;
+  }
+  checkState();
+  window.setInterval(checkState, 10000);
+  document.addEventListener("visibilitychange", checkState);
+
   function render(rows) {
+    showState(rows);
     list.replaceChildren();
     for (const row of rows) {
       const line = document.createElement("div");
@@ -85,6 +178,10 @@ if (root) {
     pending = true;
     for (const btn of list.querySelectorAll("button")) btn.disabled = true;
     const stopping = action === "stop";
+    if (row.id === "game") {
+      indicator.dataset.state = "Pending";
+      indicator.textContent = stopping ? "Stopping" : "Restarting";
+    }
     status.textContent = (stopping ? "Stopping " : "Restarting ") + row.label + "…";
     try {
       const reply = await fetch("/api/services/" + action, {
@@ -101,21 +198,23 @@ if (root) {
         if (ready) {
           status.textContent = stopping ? "Game backend stopped. Inventory editing is available. " +
             "Choose Restart when finished, then reopen Guardian Tales." : row.label + " restarted.";
+          notify(status.textContent);
           return;
         }
       }
       throw new Error(row.label + (stopping ? " has not stopped." : " has not returned.") + " Check its terminal.");
     } catch (error) {
       status.textContent = error.message;
+      notify(error.message, true);
     } finally {
       pending = false;
-      try { render(await services()); } catch { list.replaceChildren(); }
+      try { render(await services()); } catch { unknown(); list.replaceChildren(); }
     }
   }
 
   menu.addEventListener("toggle", async () => {
     if (menu.open && !pending) {
-      try { render(await services()); } catch (error) { status.textContent = error.message; }
+      try { render(await services()); } catch (error) { unknown(); list.replaceChildren(); status.textContent = error.message; }
     }
   });
   menu.addEventListener("keydown", event => {

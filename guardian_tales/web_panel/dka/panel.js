@@ -1,4 +1,4 @@
-import { $, elementIcon, feedback, setArtwork } from "/panel.js";
+import { $, setPending, elementIcon, feedback, setArtwork } from "/panel.js";
 
 const elements = {None: "Basic", Darkness: "Dark", Ice: "Water", Nebula: "Space"};
 const weaknesses = {Down: "Downed", Poison: "Injured", Aerial: "Airborne"};
@@ -61,6 +61,7 @@ function renderDays(variant, chosenDay) {
 
 function display(next) {
   state = next;
+  setPending("DKA rotation", false);
   const art = $("arena-art");
   if (state.hasBackdrop || state.hasArt) {
     const url = state.hasBackdrop ? "/dka/arena-backdrop.jpg" : "/arena.jpg";
@@ -116,6 +117,7 @@ $("editor").addEventListener("change", event => {
   const day = Number($("editor").elements.day.value);
   if (event.target === $("variant")) renderDays(variant, day);
   else preview(variant, day);
+  setPending("DKA rotation", variant.id !== state.active?.variant || day !== state.active?.day);
   feedback("");
 });
 $("reload").addEventListener("click", () => refresh());

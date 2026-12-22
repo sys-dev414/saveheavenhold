@@ -1,3 +1,4 @@
+import { confirmAction, setPending, notify } from "/panel.js";
 import { $, el } from "/inventory-dom.js";
 
 const api = "/api/game/mastery";
@@ -8,6 +9,7 @@ let state, writable = false, busy = false, stale = false;
 let previewBody, timer, generation = 0, statusRequest = 0;
 
 function show(id, text = "") {
+  if (id === "message" || id === "issue") notify(text, id === "issue");
   $(id).textContent = text;
   $(id).hidden = !text;
 }
@@ -49,6 +51,7 @@ async function json(url, body) {
 }
 
 function problem(error) {
+  setPending("Guardian Mastery", dirty || !valid);
   $("review").hidden = false;
   show("issue", error.message);
   if (error.status === 409) {
@@ -270,6 +273,7 @@ function edit() {
   show("warning", warning);
   $("level-range").hidden = !!warning;
   $("compact-left").textContent = warning ? "" : number.format(left) + " left";
+  setPending("Guardian Mastery", dirty || !valid);
   $("review").hidden = !dirty && !stale;
   $("reset").disabled = valid && invested === 0;
   $("max").disabled = valid && invested === state.maxInvestment;
@@ -368,8 +372,8 @@ function renderPresets() {
         setDraft(skill => preset.levels[skill.id]);
         $("setups").close();
       };
-      remove.onclick = () => {
-        if (confirm("Delete preset “" + preset.name + "”?")) updatePresets(preset.name);
+      remove.onclick = async () => {
+        if (await confirmAction("Delete preset", "Delete preset “" + preset.name + "”?", "Delete", true)) updatePresets(preset.name);
       };
       row.append(text, load, remove);
       list.append(row);
@@ -379,12 +383,12 @@ function renderPresets() {
   }
 }
 
-function updatePresets(name, preset) {
+async function updatePresets(name, preset) {
   try {
     const presets = readPresets();
     const others = presets.filter(item => item.name !== name);
     if (preset) {
-      if (others.length !== presets.length && !confirm("Replace preset “" + name + "”?")) return;
+      if (others.length !== presets.length && !await confirmAction("Replace preset", "Replace preset “" + name + "”?", "Replace", true)) return;
       others.unshift(preset);
     }
     localStorage.setItem(storageKey, JSON.stringify(others));

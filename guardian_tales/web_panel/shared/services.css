@@ -1,5 +1,5 @@
 .service-menu { position: relative; font: 500 .9rem "Barlow", "Segoe UI", sans-serif; color: #eff5ff; }
-.service-menu summary { cursor: pointer; padding: .46rem .8rem; color: #e4edfb; background: #172539; border: 1px solid #42566c; border-radius: 5px; }
+.service-menu summary { display:flex; align-items:center; gap:10px; cursor:pointer; padding:7px 10px; color: #e4edfb; background: #172539; border: 1px solid #42566c; border-radius: 5px; }
 .service-menu[open] summary, .service-menu summary:hover { border-color: #ffcb66; }
 .service-popover { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 50; width: min(360px, 88vw); padding: .45rem .85rem; border: 1px solid #546981; border-radius: 8px; background: #172539; box-shadow: 0 10px 32px #080e19aa; }
 .service-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .8rem; min-height: 2.8rem; padding-block: .3rem; box-sizing: border-box; }
@@ -13,3 +13,24 @@
 .service-row button:disabled { opacity: .64; cursor: default; }
 .service-popover p { margin: .3rem 0 .5rem; color: #a9d4e9; line-height: 1.4; font-size: .82rem; }
 .service-popover p:empty { display: none; }
+
+.service-menu summary::-webkit-details-marker { display:none; }
+.service-menu summary::after {
+  content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg); margin-right:2px;
+}
+.service-menu[open] summary::after { transform:translateY(2px) rotate(225deg); }
+.service-indicator {
+  display:inline-flex; gap:7px; align-items:center; font-size:.8rem; font-weight:650;
+  color:#bdcadc; padding-right:11px; border-right:1px solid #45566d;
+}
+.service-indicator::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.service-indicator[data-state=Running] { color:#7ee8bb; }
+.service-indicator:is([data-state=Stopped],[data-state=Offline]) { color:#ffa1a8; }
+.service-indicator:is([data-state=Unknown],[data-state=Pending]) { color:#ffcf69; }
+.service-popover { max-height:80dvh; overflow:auto; }
+@media(max-width:540px) {
+  .service-menu summary { padding:7px; gap:7px; }
+  .service-indicator { border:0; padding:0; font-size:.75rem; }
+  .service-menu summary span + span { position:absolute; clip-path:inset(50%); width:1px; overflow:hidden; }
+}

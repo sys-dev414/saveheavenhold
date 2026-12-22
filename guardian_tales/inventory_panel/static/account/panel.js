@@ -1,3 +1,4 @@
+import { notify, setPending } from "/panel.js";
 import { $, el } from "/inventory-dom.js";
 import { profileAppearance } from "/account-appearance.js";
 
@@ -64,6 +65,7 @@ function update() {
   $("material-edits").textContent = materialEdits.length ? "Pending: " + materialEdits.join(" · ") : "";
   $("change-count").textContent = changeCount ? changeCount + " pending change" + (changeCount === 1 ? "" : "s") : "No pending changes";
   $("change-count").classList.toggle("changed", changeCount > 0);
+  setPending("Account", changeCount || !valid);
   $("apply").disabled = !changeCount || !valid || !account.ready || !writable || saving || stale;
 }
 
@@ -300,8 +302,10 @@ $("account-form").onsubmit = async event => {
     if (!response.ok) throw new Error(data.error || "Could not apply the changes.");
     render({...data, ready: account.ready, writable});
     $("message").textContent = "Account changes saved.";
+    notify($("message").textContent);
   } catch (error) {
     $("message").textContent = error.message;
+    notify(error.message, true);
   } finally {
     saving = false; $("account-form").inert = false; update();
     checkAccess();

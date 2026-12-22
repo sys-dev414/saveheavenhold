@@ -1,4 +1,4 @@
-import { $, elementIcon, feedback, setArtwork } from "/panel.js";
+import { $, setPending, elementIcon, feedback, setArtwork } from "/panel.js";
 
 const editor = $("editor");
 const number = new Intl.NumberFormat("en-US");
@@ -58,6 +58,7 @@ function updateStatus() {
     customLineup().every((slot, i) => slot.boss === data.active.bosses[i].boss && slot.element === data.active.bosses[i].element)
     && (originalHp ? !data.customHp : data.customHp && hp.valueAsNumber === data.active.hpPerBar)
   ));
+  setPending("Raid lineup", !matchesActive);
   const status = matchesActive ? (data.prepared ? "Active lineup" : "Catalog default") : "Lineup preview";
   $("season-status").textContent = status + " · Season " + season.id;
   $("season-status").classList.toggle("preview", !matchesActive);

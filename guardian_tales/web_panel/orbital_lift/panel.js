@@ -1,4 +1,4 @@
-import { $, feedback } from "/panel.js";
+import { $, notify, setPending, feedback } from "/panel.js";
 import { startBoard } from "/orbital-board.js";
 import { startTower } from "/orbital-tower.js";
 
@@ -11,6 +11,7 @@ let saved, allowed = new Set();
 function preview() {
   const target = floor.valueAsNumber;
   const valid = floor.validity.valid && allowed.has(target);
+  setPending("Orbital progress", saved?.writable && floor.value !== String(saved.nextFloor ?? ""));
   $("apply").disabled = !saved?.writable || !valid || target === saved.nextFloor;
   $("preview").textContent = valid
     ? "Highest cleared floor after applying: " + format.format(target - 1) + "."
@@ -68,6 +69,7 @@ const armorInput = $("colony-armor");
 let levelState;
 
 function showLevelMessage(text, error = false) {
+  notify(text, error);
   const node = $("level-feedback");
   node.textContent = text;
   node.hidden = !text;
@@ -75,6 +77,7 @@ function showLevelMessage(text, error = false) {
 }
 
 function levelButtons() {
+  setPending("Enemy level", levelInput.value !== String(levelState.level ?? ""));
   $("apply-level").disabled = !levelInput.validity.valid || levelInput.valueAsNumber === levelState.level;
   $("restore-level").disabled = levelState.level == null;
 }

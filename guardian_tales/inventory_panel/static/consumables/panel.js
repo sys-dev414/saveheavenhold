@@ -1,3 +1,4 @@
+import { confirmDiscard } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
 
 import { quantityEditor, quantityFormat as format } from "/quantity-editor.js";
@@ -68,11 +69,18 @@ function showItem(item) {
   syncUrl();
 }
 
-function filter() {
+async function filter(fromControl = false) {
   const search = $("search").value.trim().replace(/^#(?=\d)/, "").toLowerCase();
   const group = $("filter").value;
-  visible = rows.filter(item => (!group || item.category === group) &&
+  const matches = rows.filter(item => (!group || item.category === group) &&
     [item.name, item.id, item.spec].join(" ").toLowerCase().includes(search));
+  if (fromControl && !matches.includes(selected) && !await confirmDiscard()) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    $("filter").value = params.get("type") || "";
+    $("search").value = params.get("q") || "";
+    return;
+  }
+  visible = matches;
   if (!selected || !visible.includes(selected)) showItem(visible[0] || null);
   page = Math.floor(Math.max(0, visible.indexOf(selected)) / pageSize);
   selectTypeFilter($("types"), $("filter"), group);
@@ -87,8 +95,9 @@ function drawGrid() {
     art(item, wrap);
     const button = inventoryTile({ id: item.id, name: item.name, art: wrap,
       selected: item === selected, quantity: format.format(item.amount) });
-    button.onclick = () => {
+    button.onclick = async () => {
       if (item !== selected) {
+        if (!await confirmDiscard()) return;
         $("tiles").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
         button.setAttribute("aria-pressed","true");
         showItem(item);
@@ -132,13 +141,14 @@ async function load(id, group) {
   filter();
 }
 
-$("search").oninput = $("filter").onchange = filter;
+$("search").oninput = $("filter").onchange = () => filter(true);
 $("types").onclick = event => {
   const button = event.target.closest("button[data-type]");
-  if (button) { $("filter").value = button.dataset.type; filter(); }
+  if (button) { $("filter").value = button.dataset.type; filter(true); }
 };
 for (const [id, step] of [["prev", -1], ["next", 1]]) {
-  $(id).onclick = () => {
+  $(id).onclick = async () => {
+    if (!await confirmDiscard()) return;
     page += step;
     showItem(visible[page * pageSize]);
     drawGrid();

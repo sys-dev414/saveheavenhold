@@ -1,3 +1,4 @@
+import { confirmAction, confirmDiscard, notify } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
@@ -92,6 +93,7 @@ function art(item, className) {
   return wrap;
 }
 function note(text = "", error = false) {
+  notify(text, error);
   $("message").hidden = !text;
   $("message").textContent = text;
   $("message").classList.toggle("error", error);
@@ -104,7 +106,11 @@ function updateUrl() {
   if ($("sort").value !== "level") query.set("sort", $("sort").value);
   history.replaceState(null, "", location.pathname + (query.size ? "#" + query : ""));
 }
-function applyType(value) {
+async function applyType(value) {
+  if (value !== kind && !await confirmDiscard()) {
+    $("mobile-types").value = kind;
+    return;
+  }
   if ((kind === "enhance") !== (value === "enhance")) $("search").value = "";
   if ((kind === "hidden") !== (value === "hidden")) {
     $("search").value = "";
@@ -284,7 +290,7 @@ function draw() {
   selectTypeFilter($("types"), $("mobile-types"), kind);
   drawDetails(); updateUrl();
 }
-function filter() {
+async function filter(fromSearch = false) {
   const search = $("search").value.trim().toLowerCase().replace(/^#(?=\d)/, "");
   const order = $("sort").value;
   const hidden = kind === "hidden";
@@ -293,9 +299,14 @@ function filter() {
   if (hidden && order === "id") $("sort").value = "level";
   const ownership = $("hidden-filter").value;
   const inventory = hidden ? hiddenGear : kind === "enhance" ? hammers : items;
-  visible = inventory.filter(item => (hidden ? ownership === "all" || ownership === (item.missing ? "missing" : "owned")
+  const matches = inventory.filter(item => (hidden ? ownership === "all" || ownership === (item.missing ? "missing" : "owned")
     : kind === "custom" ? item.appearance : kind === "all" || item.kind === kind) && (!search ||
     [item.name, item.key, typeName(item.kind), item.rarityName, item.level, item.id, item.spec].join(" ").toLowerCase().includes(search)));
+  if (fromSearch && !matches.some(row => row.id === selected) && !await confirmDiscard()) {
+    $("search").value = new URLSearchParams(location.hash.slice(1)).get("q") || "";
+    return;
+  }
+  visible = matches;
   visible.sort((a, b) => {
     if (hidden && (order === "level" || order === "id")) return a.spec - b.spec;
     if (order === "name") return collator.compare(a.name, b.name) || a.id - b.id;
@@ -327,7 +338,8 @@ async function load() {
   editor?.load(data);
   drawTypes(); filter();
 }
-function paginate(delta) {
+async function paginate(delta) {
+  if (!await confirmDiscard()) return;
   page += delta;
   selected = visible[page * pageSize]?.id ?? null;
   note(); draw();
@@ -348,7 +360,7 @@ function collectionAccess() {
   $("hidden-action").disabled = !writable || saving || !item || full;
 }
 $("hidden-filter").onchange = () => { note(); filter(); };
-$("equipment-remove-all").onclick = () => {
+$("equipment-remove-all").onclick = async () => {
   if (preview || !writable || saving) return;
   const copies = collectionCopies().map(({id, spec}) => ({id, spec}));
   if (!copies.length) return;
@@ -357,20 +369,20 @@ $("equipment-remove-all").onclick = () => {
   const count = copies.length + (copies.length === 1 ? " copy" : " copies");
   const kept = custom ? "Your original weapons and Hidden Equipment will stay in your inventory."
     : "Regular equipment will stay in your inventory.";
-  if (!confirm("Permanently remove " + count + " from " + section + "?\n\n" +
+  if (!await confirmAction("Remove all · " + section, "Permanently remove " + count + " from " + section + "?\n\n" +
     "This includes locked copies and those hidden by filters. " +
     "They will be unequipped from heroes, presets, Colosseum defenses and the Training Room.\n\n" +
-    kept + " This cannot be undone.")) return;
+    kept + " This cannot be undone.", "Remove all", true)) return;
   updateCollection("/" + kind + "/remove-all", {copies}, () => null, count + " removed from " + section + ".");
 };
-$("hidden-action").onclick = () => {
+$("hidden-action").onclick = async () => {
   const item = visible.find(row => row.id === selected);
   if (kind !== "hidden" || !item || !writable || saving) return;
   const title = item.name + " (" + stars(item) + " · #" + item.spec + ")";
   const prompt = item.missing
     ? "Add " + title + " to your local save? This experimental item may cause errors in game."
     : "Permanently remove " + title + ", copy #" + item.id + "? This unlocks and unequips it, clears its presets and releases it from training. No rewards are granted.";
-  if (!confirm(prompt)) return;
+  if (!await confirmAction("Hidden Equipment", prompt, item.missing ? "Add" : "Remove", !item.missing)) return;
   const body = {spec: item.spec};
   if (!item.missing) body.id = item.id;
   updateCollection(item.missing ? "/hidden/add" : "/force-delete", body,
@@ -434,7 +446,7 @@ if (!preview) {
 }
 $("previous").onclick = () => paginate(-1);
 $("next").onclick = () => paginate(1);
-$("search").oninput = () => { note(); filter(); };
+$("search").oninput = () => { note(); filter(true); };
 $("sort").onchange = () => { note(); filter(); };
 window.addEventListener("hashchange", () => {
   const query = new URLSearchParams(location.hash.slice(1));
@@ -449,9 +461,10 @@ $("types").onclick = e => {
   if (btn) applyType(btn.dataset.type);
 };
 $("mobile-types").onchange = e => applyType(e.target.value);
-$("tiles").onclick = e => {
+$("tiles").onclick = async e => {
   const btn = e.target.closest("button[data-id]");
   if (!btn || bulk?.toggle(Number(btn.dataset.id))) return;
+  if (selected !== Number(btn.dataset.id) && !await confirmDiscard()) return;
   selected = Number(btn.dataset.id);
   for (const other of $("tiles").children) other.setAttribute("aria-pressed", String(other === btn));
   note(); drawDetails(); updateUrl();
@@ -474,7 +487,7 @@ $("lock").onclick = async () => {
   finally { saving = false; $("lock").disabled = false; }
 };
 $("end").onclick = async () => {
-  if (!confirm("Close this preview and discard its temporary changes?")) return;
+  if (!await confirmAction("End preview", "Close this preview and discard its temporary changes?", "End preview", true)) return;
   try {
     const res = await fetch("/api/preview/close", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
     if (!res.ok) throw new Error("Could not close the preview.");

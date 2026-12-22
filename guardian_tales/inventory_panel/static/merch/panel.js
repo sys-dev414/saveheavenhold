@@ -1,3 +1,4 @@
+import { notify } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { itemCatalog } from "/catalog-picker.js";
@@ -43,6 +44,7 @@ function tile(row, pressed, idLabel) {
 }
 
 function note(text, error = false) {
+  notify(text, error);
   $("message").hidden = !text;
   $("message").textContent = text;
   $("message").classList.toggle("error", error);

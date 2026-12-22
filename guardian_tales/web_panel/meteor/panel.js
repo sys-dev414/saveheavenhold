@@ -1,13 +1,14 @@
-import { $, feedback, setArtwork } from "/panel.js";
+import { $, setPending, feedback, setArtwork } from "/panel.js";
 
 const endpoint = "/api/meteor";
 const shortDate = new Intl.DateTimeFormat("en", {month: "short", day: "numeric", timeZone: "UTC"});
 const longDate = new Intl.DateTimeFormat("en", {dateStyle: "long", timeZone: "UTC"});
 const localTime = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "short"});
-let state, selectedId;
+let state, selectedId, initialSeason;
 
 function showSeason(row) {
   selectedId = row?.id;
+  setPending("Meteor season", selectedId !== initialSeason);
   $("season-title").textContent = row ? "Season " + row.id : "Season details";
   $("meteor-date").textContent = row ? "Original start · " + longDate.format(new Date(row.date)) : "";
   const missions = row?.missions || [];
@@ -78,6 +79,7 @@ async function load(preferred = selectedId) {
     state = result;
     const years = [...new Set(state.seasons.map(row => row.date.slice(0, 4)))];
     const row = state.seasons.find(row => row.id === (preferred ?? state.active)) || state.seasons[0];
+    initialSeason = row?.id;
     const year = $("meteor-year");
     year.replaceChildren(...years.map(value => new Option(value, value)));
     if (row) year.value = row.date.slice(0, 4);

@@ -1,3 +1,4 @@
+import { confirmDiscard, notify, setPending } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
@@ -48,6 +49,7 @@ const stat = (id, level) => {
 const effectName = id => data.effects[id]?.name ?? ("Option #" + id);
 const summary = (id, level) => effectName(id) + " · " + stat(id, level);
 function note(text = "", error = false) {
+  notify(text, error);
   $("message").hidden = !text; $("message").textContent = text;
   $("message").classList.toggle("error", error);
 }
@@ -112,6 +114,7 @@ function editable(row, entry) {
   return !row.pending && !opt.Locked && !!bounds && opt.Level >= bounds[0] && opt.Level <= bounds[1];
 }
 function updateApplyButton() {
+  setPending("Relics", changedSlots().length);
   $("save").disabled = saving || !writable || !$("editor").checkValidity() || !changedSlots().length;
   refreshMaxBasicOptions();
   refreshMaxSubOptions();
@@ -213,7 +216,7 @@ function drawEditor() {
   deletion.show(row);
   showProtection(row);
   $("copy-id").textContent = row ? "#" + row.id : "";
-  if (!row) { draft = []; return; }
+  if (!row) { draft = []; setPending("Relics", false); return; }
   draft = Object.keys(groups).flatMap(group => row[group].map((o, slot) =>
     ({group, slot, option:o.OptionId, level:o.Level})));
   const spec = data.specs[row.spec];
@@ -279,7 +282,14 @@ async function openRelicCatalog(custom) {
 }
 $("open-relics-catalog").onclick = () => openRelicCatalog(false);
 $("open-custom-relic").onclick = () => openRelicCatalog(true);
-function navigate(action) {
+async function navigate(action) {
+  if (!await confirmDiscard()) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    $("mobile-types").value = family;
+    $("search").value = params.get("q") || "";
+    $("show").value = params.get("show") || "all";
+    return;
+  }
   action(); note();
 }
 $("tiles").onclick = e => {

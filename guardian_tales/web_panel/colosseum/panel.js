@@ -1,4 +1,4 @@
-import { $, feedback } from "/panel.js";
+import { $, feedback, confirmAction, setPending } from "/panel.js";
 
 const fields = { Weapon1: "Weapon", Weapon2: "Shield", Orb1: "Card", Orb2: "Card", Accessory: "Acc.", Merch: "Merch", Relic: "Relic" };
 const types = { Orb1: "orb", Orb2: "orb", Accessory: "accessory", Merch: "merch", Relic: "relic" };
@@ -6,7 +6,7 @@ const relicFamilies = { Scripture:"Books", Grail:"Grails", Candelabrum:"Candelab
 const cellDragType = "application/x-colosseum-cell";
 const roles = { projectile: "ranged", tanker: "tank", supporter: "support", melee: "warrior" };
 const heroes = new Map(), items = new Map();
-let data, draft, source, selected, dirty, busy, picker;
+let data, draft, source, selected, dirty, busy, picker, initialDefense;
 const savedId = () => source?.startsWith("s:") ? source.slice(2) : null;
 const teamById = id => data.teams.find(t => t.id === id);
 const memberAt = pos => draft.positions.indexOf(pos);
@@ -56,8 +56,9 @@ async function request(body) {
 }
 
 function mark() {
-  dirty = true;
-  $("status").textContent = "Unsaved changes";
+  dirty = JSON.stringify(draft) !== initialDefense;
+  setPending("Defense team", dirty);
+  $("status").textContent = dirty ? "Unsaved changes" : savedId() ? "Saved defense" : "New defense";
   $("save").disabled = !draft.members.length || !draft.name.trim();
   $("duplicate").disabled = $("save").disabled;
 }
@@ -75,7 +76,9 @@ function load(value) {
     maxAccessories: preset?.maxAccessories ?? true, maxWeapons: preset?.maxWeapons ?? false
   };
   selected = null;
+  initialDefense = JSON.stringify(draft);
   dirty = false;
+  setPending("Defense team", false);
   $("name").value = draft.name;
   for (const key of ["maxAccessories","maxWeapons"]) $(key).checked = draft[key];
   $("save").textContent = savedId() ? "Save changes" : "Save defense";
@@ -461,8 +464,8 @@ function choose(i,key=null,pos=null) {
   $("search").focus();
 }
 
-$("source").onchange = e => {
-  if (dirty && !confirm("Discard unsaved changes to this defense?")) e.target.value = source;
+$("source").onchange = async e => {
+  if (dirty && !await confirmAction("Switch defense", "Discard unsaved changes to this defense?", "Discard", true)) e.target.value = source;
   else load(e.target.value);
 };
 $("close").onclick = () => $("picker").close();
@@ -475,8 +478,8 @@ function save(id) {
 }
 $("save").onclick = () => save(savedId());
 $("duplicate").onclick = () => save(null);
-$("delete").onclick = () => {
-  if (confirm("Delete this saved defense and remove it from all practice slots?")) write({action:"delete",id:savedId()},"Defense deleted.");
+$("delete").onclick = async () => {
+  if (await confirmAction("Delete defense", "Delete this saved defense and remove it from all practice slots?", "Delete", true)) write({action:"delete",id:savedId()},"Defense deleted.");
 };
 $("reset").onclick = () => write({action:"reset"},"Custom opponents disabled. Refresh in Colosseum to return to your usual defense.");
 request().then(result=>{

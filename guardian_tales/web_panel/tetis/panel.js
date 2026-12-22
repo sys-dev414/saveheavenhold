@@ -1,4 +1,4 @@
-import { $, feedback } from "/panel.js";
+import { $, setPending, feedback } from "/panel.js";
 import { SpecialtyTree } from "/tetis-specialty.js";
 import { renderLoadout, loadoutChanges, loadoutValid, syncLoadoutSkills } from "/tetis-loadout.js";
 
@@ -35,6 +35,7 @@ function update() {
   const earned = Math.min(state.maxPoints, Math.floor(level / state.levelPerPoint));
   const valid = numbersValid() && loadoutValid() && (!season.nodes.length || tree.spent <= earned);
   const dirty = Object.keys(changes()).length > 0 || !valid;
+  setPending("Tetis", dirty);
   const canSave = !stale && dirty && valid;
   $("apply").disabled = !canSave;
   $("discard").disabled = !dirty;

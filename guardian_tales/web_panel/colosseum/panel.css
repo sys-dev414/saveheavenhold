@@ -123,3 +123,21 @@
   .edit #name { flex-basis:100%; }
   .edit #save { margin-left:auto; padding-inline:12px; }
 }
+
+@media (min-width:760px) and (max-width:920px) {
+  .formation { grid-template-columns: minmax(225px,31%) minmax(0,1fr); gap:9px; }
+  .formation .panel-heading { padding:7px 10px; gap:6px; flex-wrap:wrap; }
+  .formation .side { font-size:.73rem; }
+  .formation .row { grid-template-columns:116px repeat(7,minmax(0,1fr)) 22px; padding:6px; gap:3px; }
+  .formation .row .hero { font-size:.82rem; gap:4px; }
+  .formation .row .hero img { width:32px; }
+  .formation .row .hero span { font-size:.67rem; }
+  .formation .boost, .formation .edit { padding:8px; gap:6px; }
+  .formation #grid { gap:4px; }
+}
+@media (max-width:759px) {
+  .colo .formation { margin:9px 0; gap:9px; }
+  .colo .banner { min-height:0; padding:12px; gap:8px; }
+  .colo #grid { max-width:230px; padding-block:10px 6px; gap:4px; }
+  .colo #move { padding-bottom:8px; }
+}

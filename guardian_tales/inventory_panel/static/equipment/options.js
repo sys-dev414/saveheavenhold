@@ -1,3 +1,4 @@
+import { notify, setPending } from "/panel.js";
 import { $, el, maxSelectedOptions } from "/inventory-dom.js";
 
 const api = "/api/game/equipment";
@@ -21,6 +22,7 @@ export function equipmentOptions(reload, onAccess) {
   }
   function name(id) { return catalog.effects[id]?.name ?? "Option #" + id; }
   function message(text = "", error = false) {
+    notify(text, error);
     $("option-message").textContent = text; $("option-message").hidden = !text;
     $("option-message").classList.toggle("error",error);
   }
@@ -55,6 +57,7 @@ export function equipmentOptions(reload, onAccess) {
     const count = Object.keys(draft).length;
     const initialized = required.every(id => draft[id] != null);
     const changed = optionsChanged();
+    setPending("Equipment", changed || progression.changes());
     const editable = !!rules && !item.unavailable;
     const allowed = rules?.counts ?? [];
     $("basic-options").hidden = !required.length;
@@ -130,7 +133,7 @@ export function equipmentOptions(reload, onAccess) {
   }
   function select(itemRow) {
     $("option-editor").hidden = !itemRow;
-    if (!itemRow) { item=null; return; }
+    if (!itemRow) { setPending("Equipment", false); item=null; return; }
     if (item?.id === itemRow.id && item?.version === itemRow.version && item?.unavailable === itemRow.unavailable) return;
     item=itemRow; rules=catalog.specs[item.spec];
     before=Object.fromEntries(item.options.map(o=>[o.OptionId,o.Level])); draft={...before};

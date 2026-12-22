@@ -1,4 +1,4 @@
-import { $, feedback, setArtwork } from "/panel.js";
+import { $, setPending, feedback, setArtwork } from "/panel.js";
 
 const endpoint = "/api/guild-war";
 const phases = {
@@ -36,7 +36,9 @@ function draft() {
     castle: fortress ? Number($("castle").value) : 0};
 }
 
+let savedDraft;
 function preview() {
+  setPending("Guild Wars", JSON.stringify(draft()) !== savedDraft);
   const {phase, round, castle} = draft();
   const saved = state.selection;
   const matchesCastle = !isFortress(phase) || (saved.round_mode === round
@@ -110,6 +112,7 @@ function display(next) {
   for (const image of document.querySelectorAll(".war-art [data-art]")) {
     setArtwork(image, state.hasArt ? "/guild-war/" + image.dataset.art + ".jpg" : null);
   }
+  savedDraft = JSON.stringify(draft());
   preview();
 }
 
@@ -164,7 +167,7 @@ async function submit(action) {
 function preset(phase, castle) {
   showPhase(phase, "prep", castle);
   preview();
-  feedback("Preset selected. Apply it to save.");
+  feedback("Preset selected. Apply it to save.", false, true);
 }
 
 $("attack-preset").addEventListener("click", () => preset("multi-offense", 0));

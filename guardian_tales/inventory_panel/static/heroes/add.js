@@ -1,3 +1,4 @@
+import { confirmAction } from "/panel.js";
 import { $, el, image } from "/inventory-dom.js";
 
 export function heroCatalog(json, heroTile, onChanged) {
@@ -133,8 +134,8 @@ export function heroCatalog(json, heroTile, onChanged) {
       current: equippedId(), version};
     if (shield) body.slot = "shield";
     if (weapon) {
-      if (weapon.owner && !window.confirm("Move " + weapon.name + " (#" + weapon.id + ") from " +
-          weapon.wearer + " to " + selected.name + "? " + weapon.wearer + " will lose their " + (shield ? "shield" : "main weapon") + ". Saved presets stay unchanged.")) return;
+      if (weapon.owner && !await confirmAction("Move equipment", "Move " + weapon.name + " (#" + weapon.id + ") from " +
+          weapon.wearer + " to " + selected.name + "? " + weapon.wearer + " will lose their " + (shield ? "shield" : "main weapon") + ". Saved presets stay unchanged.", "Move")) return;
       Object.assign(body, {weapon: weapon.id, item: weapon.spec, fromHero: weapon.owner});
     }
     const removed = shield ? "Shield" : "Weapon";
@@ -290,24 +291,24 @@ export function heroCatalog(json, heroTile, onChanged) {
   removeAll.onclick = () => {
     if (!removeAll.disabled) confirmRemoval(ownedHeroes(), true);
   };
-  function confirmRemoval(heroes, all) {
+  async function confirmRemoval(heroes, all) {
     const presets = linked(heroes);
     const names = heroes.map(h => h.name).join(", ");
     const warning = presets.size ? "\n\nThe following presets will be deleted in full. Other heroes in those presets will lose their saved loadouts.\n" +
       [...presets.values()].map(label => "• " + label).join("\n") : "";
     const title = all && heroes.length > 1 ? "Remove all " + heroes.length + " experimental heroes?\n" + names : "Remove " + names + "?";
-    if (!window.confirm(title + warning + "\n\nHero progress will be lost without a refund. Equipment stays in inventory. This cannot be undone.")) return;
+    if (!await confirmAction("Remove experimental heroes", title + warning + "\n\nHero progress will be lost without a refund. Equipment stays in inventory. This cannot be undone.", all ? "Remove all" : "Remove", true)) return;
     const body = all ? {action: group === "bosses" ? "remove_bosses" : "remove_all", ids: heroes.map(h => h.id).sort((a, b) => a - b)} :
       {action: "remove", spec: heroes[0].spec, id: heroes[0].id};
     saveRoster({...body, version, presets: [...presets.keys()].sort()}, all ? "Removing experimental heroes…" : "Removing " + names + "…");
   }
-  add.onclick = () => {
+  add.onclick = async () => {
     if (add.disabled) return;
     const body = {spec: selected.spec, version};
     if (experimental) {
       if (selected.owned) return confirmRemoval([selected], false);
       body.action = "add";
-      if (!window.confirm("Add " + selected.name + " at level 1? This experimental hero may behave unexpectedly in game.")) return;
+      if (!await confirmAction("Experimental hero", "Add " + selected.name + " at level 1? This experimental hero may behave unexpectedly in game.", "Add hero")) return;
     }
     saveRoster(body, "Adding " + selected.name.trim() + "…");
   };

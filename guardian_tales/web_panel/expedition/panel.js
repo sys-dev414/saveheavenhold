@@ -1,4 +1,4 @@
-import { $, feedback, setArtwork } from "/panel.js";
+import { $, setPending, feedback, setArtwork } from "/panel.js";
 import { selectGate, showMap } from "/expedition-map.js";
 
 const endpoint = "/api/expedition";
@@ -45,6 +45,9 @@ function renderTarget() {
   $("current").textContent = current || "—";
   $("original").textContent = selected.length ? levelRange(selected, "original_level") : "—";
   $("level").value = /^\d+$/.test(current) ? current : "";
+  const initialLevel = $("level").value;
+  setPending("Expedition level", false);
+  $("level").oninput = () => setPending("Expedition level", $("level").value !== initialLevel);
   $("level").disabled = !state.trial_enabled;
   $("apply").disabled = !state.trial_enabled || !selected.length;
   $("apply").textContent = all ? "Apply to all " + selected.length + " stages" : "Apply to stage";

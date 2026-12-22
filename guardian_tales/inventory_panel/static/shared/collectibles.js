@@ -1,3 +1,4 @@
+import { confirmAction, notify } from "/panel.js";
 import { $, el, image, renderTypeFilters, selectTypeFilter } from "/inventory-dom.js";
 
 export function collection({ noun, groups }) {
@@ -15,6 +16,7 @@ export function collection({ noun, groups }) {
   let saving = false, writable = false, checking = false;
 
   function note(text, error = false) {
+    notify(text, error);
     $("message").textContent = text;
     $("message").classList.toggle("error", error);
     $("message").hidden = !text;
@@ -177,7 +179,7 @@ export function collection({ noun, groups }) {
     showGroup();
   }
 
-  function add(targets, all) {
+  async function add(targets, all) {
     if (saving || !writable || !targets.length || (kind === "hidden" && all)) return;
     const description = costumes ? groups[kind].toLowerCase() + "s" : plural;
     const target = costumes ? " for " + targets[0].targets.join(", ") : "";
@@ -186,14 +188,14 @@ export function collection({ noun, groups }) {
       : all
       ? "Add all " + targets.length + " missing " + description + " to the game save, including those outside your filters?"
       : "Add " + targets[0].name + " to the game save?";
-    if (window.confirm(question)) save(targets, false);
+    if (await confirmAction(all ? "Add all missing" : "Add " + noun, question, all ? "Add all" : "Add")) save(targets, false);
   }
 
-  function remove() {
+  async function remove() {
     if (saving || !writable || !selected?.hidden || !selected.owned) return;
     const question = "Remove " + selected.name + " from your local save? This will also unequip it " +
       "and clear it from saved presets. Other " + plural + " will stay in your inventory.";
-    if (window.confirm(question)) save([selected], true);
+    if (await confirmAction("Remove " + noun, question, "Remove", true)) save([selected], true);
   }
 
   async function save(targets, removing) {

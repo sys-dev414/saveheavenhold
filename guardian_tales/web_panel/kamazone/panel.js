@@ -1,4 +1,4 @@
-import { $, feedback } from "/panel.js";
+import { $, setPending, feedback } from "/panel.js";
 
 const endpoint = "/api/kamazone";
 const phaseLabels = {
@@ -23,6 +23,7 @@ function draft() {
 function updateChoice() {
   const {action, seasonId} = draft();
   const archived = action === "select-old";
+  setPending("Kama-ZONE", archived !== Boolean(state.oldActive) || seasonId !== state.seasonId);
   $("seasons").hidden = archived;
   $("archive-picker").hidden = !archived;
   const rotation = state.oldSeasons.find(row => row.id === seasonId);

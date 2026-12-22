@@ -1,3 +1,4 @@
+import { notify, setPending } from "/panel.js";
 import { $ } from "/inventory-dom.js";
 
 export const quantityFormat = new Intl.NumberFormat("en-GB");
@@ -23,6 +24,7 @@ export function quantityEditor(form, {api, accessId, lock, reload, saved}) {
 
   function update() {
     const changed = item && quantity.validity.valid && quantity.valueAsNumber !== item.amount;
+    setPending("Quantity", item && quantity.valueAsNumber !== item.amount);
     apply.disabled = !changed || !writable || saving;
     comparison.textContent = changed
       ? quantityFormat.format(item.amount) + " → " + quantityFormat.format(quantity.valueAsNumber) : "";
@@ -67,6 +69,7 @@ export function quantityEditor(form, {api, accessId, lock, reload, saved}) {
       message.classList.add("error");
       if (!item) $("range").textContent = error.message;
     } finally {
+      notify(message.textContent, message.classList.contains("error"));
       message.hidden = false;
       saving = false;
       workspace.inert = false;

@@ -394,3 +394,40 @@ main > #message.error { border-color: #ff997b; }
 
 .force-delete-option { display:flex; align-items:center; gap:7px; width:fit-content; margin-top:12px; color:#ffbfc0; cursor:pointer; }
 .delete-body .force-delete-note { margin-top:4px; color:var(--muted); }
+
+/* Leave room for the first rows of items beside an emulator. */
+@media (max-width: 900px), (max-height: 760px) {
+  main { padding-top:10px; }
+  main .title-row { min-height:54px; margin-bottom:9px; padding:9px 14px; }
+  .title-row h1 { font-size:clamp(1.5rem,3vw,2.1rem); }
+  .title-row .temporary { font-size:.7rem; padding:4px 6px; }
+  main .save-access { font-size:.8rem; line-height:1.35; padding:6px 10px; margin-bottom:9px; }
+  .workspace .collection-bar { padding:6px 10px; min-height:42px; gap:6px; flex-wrap:wrap; }
+  .workspace .tools { margin-bottom:7px; gap:6px; }
+  .workspace .mobile-types { margin-bottom:7px; }
+  .workspace .collection-bar h2 { font-size:.94rem; }
+}
+@media (max-width: 900px) and (min-width: 760px) {
+  .rack:has(#cards) .tools { flex-wrap:nowrap; }
+  .rack:has(#cards) .tools .sort { max-width:44%; width:auto; }
+  .rack:has(#cards) .tools select { max-width:128px; }
+  .rack:has(#cards) .tools .search { flex-basis:0; }
+}
+@media (max-width:480px) {
+  .workspace .collection-bar::before { display:none; }
+  .workspace .collection-bar button { padding:6px 8px; font-size:.8rem; }
+  .workspace .collection-bar .open-item-catalog { font-size:.8rem; }
+  .workspace .rack { padding:7px; }
+  .workspace .tools .search input { padding-left:6px; }
+  .workspace .sort select { min-width:0; }
+}
+
+.save-access::before {
+  content:"Read only"; display:inline-block; padding:2px 6px; margin-right:8px;
+  background:#ffcb6621; color:#ffda8c; font-weight:700; font-size:.75rem; border-radius:4px;
+}
+@media (max-width:480px) {
+  .title-row .temporary { font-size:.64rem; }
+  main .title-row { gap:4px; padding-inline:10px; }
+  main .title-row h1 { font-size:1.35rem; }
+}

@@ -7,6 +7,12 @@ The dashboard has two sections, **Inventory** and **Game modes**. Both use the w
 - **Launcher.** Start a local session and click **Open web panel**. Choose **Server only** to work without MuMu. Use the launcher’s link because it selects the session ports.
 - **Source.** By default the [backend dashboard](http://127.0.0.1:17658/) opens on Raid and the [standalone dashboard](http://127.0.0.1:17661/) opens on Equipment. Use the same save and catalog paths for both. [First-time setup](../README.md#set-up-an-imported-account)
 
+## Navigation and feedback
+
+**Game modes** and **Inventory** remember their last tab within the current browser tab. Use the arrows or swipe to scroll the navigation on narrow screens. The indicator next to **Services** reports the game backend state. Inventory editing still depends on the save access notice in each editor.
+
+An amber dot on the active tab marks pending edits. Following a dashboard link prompts you to discard those changes or cancel. Refreshing or closing the page uses the browser's own warning where supported. Drafts are not saved automatically. Successful actions show a brief notification. Dismiss errors with **×**.
+
 ## Inventory
 
 If you use the launcher, open **Inventory** in its web panel. For a standalone panel from source, run this command from the repository root after setting up the save and content.

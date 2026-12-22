@@ -1,8 +1,11 @@
-import { $ } from "/panel.js";
+import { $, confirmAction, setPending, notify } from "/panel.js";
 
 const api = "/api/orbital-lift/boards";
 const positions = Array.from({length: 20}, (_, i) => i - i % 4 + 4 - i % 4);
-const message = text => { $("board-message").textContent = text; };
+const message = (text, error = false) => {
+  $("board-message").textContent = text;
+  notify(text, error);
+};
 const elementNames = {None: "Basic", Darkness: "Dark", Ice: "Water", Nebula: "Space"};
 
 function artwork(src, className, lazy = false) {
@@ -146,6 +149,7 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
 
   function buttons() {
     const dirty = draft() !== originalDraft;
+    setPending("Enemy board", dirty);
     $("board-dirty").hidden = !dirty;
     $("board-save").disabled = !dirty || !level.validity.valid ||
       (!units.length && state.floor.type !== "RecordRoom");
@@ -314,12 +318,12 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
       await onSave();
       message("Floor " + current + (restore ? " restored." : " saved.") + " Reopen Guardian Tales to load it.");
     } catch (error) {
-      message(error.message + " Reload the page to continue.");
+      message(error.message + " Reload the page to continue.", true);
     }
   }
 
   async function requestFloor(number) {
-    if (draft() !== originalDraft && !window.confirm("Discard the unsaved board changes?")) {
+    if (draft() !== originalDraft && !await confirmAction("Switch floor", "Discard the unsaved board changes?", "Discard", true)) {
       picker.value = current;
       busy(false);
       return false;
@@ -331,7 +335,7 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
     } catch (error) {
       picker.value = current;
       busy(false);
-      message(error.message);
+      message(error.message, true);
       return false;
     }
   }
@@ -376,6 +380,6 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
   $("board-cancel-move").onclick = () => { moving = null; render(); cells[positions.indexOf(selected)].focus(); };
   $("board-save").onclick = () => save(false);
   $("board-restore").onclick = () => save(true);
-  document.addEventListener("orbital-global-level", () => refresh(true).catch(error => message(error.message)));
-  refresh().catch(error => message(error.message));
+  document.addEventListener("orbital-global-level", () => refresh(true).catch(error => message(error.message, true)));
+  refresh().catch(error => message(error.message, true));
 }

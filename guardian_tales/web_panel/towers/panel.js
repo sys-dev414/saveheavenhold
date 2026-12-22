@@ -1,4 +1,4 @@
-import { $, feedback, setArtwork } from "/panel.js";
+import { $, setPending, feedback, setArtwork } from "/panel.js";
 
 function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towers/" + $("tower").value; }
 const types = {elite: "Elite", boss: "Boss", puzzle: "Puzzle", battle: "Battle", run: "Run", battlepuzzle: "Battle & puzzle"};
@@ -179,7 +179,7 @@ function renderBoss() {
   $("floors-view").setAttribute("aria-pressed", !customView);
   $("custom-view").setAttribute("aria-pressed", customView);
   $("floors-view").disabled = $("custom-view").disabled = busy;
-  if (!customView) return;
+  if (!customView) { setPending("Custom boss", false); return; }
   const scroll = $("boss-options").scrollTop;
   buildGallery(config.choices);
   $("boss-categories").disabled = $("boss-search").disabled = $("boss-options").disabled = busy;
@@ -204,6 +204,7 @@ function checkBoss() {
     + (pending ? " · Active: " + activeName : "");
   $("boss-stage").dataset.element = preview.element;
   bossSprite($("boss-preview"), preview);
+  setPending("Custom boss", pending);
   $("boss-apply").disabled = busy || !pending;
   $("boss-apply").textContent = pending ? "Apply " + bossName(preview) : "Apply boss";
 }
@@ -329,6 +330,7 @@ function checkLevel() {
   const value = field.valueAsNumber;
   const valid = field.validity.valid;
   const same = all ? data.floors.every(row => row.level === value) : selected.level === value;
+  setPending("Tower level", !same && (field.value !== "" || !all));
   $("apply").disabled = busy || !valid || same;
   $("apply").textContent = valid ? "Set " + target + " to Lv. " + value : "Set enemy level";
   $("restore").disabled = busy || !(all ? data.floors.some(row => row.custom) : selected.custom);
