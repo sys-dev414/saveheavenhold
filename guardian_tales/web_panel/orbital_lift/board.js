@@ -128,7 +128,7 @@ function enemyChooser(onPick) {
   };
 }
 
-export function startBoard(nextFloor, onSave, setTowerEditor) {
+export function startBoard(nextFloor, onSave, setTowerEditor, showOnMap) {
   let state, enemies, units, originalDraft, selected = positions[0], moving = null;
   let current = nextFloor >= 1 && nextFloor <= 1500 ? nextFloor : 1;
   const level = $("board-level"), picker = $("board-floor");
@@ -284,6 +284,7 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
 
   function busy(value) {
     if (value) chooser.close();
+    $("board-map").disabled = value || !state;
     setTowerEditor(value || !state ? null : openFromTower);
     $("modified-floors").disabled = $("board-controls").disabled = $("board-open").disabled = picker.disabled = value;
   }
@@ -348,10 +349,11 @@ export function startBoard(nextFloor, onSave, setTowerEditor) {
     }
     if (reveal) {
       $("board-heading").focus({preventScroll: true});
-      $("board-heading").scrollIntoView({block: "start"});
+      $("board-heading").closest(".board-section").scrollIntoView({block: "start"});
     }
     return number;
   }
+  $("board-map").onclick = () => showOnMap(current);
   $("board-picker").onsubmit = event => {
     event.preventDefault();
     if (!picker.disabled && picker.validity.valid) requestFloor(picker.valueAsNumber);

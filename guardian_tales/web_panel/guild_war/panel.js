@@ -47,6 +47,8 @@ function preview() {
   $("preview-state").textContent = active ? "Active" : "Preview";
   $("preview").dataset.active = String(active);
   $("preview-phase").textContent = phaseLabel(phase);
+  const icon = state.hasArt && phases[phase]?.art;
+  setArtwork($("phase-emblem"), icon ? "/guild-war/" + icon + ".png" : null);
   const target = $("preview-target");
   target.hidden = !isFortress(phase);
   if (!target.hidden) {

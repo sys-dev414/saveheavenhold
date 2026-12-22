@@ -31,6 +31,7 @@ export function startTower() {
     $("lift-floor-state").textContent = here ? "Current location" : !progress ? "Floor preview"
       : selected <= progress.clearedFloor ? "Cleared" : "Uncleared";
     $("lift-floor-title").textContent = "Floor " + selected;
+    $("lift-edit").textContent = "Edit floor " + selected + " ↓";
     const type = entry?.type === "RecordRoom" ? "Record room" : entry?.type;
     $("lift-encounter").textContent = entry ? type + " · Original level " + entry.level : "";
     const rewards = (entry?.rewards ?? []).map(([id, amount]) => {
@@ -134,6 +135,11 @@ export function startTower() {
   }).catch(() => { $("lift-encounter").textContent = "Floor details unavailable"; });
 
   return {
+    showOnMap(number) {
+      focusFloor(number);
+      scroll.focus({preventScroll: true});
+      $("lift-heading").closest(".lift-atlas").scrollIntoView({block: "start"});
+    },
     setProgress(data) {
       const initial = !progress;
       progress = data;

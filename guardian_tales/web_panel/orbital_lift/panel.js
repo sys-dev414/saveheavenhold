@@ -61,7 +61,7 @@ $("editor").onsubmit = async event => {
     $("reload").disabled = false;
   }
 };
-load().then(() => startBoard(saved?.nextFloor, () => loadLevels().catch(error => showLevelMessage(error.message, true)), tower.setEditor));
+load().then(() => startBoard(saved?.nextFloor, () => loadLevels().catch(error => showLevelMessage(error.message, true)), tower.setEditor, tower.showOnMap));
 
 const levelEndpoint = endpoint + "/enemy-level";
 const levelInput = $("enemy-level");

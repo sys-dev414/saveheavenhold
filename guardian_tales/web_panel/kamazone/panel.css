@@ -3,7 +3,7 @@
   background: url("/kamazone/lobby.jpg") 50% 53% / cover no-repeat;
   mask-image: linear-gradient(90deg, transparent, #000 40%);
 }
-#seasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr)); gap: 12px; }
+#seasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr)); gap: 10px; }
 .season-choice {
   min-width: 0; overflow: hidden; display: flex; flex-direction: column; position: relative;
   border: 1px solid var(--line); border-radius: 7px; background: var(--tile); cursor: pointer;
@@ -13,9 +13,9 @@
 .season-choice:focus-within { outline: 2px solid var(--ice); outline-offset: 2px; }
 .season-choice:hover { border-color: var(--ice); }
 .season-art { width: 100%; height: auto; aspect-ratio: 13 / 6; object-fit: cover; border-bottom: 1px solid var(--line); }
-.season-copy { display: grid; align-content: start; gap: 5px; padding: 12px 28px 14px 13px; }
+.season-copy { display: grid; align-content: start; gap: 5px; padding: 10px 28px 12px 11px; }
 .season-theme { color: var(--muted); font-size: .85rem; line-height: 1.4; }
-.season-choice small { margin: 0; color: var(--muted); }
+.season-choice small { margin: 0; color: var(--ice); font-weight: 650; }
 .calendar { padding: var(--inset); }
 #current { display: block; font-size: 1.15rem; }
 #phase { margin-top: 5px; color: var(--muted); }
@@ -39,4 +39,27 @@
 #seasons[hidden], #archive-picker[hidden], #archive-controls[hidden] { display: none; }
 @media (max-width: 540px) {
   #mall-art { width: 75%; opacity: .55; }
+}
+
+#season-cover { width: 100%; display: block; aspect-ratio: 13/6; object-fit: cover; }
+.live-season {
+  position: absolute; top: 8px; left: 8px; padding: 4px 9px; border-radius: 5px;
+  background: #103f39f5; color: #a4ffdc; border: 1px solid #6be4bd; font-weight: 700; font-size: .8rem;
+}
+.season-choice:not(:has(.season-art)) .live-season { position: static; align-self: start; margin: 8px 0 0 10px; }
+#phase { font-size: .9rem; line-height: 1.4; }
+#phase[data-phase=active] { color: var(--success); font-weight: 700; }
+#phase:is([data-phase=expired], [data-phase=pack-mismatch]) { color: var(--gold); }
+#period { font-size: .86rem; font-variant-numeric: tabular-nums; }
+#period dd { color: #e5eeff; font-weight: 650; }
+#archive-controls { padding: 10px 12px; background: #122037; border: 1px solid var(--line); border-radius: 7px; }
+@media (max-width: 510px) {
+  #seasons { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+  .season-copy { padding: 8px 8px 11px; font-size: .86rem; overflow-wrap: anywhere; }
+  .season-choice small { padding-right: 20px; }
+  .season-choice input { bottom: auto; right: 7px; top: 9px; }
+  .season-choice:has(.season-art) { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr; }
+  .season-choice:has(.season-art) input { grid-row: 2; top: 9px; }
+  .season-theme { font-size: .78rem; }
+  .live-season { padding: 2px 6px; top: 5px; left: 5px; }
 }

@@ -1,6 +1,10 @@
 <main>
   <section class="banner tetis-banner" aria-labelledby="page-title">
-    <div class="banner-copy"><h1 id="page-title">The Tale of the <em>Tetis Hero</em></h1></div>
+    <div class="banner-copy"><p class="season-status">Season progression</p><h1 id="page-title">The Tale of the <em>Tetis Hero</em></h1></div>
+    <div class="floor-summary" hidden>
+      <div><span id="floor-season"></span><strong id="floor-total"></strong></div>
+      <progress id="floor-meter" aria-label="Floors cleared"></progress>
+    </div>
   </section>
   <form id="tetis-form">
     <fieldset id="editor-controls" disabled>

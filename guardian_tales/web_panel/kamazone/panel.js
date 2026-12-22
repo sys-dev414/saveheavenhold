@@ -77,6 +77,12 @@ function display(next) {
       theme.textContent = season.theme;
       text.append(theme);
     }
+    if (!state.oldActive && state.phase === "active" && season.id === state.seasonId) {
+      const active = document.createElement("span");
+      active.className = "live-season";
+      active.textContent = "Active";
+      label.append(active);
+    }
     label.append(text, radio);
     $("seasons").append(label);
   }
@@ -86,6 +92,13 @@ function display(next) {
     state.seasonId === null ? "No local season selected" :
     "Season " + state.seasonId + (selected ? " · " + selected.name : "");
   $("phase").textContent = phaseLabels[state.phase];
+  $("phase").dataset.phase = state.phase;
+  const cover = $("season-cover");
+  cover.hidden = state.oldActive || !selected?.image;
+  if (!cover.hidden) {
+    cover.onerror = () => { cover.hidden = true; };
+    cover.src = selected.image;
+  }
   $("period").hidden = !state.period;
   if (state.period) {
     for (const [id, key] of [["starts", "From"], ["ends", "To"], ["leaves", "RewardUntil"]]) {

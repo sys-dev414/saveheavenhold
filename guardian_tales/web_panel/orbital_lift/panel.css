@@ -151,3 +151,15 @@ main { max-width: 1240px; }
   #enemy-picker { width: 96vw; height: 89dvh; }
   .picker-footer { gap: 5px; }
 }
+
+.board-section, .lift-atlas { scroll-margin-top: 10px; }
+.board-section > .panel-heading { flex-wrap: wrap; }
+#board-map { margin-left: auto; color: var(--ice); }
+#board-dirty { margin-left: 4px; }
+#board-heading:focus { outline-offset: 3px; }
+#board-picker { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+#board-title { color: var(--gold); }
+@container (max-width: 440px) {
+  #board-dirty { order: 1; width: 100%; margin: 0; }
+  #board-map { font-size: .8rem; padding: 5px 8px; }
+}

@@ -43,3 +43,10 @@
   #lift-edit { grid-column: 1 / -1; }
   .shaft-frame { min-height: 0; height: clamp(235px, 62vw, 330px); }
 }
+
+.shaft-readout {
+  width: 100%; border-left: 3px solid var(--ice); background: linear-gradient(90deg, #0b182c88, transparent);
+  padding: 8px 12px; border-radius: 0 6px 6px 0;
+}
+#lift-edit { width: 100%; font-variant-numeric: tabular-nums; }
+#lift-jump input { font-variant-numeric: tabular-nums; }

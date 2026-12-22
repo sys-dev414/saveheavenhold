@@ -111,6 +111,29 @@ function teamLabel(t) {
   return t.name + suffix + (t.available ? "" : " · Needs repair");
 }
 
+// Shared by the editor and the small opponent previews.
+const rivalPosition = i => i - 2 * (i % 4) + 4;
+
+function opponentPreview(team) {
+  const preview = el("div", "opponent-preview");
+  if (!team) return preview;
+  const formation = el("div", "mini-formation");
+  formation.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 20; i++) {
+    const member = team.positions?.indexOf(rivalPosition(i)) ?? -1;
+    formation.append(el("span", member === 0 ? "leader" : member > 0 ? "occupied" : ""));
+  }
+  for (const member of team.members) {
+    const hero = heroes.get(member.Id);
+    if (!hero) continue;
+    const face = portrait(hero);
+    face.title = face.alt = hero.name;
+    preview.append(face);
+  }
+  if (team.positions?.length) preview.append(formation);
+  return preview;
+}
+
 function library() {
   const list = $("source");
   list.replaceChildren(new Option("Empty team", "new"));
@@ -141,7 +164,11 @@ function library() {
     select.value = id || "";
     select.onchange = () => write({action:"assign", slot:i, id:select.value || null}, "Opponent updated. Press Refresh in Colosseum.");
     label.append(select);
-    return label;
+    const slot = el("div", "opponent-slot");
+    const assigned = teamById(id);
+    const rival = assigned?.available ? assigned : first || data.presets.find(p => p.id === 0);
+    slot.append(label, opponentPreview(rival));
+    return slot;
   }));
 }
 
@@ -179,7 +206,7 @@ function board() {
   const cells = [];
   // The opponent faces left. Each row mirrors the player's four positions.
   for (let i=0; i<20; i++) {
-    const pos = i - 2*(i%4) + 4, idx = memberAt(pos);
+    const pos = rivalPosition(i), idx = memberAt(pos);
     const h = heroes.get(draft.members[idx]?.Id);
     const label = "Cell " + pos + (h ? " · " + h.name : "");
     const cell = button("", idx >= 0 ? "filled" : "", () => {
@@ -449,7 +476,7 @@ function choose(i,key=null,pos=null) {
     const bonus = $("card-bonus").value;
     const list = $("choices");
     list.replaceChildren();
-    let previousGroup;
+    let previousGroup, count = 0;
     for (const {it,info} of picker) {
       if (category && (key ? it.family : it.element) !== category) continue;
       if (bonus && !it.bonuses?.includes(bonus)) continue;
@@ -462,16 +489,21 @@ function choose(i,key=null,pos=null) {
           previousGroup = group;
         }
       }
+      count++;
       const b = button("", "", ()=>pick(it.id),info);
       const art = key ? itemArt(it, true) : portrait(it);
       if (!key) art.loading = "lazy";
       const text = el("div","",it.name);
+      if (key === "Weapon1" && h?.weaponFamily && it.exclusiveFor === h.weaponFamily) {
+        text.append(el("span", "gear-tag", "Exclusive"));
+      }
       text.append(el("small","",info.slice(it.name.length+3)));
       b.append(art,text);
       b.setAttribute("aria-pressed",String(current===it.id));
       list.append(b);
     }
-    if (!list.children.length) list.append(el("p","","No compatible matches."));
+    $("pick-count").textContent = count + " / " + picker.length;
+    if (!count) list.append(el("p", "no-matches", "No compatible matches. Try another filter or search."));
     list.scrollTop = 0;
   }
   $("search").oninput = filter;

@@ -21,6 +21,12 @@ function changes() {
 function update() {
   syncLoadoutSkills(season.id, tree.points);
   const floor = $("floor").valueAsNumber;
+  const meter = $("floor-meter");
+  meter.parentElement.hidden = false;
+  meter.max = season.maxFloor;
+  meter.value = $("floor").validity.valid ? floor : 0;
+  $("floor-season").textContent = "Season " + season.id;
+  $("floor-total").textContent = ($("floor").validity.valid ? format.format(floor) : "—") + " / " + format.format(season.maxFloor) + " floors";
   $("floor-hint").textContent = $("floor").validity.valid
     ? (floor === season.maxFloor ? "All floors cleared." : "Next unlocked floor: " + format.format(floor + 1) + " of " + format.format(season.maxFloor) + ".")
     : "Choose a floor from 0 to " + format.format(season.maxFloor) + ".";

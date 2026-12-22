@@ -99,19 +99,27 @@ function buildGallery(choices) {
     categories.add(new Option(category + " · " + total, category));
   }
   categories.value = bossCategory;
+  const element = $("boss-element"), previous = element.value;
+  const available = new Set(choices.map(boss => boss.element));
+  element.replaceChildren(new Option("All elements", ""));
+  for (const [key, name] of Object.entries(elements)) {
+    if (available.has(key)) element.add(new Option(name, key));
+  }
+  if (available.has(previous)) element.value = previous;
 }
 
 function filterBosses(preferred = Number($("boss-options").querySelector("input:checked")?.value)) {
   const terms = $("boss-search").value.toLowerCase().replace(/\bphase\s*(\d+)\b/g, "p$1")
     .trim().split(/\s+/).filter(Boolean);
   const all = bossCategory === "All";
+  const element = $("boss-element").value;
   const groups = new Map();
   variants = new Map();
   spriteLoader.disconnect();
   for (const [family, entries] of families) {
     const category = entries[0].category;
     if (!all && category !== bossCategory) continue;
-    const matches = entries.filter(row => terms.every(term => row.search.includes(term)));
+    const matches = entries.filter(row => (!element || row.element === element) && terms.every(term => row.search.includes(term)));
     if (!matches.length) continue;
     variants.set(family, matches);
     const boss = matches.find(row => row.id === preferred) ||
@@ -182,7 +190,7 @@ function renderBoss() {
   if (!customView) { setPending("Custom boss", false); return; }
   const scroll = $("boss-options").scrollTop;
   buildGallery(config.choices);
-  $("boss-categories").disabled = $("boss-search").disabled = $("boss-options").disabled = busy;
+  $("boss-categories").disabled = $("boss-element").disabled = $("boss-search").disabled = $("boss-options").disabled = busy;
   $("boss-restore").disabled = busy || !config.active;
   filterBosses(config.active);
   $("boss-options").scrollTop = scroll;
@@ -209,7 +217,7 @@ function checkBoss() {
   $("boss-apply").textContent = pending ? "Apply " + bossName(preview) : "Apply boss";
 }
 
-$("boss-search").oninput = () => filterBosses();
+$("boss-search").oninput = $("boss-element").onchange = () => filterBosses();
 $("boss-categories").onchange = () => {
   bossCategory = $("boss-categories").value;
   filterBosses();
@@ -418,7 +426,7 @@ async function refresh(message = "", warning = false) {
 async function save(change) {
   if (busy || !selected) return;
   busy = true;
-  $("boss-categories").disabled = $("boss-search").disabled = true;
+  $("boss-categories").disabled = $("boss-element").disabled = $("boss-search").disabled = true;
   $("tower").disabled = true;
   const draftLevel = $("level").value;
   const draftBoss = customView && $("boss-options").querySelector("input:checked")?.value;
@@ -471,7 +479,7 @@ $("tower").onchange = () => {
   customView = false;
   history.replaceState(null, "", location.pathname);
   $("tower-views").hidden = true;
-  $("boss-search").value = "";
+  $("boss-search").value = $("boss-element").value = "";
   bossCategory = "All";
   $("scope-floor").checked = true;
   selected = null;
