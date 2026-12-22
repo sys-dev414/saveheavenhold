@@ -146,9 +146,22 @@ export function profileAppearance(onChange) {
     savedHero = data?.portraits.find(item => item.id === data.representative);
     $("appearance").hidden = !data || !(data.portraits.length + data.frames.length + data.badges.length);
     reset();
+    $("banner-face").hidden = $("player-look").hidden = $("appearance").hidden;
+    $("player-badges").hidden = true;
     if ($("appearance").hidden) return;
     $("profile-thumb").replaceChildren(portrait(data.frame, savedHero));
     $("current-look").textContent = [savedHero?.name, frameName(data.frame)].filter(Boolean).join(" · ");
+    $("banner-face").replaceChildren(portrait(data.frame, savedHero));
+    $("player-look").textContent = $("current-look").textContent;
+    // The active badge is a device preference. Show a sample of the collection.
+    const ownedBadges = data.badges.filter(item => item.owned);
+    $("player-badges").hidden = !ownedBadges.length;
+    $("badge-strip").replaceChildren(...ownedBadges.slice(0, 3).map(item => {
+      const img = artwork("/icon/" + item.id + ".png", "badge-icon");
+      img.title = img.alt = item.name;
+      return img;
+    }));
+    $("badge-count").textContent = ownedBadges.length === 1 ? "1 badge owned" : ownedBadges.length + " badges owned";
     const owned = items => items.filter(item => item.owned).length + "/" + items.length;
     $("look-counts").textContent = data.portraits.length + " portraits · " + owned(data.frames) + " frames · " + owned(data.badges) + " badges";
   }

@@ -173,3 +173,30 @@
   .account-actions p:not(:empty) { flex-basis: 100%; }
   .account-actions #apply { margin-left: auto; }
 }
+
+.account-page .title-row {
+  background: radial-gradient(ellipse at 75% 100%, #4277a455, transparent 55%),
+    repeating-linear-gradient(-54deg,transparent 0 34px,#9ec3ff10 35px,transparent 36px 71px),
+    linear-gradient(110deg,#305776,#192941 60%,#152338);
+  padding-block: 8px;
+}
+#player-banner { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#banner-face { width: 78px; flex: none; filter: drop-shadow(0 3px 4px #0e162a77); }
+.banner-identity { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+#player-name { font-size: 1.17rem; }
+#player-banner small { font-size: .82rem; color: #c9dcef; }
+#player-badges { padding-left: 18px; margin-left: 8px; border-left: 1px solid #53667c; text-align: center; flex: none; }
+#badge-strip { display: flex; justify-content: center; gap: 6px; margin-bottom: 3px; }
+.badge-icon { width: 32px; height: 32px; object-fit: contain; }
+@media (max-width: 740px) {
+  .account-page .title-row { flex-wrap: wrap; }
+  #player-banner { width: 100%; gap: 7px; }
+  .identity-card summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; }
+  .identity-card .identity-toggle { grid-column: 2; grid-row: 1 / 3; }
+  #saved-identity { grid-column: 1; }
+  #banner-face { width: 56px; }
+  #player-name { font-size: .96rem; }
+  #player-badges { margin-left: auto; padding-left: 8px; }
+  #player-banner small { font-size: .73rem; }
+  .badge-icon { width: 23px; height: 23px; }
+}

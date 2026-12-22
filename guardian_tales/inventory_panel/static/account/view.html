@@ -1,5 +1,12 @@
   <main class="account-page">
-    <div class="title-row"><div><span class="season-status">Inventory</span><h1>Account</h1></div></div>
+    <header class="title-row">
+      <div><span class="season-status">Inventory</span><h1>Account</h1></div>
+      <div id="player-banner" hidden>
+        <div id="banner-face" aria-hidden="true"></div>
+        <div class="banner-identity"><strong id="player-name"></strong><small id="player-look"></small></div>
+        <div id="player-badges" hidden><div id="badge-strip"></div><small id="badge-count"></small></div>
+      </div>
+    </header>
     <p id="access" class="save-access" role="status" hidden></p>
     <p id="loading" role="status">Loading account…</p>
     <form id="account-form" hidden>

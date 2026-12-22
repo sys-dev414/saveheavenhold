@@ -41,7 +41,10 @@
           <label class="sort">Element<select id="element"><option value="">All elements</option></select></label>
           <label class="sort">Sort by<select id="sort"><option value="name">Name</option><option value="low">Lowest level</option><option value="high">Highest level</option></select></label>
         </div>
-        <label class="upgrade-filter"><input type="checkbox" id="upgradable"> Upgrades available</label>
+        <div class="roster-filters">
+          <div id="ranks" role="group" aria-label="Filter by stars"></div>
+          <label class="upgrade-filter"><input type="checkbox" id="upgradable"> Upgrades available</label>
+        </div>
         <div id="tiles" role="group" aria-label="Owned hero cards"></div>
         <p id="empty" hidden>No heroes match these filters.</p>
         <footer class="pager"><span id="range" aria-live="polite">Loading heroes…</span><button id="previous" aria-label="Previous page" disabled>‹</button><button id="next" aria-label="Next page" disabled>›</button></footer>

@@ -251,6 +251,9 @@ function edit() {
   for (const [id, group] of groups) {
     const behind = totals.get(id) < minimum;
     group.panel.classList.toggle("behind", behind);
+    const max = group.skills.length * state.maxLevel;
+    const completion = Number.isFinite(totals.get(id)) && max ? totals.get(id) / max : 0;
+    group.panel.style.setProperty("--completion", (completion * 100) + "%");
     if (behind) low.push(group.name + " (+" + (minimum - totals.get(id)) + ")");
   }
   $("limit").textContent = valid ? "Current class limit · " + cap : "";

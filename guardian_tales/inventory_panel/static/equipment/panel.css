@@ -66,7 +66,7 @@
   margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px;
 }
 #engraving-controls:not([hidden]) { display: contents; }
-#weapon-progression label { color: #afc1d3; font-size: .73rem; line-height: 1.35; display: grid; align-content: start; gap: 4px; min-width: 0; }
+#weapon-progression label { color: #c5d6ea; font-size: .79rem; line-height: 1.35; display: grid; align-content: start; gap: 4px; min-width: 0; }
 #weapon-progression .engraving-bonus { grid-column: 1 / -1; }
 #weapon-progression #max-level-action:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--blue); font-size: .85rem; }
 #max-level { accent-color: var(--gold); }
@@ -76,7 +76,7 @@
   grid-template-columns: minmax(0, 1fr) clamp(76px, 26cqi, 98px) 32px;
   align-items: center;
   gap: 3px 7px;
-  padding: 8px;
+  padding: 7px 8px;
 }
 .sub-row + .sub-row { border-top: 1px solid var(--divider); }
 .stat-label { display: grid; gap: 2px; min-width: 0; }
@@ -156,3 +156,21 @@
   #custom-weapon footer { flex-wrap:wrap; padding:10px; }
   #custom-preview, #custom-warning { margin-inline:12px; }
 }
+
+#option-editor { gap: 14px; }
+#option-editor :is(h4, summary) { color: #dcedff; font-weight: 700; }
+#weapon-progression {
+  background: linear-gradient(110deg, #263d57, #1d3149); padding: 12px var(--inspector-inset);
+  margin: -16px calc(-1 * var(--inspector-inset)) 0; border-bottom: 1px solid var(--divider);
+}
+#weapon-progression h4 { color: var(--gold); }
+#engrave-hint { font-size: .78rem; }
+#option-editor .max-options { padding: 5px 8px; background: #25415b; color: var(--ice); }
+#option-editor .max-options:disabled { opacity: .65; background: #1d2b3d; color: var(--muted); }
+#option-editor .option-group { border: 1px solid #354c65; overflow: hidden; }
+.sub-row { background: #1b2b40; }
+.sub-row:focus-within { background: #274260; }
+.sub-row select { font-weight: 650; }
+.at-max .sub-range { color: var(--success); }
+#roll-count:not(:empty) { padding: 3px 6px; border-radius: 4px; background: #253e56; color: #b7e5ff; }
+#option-editor .inspector-actions { background: #111f31; }

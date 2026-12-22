@@ -91,7 +91,7 @@ export function equipmentOptions(reload, onAccess) {
     }
     for (let level=rule.low;level<=rule.high;level++) select.add(new Option(format(id,level),level));
     select.value = draft[id] ?? "";
-    const range = el("small","sub-range",format(id,rule.low) + " – " + format(id,rule.high));
+    const range = el("small","sub-range");
     range.id = select.id + "-range";
     select.setAttribute("aria-describedby", range.id);
     const lock = el("button","option-lock");
@@ -100,6 +100,9 @@ export function equipmentOptions(reload, onAccess) {
     const diff = el("small","sub-diff");
     function updateRow() {
       const isLocked = locked.has(id);
+      const maximum = draft[id] === rule.high && rule.high > rule.low;
+      row.classList.toggle("at-max", maximum);
+      range.textContent = format(id,rule.low) + " – " + format(id,rule.high) + (maximum ? " · Max" : "");
       const disabled = busy || !!item.unavailable;
       select.disabled = disabled || isLocked || (required && rule.low === rule.high && draft[id] != null);
       lock.disabled = disabled || draft[id] == null;

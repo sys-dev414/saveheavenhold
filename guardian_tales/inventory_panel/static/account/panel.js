@@ -235,6 +235,8 @@ function render(data) {
   $("name").value = data.name;
   $("tag").value = data.tag;
   $("saved-identity").textContent = data.name + "#" + data.tag;
+  $("player-name").textContent = $("saved-identity").textContent;
+  $("player-banner").hidden = false;
   appearance.render(data.appearance);
   controls.clear();
   $("wallet").replaceChildren(balanceColumns("Add"), ...data.wallet.map(item => balanceRow(item, false)));

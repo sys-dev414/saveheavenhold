@@ -1,5 +1,5 @@
 #owned-count { color:#cee2f0; font-variant-numeric:tabular-nums; }
-.upgrade-filter { display:flex; align-items:center; gap:6px; width:fit-content; margin:0 0 12px; color:#d1deeb; font-size:.85rem; }
+.upgrade-filter { display:flex; align-items:center; gap:6px; width:fit-content; margin:0; color:#d1deeb; font-size:.85rem; }
 .collection-bar { flex-wrap:wrap; padding-block:6px; }
 .item-info { padding:0 var(--inspector-inset) var(--inspector-inset); }
 #facts { margin-inline:calc(-1 * var(--inspector-inset)); }
@@ -115,7 +115,29 @@
 #hero-catalog footer { justify-content:flex-end; }
 .tile-level { padding:3px 5px; border-radius:3px; background:#20242ede; color:#fff; }
 .tile-name { color:#fff; text-shadow:0 1px 3px #151b25; }
-.tile-art img { --art-size:86%; }
+.tile-art img { --art-size:98%; }
+#tiles .tile { grid-template-rows: 1rem minmax(0,1fr) 1.75rem 1rem; }
+#tiles .tile-art { align-self: center; transform: translateY(-2px) scale(1.09); }
+#inspector .hero-art img { --art-size: 86%; }
+#owned-count { padding: 5px 10px; font-size: .86rem; background: #101b2fa3; border: 1px solid #4d6985; border-radius: 6px; }
+.roster-filters, #ranks { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.roster-filters { justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+#ranks button {
+  display: inline-flex; gap: 6px; align-items: center; padding: 5px 9px;
+  font-size: .82rem; font-weight: 650; color: var(--ink); border: 1px solid #435b75;
+  border-radius: 6px; background: var(--field);
+}
+#ranks button:hover { border-color: var(--ice); }
+#ranks button[aria-pressed=true] { border-color: var(--gold); background: #40382f; color: var(--gold); }
+#ranks small { color: #c2d4eb; font-size: .74rem; font-variant-numeric: tabular-nums; }
+.upgrade-filter input { accent-color: var(--gold); }
+@media (max-width: 834px) {
+  .rack .tools { flex-wrap: wrap; gap: 6px; }
+  .rack .tools .search { flex-basis: 100%; }
+  .rack .tools .sort { flex: 1 1 145px; min-width: 0; justify-content: space-between; }
+  .rack .tools select { min-width: 0; }
+  #ranks button { padding: 5px 7px; }
+}
 .tile-header .element-icon { width:17px; height:17px; margin-left:auto; }
 .tile-stars { display:grid; place-items:center; }
 .rank-stars { --star-width:28px; display:inline-flex; align-items:center; vertical-align:middle; line-height:1; }

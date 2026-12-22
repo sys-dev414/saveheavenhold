@@ -5,7 +5,7 @@ import { heroCatalog } from "/hero-add.js";
 const api = "/api/game/heroes";
 let heroes = [], selected = null, detail = null, page = 0, pageSize = 24;
 let generation = 0, applying = false, writable = false;
-let pendingReset = null;
+let pendingReset = null, rank = null;
 const recruits = heroCatalog(json, heroTile, id => load(id));
 
 async function json(url, body) {
@@ -120,12 +120,40 @@ function heroTile(h, pressed, idLabel = "Hero #") {
   return card;
 }
 
+function drawRanks(matches) {
+  const counts = new Map(heroes.filter(h => h.stars).map(h => [h.stars, 0]));
+  for (const hero of matches) if (hero.stars) counts.set(hero.stars, counts.get(hero.stars) + 1);
+  const available = [...counts.keys()].sort((a, b) => b - a);
+  if (!available.includes(rank)) rank = null;
+  const ranks = [null, ...available];
+  const bar = $("ranks");
+  if (bar.dataset.ranks !== ranks.join(",")) {
+    bar.dataset.ranks = ranks.join(",");
+    bar.replaceChildren(...ranks.map(value => {
+      const button = el("button", "", value ? value + "★" : "All");
+      button.type = "button";
+      button.append(el("small"));
+      button.onclick = () => { rank = value; page = 0; draw(); };
+      return button;
+    }));
+  }
+  ranks.forEach((value, index) => {
+    const button = bar.children[index];
+    const count = value ? counts.get(value) : matches.length;
+    button.setAttribute("aria-pressed", String(value === rank));
+    button.setAttribute("aria-label", (value ? value + " stars" : "All ranks") + " · " + count);
+    button.lastElementChild.textContent = count;
+  });
+}
+
 function draw(revealId = null) {
   const query = $("search").value.trim().toLowerCase();
   const element = $("element").value;
-  const items = heroes.filter(h => (!element || h.element === element)
+  const matches = heroes.filter(h => (!element || h.element === element)
     && (!$("upgradable").checked || h.upgradable)
     && [h.name, h.id, h.spec, h.form].some(v => String(v).toLowerCase().includes(query)));
+  drawRanks(matches);
+  const items = rank ? matches.filter(h => h.stars === rank) : matches;
   const sort = $("sort").value;
   items.sort((a, b) => (sort === "low" ? a.level - b.level : sort === "high" ? b.level - a.level : 0)
     || a.name.localeCompare(b.name) || a.id - b.id);
@@ -214,6 +242,7 @@ async function load(revealId = null) {
       $("element").value = "";
       $("search").value = "";
       $("upgradable").checked = false;
+      rank = null;
     }
     $("owned-count").hidden = false;
     $("owned-count").textContent = heroes.length + " owned";
