@@ -31,6 +31,7 @@ function preview(variant, dayNumber) {
   $("preview-day").textContent = (saved ? "" : "Preview · ") + "Season " + variant.season_id + " · Day " + dayNumber;
   $("preview-name").replaceChildren(elementIcon(element, state.hasElementIcons), slimeName(day));
   $("preview-weakness").textContent = weaknessName(day);
+  $("preview-weakness").dataset.effect = day.weak_point;
   $("encounter-preview").hidden = false;
 }
 
@@ -53,7 +54,8 @@ function renderDays(variant, chosenDay) {
     card.querySelector(".saved-marker").textContent = state.automatic ? "Auto" : "Saved";
     card.querySelector(".saved-marker").hidden = !(state.active?.variant === variant.id && state.active.day === index + 1);
     card.querySelector("strong").textContent = slimeName(day);
-    card.querySelector("small").textContent = "Weak to " + weaknessName(day);
+    card.querySelector(".weakness b").textContent = weaknessName(day);
+    card.querySelector(".weakness").dataset.effect = day.weak_point;
     label.append(radio, card);
     $("days").append(label);
   });

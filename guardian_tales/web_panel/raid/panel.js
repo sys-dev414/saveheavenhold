@@ -68,7 +68,7 @@ function inspect(index, bosses = draftBosses()) {
   selectedEncounter = index;
   const slot = bosses[index];
   $("encounter-detail").hidden = false;
-  $("encounter-detail").dataset.element = slot.element || "";
+  document.querySelector(".raid-banner").dataset.element = slot.element || "";
   $("encounter-meta").textContent = "Encounter " + slotNumber(index);
   $("encounter-name").textContent = bossName(slot);
   showPortrait($("encounter-art"), slot.boss);
@@ -158,6 +158,14 @@ function display(state) {
   const active = data.active;
   $("active-season").textContent = "Season " + active.id + " · " + (data.custom ? "Custom lineup" : "Original season");
   $("active-hp").textContent = number.format(active.hpPerBar);
+  $("lineup-art").replaceChildren(...active.bosses.map(slot => {
+    const portrait = document.createElement("img");
+    portrait.className = "boss-portrait";
+    portrait.alt = "";
+    portrait.hidden = true;
+    showPortrait(portrait, slot.boss);
+    return portrait;
+  }));
   $("active-bosses").replaceChildren(...active.bosses.map((slot, index) => {
     const item = document.createElement("li");
     const name = document.createElement("strong");

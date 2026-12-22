@@ -149,7 +149,9 @@ With matching DKA data and no saved rotation, the game follows the original sche
 
 **DKA personal best.** Practice keeps your highest damage, the corresponding score and the team you used. You can try another team, restart the game or reapply the same selection without losing your record. Applying a different rotation or slime starts a new record, even if you switch back later. Previewing a day leaves the record intact.
 
-Click a Raid map marker or encounter card to inspect the boss and element. Choose an original season, or configure four pairs and HP per bar in **Custom lineup**. Expand **Active lineup** to compare the draft and saved rotation. In DKA, choose a variant and day to preview the slime and its weakness. The Space-element opponent is displayed as **Void Slime**. Apply the selection and fully reopen the game.
+**Raid.** Click a map marker or encounter card to inspect the boss and element. If the map artwork is unavailable, the panel shows the same four markers on a diagram. Choose an original season, or configure four pairs and HP per bar in **Custom lineup**. The portraits in **Active lineup** show the current bosses while you edit. Expand it to compare elements and HP. After applying a rotation, fully close and reopen the game.
+
+**DKA preview.** Choose a variant and day to preview the slime and its weakness. The gold border follows the preview. **Saved** or **Auto** marks the active day when its variant is visible. The Space-element opponent is displayed as **Void Slime**.
 
 ```powershell
 .\.venv\Scripts\python.exe -m guardian_tales raid-season list --reference-dir local/client-data/reference

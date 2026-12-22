@@ -1,4 +1,4 @@
-<main class="raid-page">
+<main class="raid-page rotation-page">
   <section class="banner raid-banner" aria-labelledby="page-title">
     <div class="banner-copy">
       <p id="season-status" class="season-status">Loading lineup…</p>
@@ -15,6 +15,11 @@
     <div class="map-stage">
       <div class="battlefield" role="group" aria-label="Choose an encounter on the raid map">
         <img id="map" alt="" hidden>
+        <svg class="raid-route" aria-hidden="true" viewBox="0 0 480 200" preserveAspectRatio="none">
+          <path class="route-outline" d="M12 123 217 20 468 86 244 189Z"/>
+          <path class="route-line" d="M65 124 211 81 396 95 241 166Z"/>
+          <path class="route-cross" d="M210 80 241 166M65 124 396 95"/>
+        </svg>
         <div id="map-pins"></div>
       </div>
     </div>
@@ -25,7 +30,7 @@
       <fieldset id="controls" disabled>
         <legend class="sr">Raid rotation settings</legend>
         <header class="rotation-heading">
-          <h2 id="editor-title"><span class="section-icon sliders" aria-hidden="true"></span>Rotation editor</h2>
+          <h2 id="editor-title">Rotation editor</h2>
           <div class="mode">
             <label><input type="radio" name="mode" value="stock" checked><span>Original season</span></label>
             <label><input type="radio" name="mode" value="custom"><span>Custom lineup</span></label>
@@ -53,7 +58,10 @@
 
   <section class="surface saved" aria-label="Saved rotation">
     <details id="saved-lineup">
-      <summary><span>Active lineup</span><span id="active-season">Loading…</span></summary>
+      <summary>
+        <span>Active lineup</span><span id="active-season">Loading…</span>
+        <span id="lineup-art" aria-hidden="true"></span>
+      </summary>
       <ol id="active-bosses" aria-label="Active bosses"></ol>
       <p class="saved-hp">Round 1 · HP per bar <strong id="active-hp">—</strong></p>
     </details>

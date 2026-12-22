@@ -35,7 +35,7 @@ main { padding-block: 18px 32px; }
     repeating-linear-gradient(-54deg, transparent 0 34px, #9ec3ff0a 35px, transparent 36px 71px),
     linear-gradient(106deg, #2e5169, #24364e 52%, #152338);
 }
-.banner::after { content: ""; position: absolute; left: 0; bottom: 0; width: clamp(80px, 15%, 180px); height: 3px; background: linear-gradient(90deg, var(--gold) 70%, transparent 70% 75%, var(--gold) 75% 84%, transparent 84% 90%, var(--gold) 90% 94%, transparent 94%); }
+.banner::after { --accent: var(--gold); content: ""; position: absolute; left: 0; bottom: 0; width: clamp(80px, 15%, 180px); height: 3px; background: linear-gradient(90deg, var(--accent) 70%, transparent 70% 75%, var(--accent) 75% 84%, transparent 84% 90%, var(--accent) 90% 94%, transparent 94%); }
 .banner-copy { position: relative; z-index: 1; min-width: 0; }
 .season-status {
   display: inline-flex; align-items: center; gap: 9px; color: #ffda8c;
@@ -116,4 +116,44 @@ fieldset:disabled { opacity: .66; }
   main { padding-top: 12px; }
   .banner { min-height: 86px; padding: 12px 14px; gap: 10px; }
   .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "collection" "inspector"; margin-top: 12px; gap: 12px; }
+}
+
+/* Matched rotation editors for Guild Raid and Dungeon Kingdom Arena. */
+.rotation-page { width: min(1340px, 96%); }
+.rotation-page .banner { --banner-inset: clamp(20px, 2.4vw, 36px); }
+.rotation-page h1 em { color: var(--gold); }
+.rotation-page .banner::after { --accent: var(--tone); }
+.rotation-page .rotation { margin-top: 14px; }
+.rotation-page #editor { padding: 0; }
+.rotation-page .rotation-heading {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px 18px; padding: 10px var(--inset); background: var(--heading); border-bottom: 1px solid var(--line);
+}
+.rotation-page .rotation-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 1.06rem; }
+.rotation-page .rotation-heading h2::before { content: ""; width: 3px; height: 1em; background: var(--gold); border-radius: 2px; }
+.rotation-page :is(.rotation-footer, .actions) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0;
+  padding: 12px var(--inset); background: #152232; border-top: 1px solid var(--line);
+}
+.rotation-page :is(.actions, .rotation-actions) > span { color: var(--muted); font-size: .82rem; }
+.rotation-page :is(.day-card, .encounter-card) {
+  --halo: color-mix(in srgb, var(--tone) 20%, transparent);
+  --rim: color-mix(in srgb, var(--tone) 32%, #283952);
+  border: 1px solid var(--rim); border-radius: 7px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, var(--halo), transparent 68%),
+    linear-gradient(165deg, #263853, #152236 85%);
+}
+.rotation-page :is(.encounter-card:has([aria-pressed="true"]), input:checked + .day-card) {
+  --halo: color-mix(in srgb, var(--tone) 32%, transparent);
+  border-color: var(--gold); box-shadow: inset 0 -3px var(--gold), 0 2px 8px #0c14264d;
+}
+.rotation-page :is(.day-art, .card-art)::before {
+  content: ""; position: absolute; z-index: -1; inset: auto 5% 1%; height: 15%; border-radius: 50%;
+  background: radial-gradient(ellipse, #0b1525 20%, var(--halo) 72%);
+  border: 1px solid color-mix(in srgb, var(--tone) 46%, transparent); box-shadow: 0 0 12px var(--halo);
+}
+@media (max-width: 620px) {
+  .rotation-page .banner { --banner-inset: 16px; }
+  .rotation-page #apply { padding-inline: 12px; flex: none; }
+  .rotation-page :is(.rotation-actions, .actions) > span { flex: 1; }
 }
