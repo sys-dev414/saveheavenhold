@@ -349,7 +349,7 @@ class LocalServer:
 
 
 async def run(args):
-    from guardian_tales.inventory_panel.server import ensure_display_readers
+    from guardian_tales.inventory_panel.startup import ensure_display_readers
 
     server = LocalServer(
         args.data_dir,

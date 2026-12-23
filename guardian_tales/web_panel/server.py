@@ -6,11 +6,11 @@ import socket
 import sqlite3
 import uuid
 from http.server import ThreadingHTTPServer
-from threading import Lock, Thread
+from threading import Thread
 from urllib.parse import urlsplit
 
-from guardian_tales.inventory_panel.application import InventoryApplication
 from guardian_tales.inventory_panel.http import InventoryHandler
+from guardian_tales.inventory_panel.startup import InventoryProvider
 from guardian_tales.modes.orbital import orbital_boards
 from guardian_tales.modes.orbital.orbital import LAST_SELECTABLE_FLOOR
 from guardian_tales.panel_common.services import service_request
@@ -43,9 +43,7 @@ class WebPanel(ThreadingHTTPServer):
     ):
         self.references = references
         self.database = database.resolve() if database is not None else None
-        self._inventory = None
-        self._inventory_lock = Lock()
-        self.prepare_inventory = prepare_inventory
+        self._inventory_provider = InventoryProvider(self.database, references, prepare_inventory)
         self.restart = restart
         self.instance = uuid.uuid4().hex
         self.tetis = TetisEditor(references, database)
@@ -60,20 +58,10 @@ class WebPanel(ThreadingHTTPServer):
 
     @property
     def inventory(self):
-        with self._inventory_lock:
-            if self._inventory is None:
-                if self.database is None:
-                    raise ValueError("This dashboard has no working game save.")
-                if self.prepare_inventory is not None:
-                    self.prepare_inventory()
-                    self.prepare_inventory = None
-                self._inventory = InventoryApplication(self.database, self.references)
-            return self._inventory
+        return self._inventory_provider.get()
 
     def close_preview(self):
-        with self._inventory_lock:
-            if self._inventory is not None:
-                self._inventory.close_preview()
+        self._inventory_provider.close_preview()
 
     def server_close(self):
         self.closing = True

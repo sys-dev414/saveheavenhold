@@ -44,6 +44,11 @@ class InventoryApplication:
         self.database = database
         self._sandbox = None
         self._sandbox_guard = Lock()
+        self._load_catalog_and_editors(database, references)
+        self._register_routes(database)
+
+    def _load_catalog_and_editors(self, database, references):
+        # Validate one snapshot and share its definitions across all editors.
         body = references.read_bytes("static_data_get.bin")
         tables = records(decode(body))[1]
         native_specs = {s["Id"]: s for s in item_definitions_from_tables(tables)}
@@ -83,6 +88,8 @@ class InventoryApplication:
             database, self.catalog, native_specs, self.equipment_grants, self.hidden_equipment
         )
         self.consumables = StackQuantityEditor(database, self.catalog, CONSUMABLES)
+
+    def _register_routes(self, database):
         self.listings = {
             "/api/inventory": self.preview_listing,
             "/api/game/account": self.account_editor.info,

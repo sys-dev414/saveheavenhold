@@ -17,7 +17,7 @@ from http.client import HTTPConnection
 from io import StringIO
 from pathlib import Path
 from threading import Barrier, Thread
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -31,7 +31,7 @@ from guardian_tales.heroes import experimental_static
 from guardian_tales.heroes.awakening_catalog import Node, Tree
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.inventory import custom_weapons
-from guardian_tales.inventory_panel import server
+from guardian_tales.inventory_panel import server, startup
 from guardian_tales.inventory_panel.application import InventoryApplication
 from guardian_tales.inventory_panel.equipment import english_inventory_names
 from guardian_tales.inventory_panel.equipment_ribbons import (
@@ -524,11 +524,60 @@ class InventoryStartupTests(unittest.TestCase):
                     ({42: title.decode()}, {31: "Basket Hero"}),
                 )
 
+    def test_dashboard_shares_one_inventory_across_concurrent_first_requests(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        refs = ReferenceData(root)
+        database = root / "server.sqlite3"
+        prepare = Mock()
+        build = self.enterContext(patch.object(startup, "InventoryApplication"))
+        panel = self.enterContext(WebPanel(refs, 0, database=database, prepare_inventory=prepare))
+        panel.close_preview()
+        prepare.assert_not_called()
+        build.assert_not_called()
+        ready = Barrier(4, timeout=10)
+
+        def get_inventory():
+            ready.wait()
+            return panel.inventory
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            requests = [pool.submit(get_inventory) for _ in range(4)]
+            for request in requests:
+                self.assertIs(request.result(), build.return_value)
+        prepare.assert_called_once_with()
+        build.assert_called_once_with(database.resolve(), refs)
+        panel.close_preview()
+        build.return_value.close_preview.assert_called_once_with()
+
+    def test_dashboard_retries_only_the_failed_inventory_startup_step(self):
+        refs = ReferenceData()
+        prepare = Mock(side_effect=[OSError("readers"), None])
+        app = Mock()
+        build = self.enterContext(
+            patch.object(startup, "InventoryApplication", side_effect=[ValueError("catalog"), app])
+        )
+        provider = startup.InventoryProvider(Path("example.db"), refs, prepare)
+        with self.assertRaisesRegex(OSError, "readers"):
+            provider.get()
+        build.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            provider.get()
+        self.assertIs(provider.get(), app)
+        self.assertEqual(prepare.call_count, 2)
+        self.assertEqual(build.call_count, 2)
+
+    def test_unconfigured_dashboard_never_attempts_inventory_setup(self):
+        prepare = Mock()
+        with WebPanel(ReferenceData(), 0, prepare_inventory=prepare) as panel:
+            with self.assertRaisesRegex(ValueError, "no working game save"):
+                _ = panel.inventory
+        prepare.assert_not_called()
+
     def test_first_launch_installs_panel_art_and_next_launch_skips_pip(self):
         with (Path(__file__).resolve().parents[2] / "pyproject.toml").open("rb") as config:
             requirements = tomllib.load(config)["project"]["optional-dependencies"]["panel-art"]
         with (
-            patch.object(server, "display_readers_available", side_effect=[False, True, True]),
+            patch.object(startup, "display_readers_available", side_effect=[False, True, True]),
             patch.object(subprocess, "run") as install,
             redirect_stderr(StringIO()),
         ):
@@ -543,7 +592,7 @@ class InventoryStartupTests(unittest.TestCase):
     def test_failed_install_still_serves_panel_and_explains_retry(self):
         with (
             tempfile.TemporaryDirectory() as directory,
-            patch.object(server, "display_readers_available", return_value=False),
+            patch.object(startup, "display_readers_available", return_value=False),
             patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "pip")),
             patch.object(server, "InventoryServer") as panel,
             redirect_stdout(StringIO()),
