@@ -53,6 +53,7 @@ from guardian_tales.campaigns.campaign_complete import campaign_test_enabled
 from guardian_tales.campaigns.story_quests import ROUTES as STORY_QUEST_ROUTES
 from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
+from guardian_tales.content.static_cache import selected_static_seed
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.heroes import (
     equipment_repair,
@@ -133,7 +134,6 @@ from guardian_tales.modes.guild.punchking_static import (
     bootstrap_override as punchking_bootstrap_override,
 )
 from guardian_tales.modes.guild.raid_static import bootstrap_override as raid_bootstrap_override
-from guardian_tales.modes.guild.raid_static import selected_static_seed
 from guardian_tales.modes.kamazone import (
     kamazone,
     kamazone_economy,

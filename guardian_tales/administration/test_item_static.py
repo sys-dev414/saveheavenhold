@@ -6,9 +6,9 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.content.static_tables import compress, decode, digest, records
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory import custom_weapons
-from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 
 PIN_ID = 9110633
 PIN_NAME = "aprilfool_2025_accessory_legend"

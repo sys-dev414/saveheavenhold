@@ -6,9 +6,9 @@ import json
 from functools import cached_property
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.settlement.mastery import (
     MASTERY_POINTS,
     class_limits,

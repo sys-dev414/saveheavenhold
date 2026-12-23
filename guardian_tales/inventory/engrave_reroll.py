@@ -8,10 +8,10 @@ from functools import lru_cache
 from secrets import randbelow
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory.currencies import GOLD
-from guardian_tales.modes.guild.raid_static import source_tables
 
 from .item_sell import remove_owned_items
 from .jewel_upgrade import owned_inventory, target_row

@@ -82,3 +82,23 @@ class ModuleLayoutTests(unittest.TestCase):
         self.assertTrue(integer(2**31 - 1))
         self.assertTrue(integer(-1, 3, -1))
         self.assertFalse(integer(1, maximum=3, minimum=2))
+
+    def test_legacy_static_helpers_share_the_same_cache_and_writers(self):
+        from guardian_tales.content import static_cache, static_tables
+        from guardian_tales.core import atomic
+        from guardian_tales.modes.guild import punchking_static, raid_static
+
+        for name in (
+            "compress",
+            "decode",
+            "digest",
+            "record_bytes",
+            "records",
+            "source_tables",
+            "MAX_STATIC",
+        ):
+            self.assertIs(getattr(raid_static, name), getattr(static_tables, name))
+        self.assertIs(raid_static.selected_static_seed, static_cache.selected_static_seed)
+        self.assertIs(raid_static.atomic_replace, atomic.atomic_replace)
+        self.assertIs(punchking_static.atomic_replace, atomic.atomic_replace)
+        self.assertIs(punchking_static.atomic_write, atomic.atomic_write)

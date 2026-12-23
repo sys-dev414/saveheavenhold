@@ -6,10 +6,10 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import preserved_read
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 
 from .guild_menu import saved_member
-from .raid_static import source_tables
 
 CREATE = "/guild/request-item"
 LIST = "/guild/list-item-request"

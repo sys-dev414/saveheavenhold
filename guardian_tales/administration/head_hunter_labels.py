@@ -10,8 +10,8 @@ from functools import lru_cache
 from guardian_tales.content.dump_codec import cipher, decode_resource
 from guardian_tales.content.native_rows import ENTRY, HEADER, binary_rows
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_tables import compress
 from guardian_tales.modes.guild.raid_custom import binary_name_hash
-from guardian_tales.modes.guild.raid_static import compress
 
 WEAPON_KEY = "demon_slayer_hh_trial_leader_skill"
 TITLE = "Sovereign of Eternal Slaughter"

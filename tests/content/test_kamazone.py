@@ -356,7 +356,7 @@ class KamazoneTests(unittest.TestCase):
         self.cli("select", "--season-id", "41")
         before = {p.name: p.read_bytes() for p in self.root.iterdir()}
         with patch(
-            "guardian_tales.modes.guild.punchking_static.atomic_replace",
+            "guardian_tales.core.atomic.atomic_replace",
             side_effect=OSError("synthetic failure"),
         ):
             self.reject("select", "--season-id", "42")
@@ -496,7 +496,7 @@ class KamazonePreviewTests(unittest.TestCase):
         before = list(self.db.iterdump()), self.db.total_changes
         files = {p.name: p.read_bytes() for p in self.fixture.root.iterdir()}
         kamazone.source_tables.cache_clear()
-        with patch("guardian_tales.modes.guild.raid_static.decode", wraps=decode) as decoding:
+        with patch("guardian_tales.content.static_tables.decode", wraps=decode) as decoding:
             first = self.call()
             original = copy.deepcopy(first)
             first["UserKamazonLand"]["Nodes"].append({"Id": 999})

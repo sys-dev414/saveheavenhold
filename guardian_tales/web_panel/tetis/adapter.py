@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import closing
 from functools import cached_property
 
-from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.modes.tetis import tetis_progress
 
 from ...panel_common.labels import english_labels

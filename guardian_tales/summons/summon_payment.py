@@ -5,9 +5,9 @@ import json
 from datetime import datetime, timezone
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import decode, records
 
 CHARACTER_ROUTE = "/summon/character"
 WEAPON_ROUTE = "/summon/weapon"

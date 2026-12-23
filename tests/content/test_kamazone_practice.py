@@ -330,7 +330,7 @@ class KamazonePracticeTests(unittest.TestCase):
         self.save({"42": 1}, 705)
         before, config = list(self.db.iterdump()), self.allocation.read_bytes()
         with patch(
-            "guardian_tales.modes.guild.punchking_static.atomic_replace",
+            "guardian_tales.core.atomic.atomic_replace",
             side_effect=OSError("synthetic failure"),
         ):
             with self.assertRaises(PacketError):

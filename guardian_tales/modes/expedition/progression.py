@@ -7,9 +7,9 @@ import random
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.challenges import allocate_reward_item, grant_reward
 
 OPEN = "/expedition/open-stage"

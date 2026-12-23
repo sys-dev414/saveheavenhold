@@ -201,7 +201,9 @@ def select_season(
 
 
 def publish_selection(references, season, lineup, hp_per_bar, previous):
-    from .raid_static import atomic_replace, prepare
+    from guardian_tales.core.atomic import atomic_replace
+
+    from .raid_static import prepare
 
     manifest = prepare(
         references,

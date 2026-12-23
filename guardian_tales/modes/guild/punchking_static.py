@@ -3,45 +3,22 @@
 
 import hashlib
 import json
-import os
-import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime
 
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
+from guardian_tales.core.atomic import atomic_replace as atomic_replace
+from guardian_tales.core.atomic import atomic_write
 from guardian_tales.runtime.packet_reader import MAX_PACKET
 from guardian_tales.runtime.state_lock import StateLock
 
 from .guild_raid import SELECTION_LOCK
 from .guild_raid import load_selection as raid_selection
 from .punchking import CATALOG, SELECTION, integer, load_catalog, utc_now, window
-from .raid_static import (
-    MANIFEST_KEYS,
-    atomic_replace,
-    compress,
-    decode,
-    digest,
-    records,
-    source_tables,
-    validate_manifest,
-)
+from .raid_static import MANIFEST_KEYS, validate_manifest
 from .raid_static import bootstrap_override as raid_override
-
-
-def atomic_write(path, data):
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".dka-", delete=False) as stream:
-            temporary = stream.name
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        atomic_replace(temporary, path)
-        temporary = None
-    finally:
-        if temporary is not None:
-            os.unlink(temporary)
 
 
 def raid_digest(references):

@@ -99,3 +99,22 @@ def prepare_static(references, transform, source, *args, **kwargs):
     if cache is None:
         return transform(source, *args, **kwargs)
     return cache.prepare(transform, source, *args, **kwargs)
+
+
+def selected_static_seed(references, filename, request, parent, selection, prepare):
+    """Serve matching get/check responses for a revisioned local selection."""
+    if filename in ("static_data_check.bin", "static_data_get.bin"):
+        value, revision = selection(references)
+        if revision:
+            source = parent(references, "static_data_get.bin", request)
+            body, checksum = prepare_static(references, prepare, source, value, revision)
+            if filename == "static_data_get.bin":
+                return body
+            return json.dumps(
+                {
+                    "UpToDate": isinstance(request, dict) and request.get("Checksum") == checksum,
+                    "Checksum": checksum,
+                    "QuitGameWhenStaticDataUpdateNeeded": False,
+                }
+            ).encode()
+    return parent(references, filename, request)

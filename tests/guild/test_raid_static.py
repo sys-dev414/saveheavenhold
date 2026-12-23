@@ -78,7 +78,7 @@ class RaidStaticTests(unittest.TestCase):
     def test_stock_readers_share_only_verified_immutable_tables_for_identical_bytes(self):
         source_tables.cache_clear()
         self.addCleanup(source_tables.cache_clear)
-        with patch("guardian_tales.modes.guild.raid_static.decode", wraps=decode) as unpack:
+        with patch("guardian_tales.content.static_tables.decode", wraps=decode) as unpack:
             tables = source_tables(self.original)
             self.assertIs(tables, source_tables(self.source.read_bytes()))
             unpack.assert_called_once()
@@ -115,10 +115,8 @@ class RaidStaticTests(unittest.TestCase):
             return original_replace(source, destination)
 
         with (
-            patch(
-                "guardian_tales.modes.guild.raid_static.os.replace", side_effect=temporarily_locked
-            ),
-            patch("guardian_tales.modes.guild.raid_static.time.sleep"),
+            patch("guardian_tales.core.atomic.os.replace", side_effect=temporarily_locked),
+            patch("guardian_tales.core.atomic.time.sleep"),
         ):
             atomic_replace(staged, target)
         self.assertEqual(len(attempts), 3)
@@ -133,10 +131,8 @@ class RaidStaticTests(unittest.TestCase):
             error = PermissionError("synthetic filesystem refusal")
             error.winerror = winerror
             with (
-                patch(
-                    "guardian_tales.modes.guild.raid_static.os.replace", side_effect=error
-                ) as replace,
-                patch("guardian_tales.modes.guild.raid_static.time.sleep"),
+                patch("guardian_tales.core.atomic.os.replace", side_effect=error) as replace,
+                patch("guardian_tales.core.atomic.time.sleep"),
             ):
                 with self.assertRaises(PermissionError):
                     atomic_replace(staged, target)
@@ -469,7 +465,7 @@ class RaidStaticTests(unittest.TestCase):
     def test_static_native_decoder_obeys_the_same_validation_and_legacy_fallback(self):
         codec = Mock(LZ4BlockError=ValueError)
         literal = compress(b"plain")
-        with patch("guardian_tales.modes.guild.raid_static.native_lz4", codec):
+        with patch("guardian_tales.content.static_tables.native_lz4", codec):
             codec.decompress.return_value = b"plain"
             self.assertEqual(decode(literal), b"plain")
             codec.decompress.assert_called_once_with(literal[:-4], uncompressed_size=5)
@@ -486,7 +482,7 @@ class RaidStaticTests(unittest.TestCase):
             # A distance-one match at EOF is accepted by the original reader.
             legacy = b"\x10a\x01\x00" + struct.pack("<I", 5)
             self.assertEqual(decode(legacy), b"aaaaa")
-        with patch("guardian_tales.modes.guild.raid_static.native_lz4", None):
+        with patch("guardian_tales.content.static_tables.native_lz4", None):
             self.assertEqual(decode(legacy), b"aaaaa")
             self.assertEqual(decode(literal), b"plain")
 
@@ -503,7 +499,7 @@ class RaidStaticTests(unittest.TestCase):
         self.assertIsNotNone(bootstrap_override(self.ref, "static_data_get.bin", {}))
         selected = (self.root / SELECTION).read_bytes()
         with patch(
-            "guardian_tales.modes.guild.raid_static.os.replace",
+            "guardian_tales.core.atomic.os.replace",
             side_effect=OSError("synthetic failure"),
         ):
             with self.assertRaises(OSError):

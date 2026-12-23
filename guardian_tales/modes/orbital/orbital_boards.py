@@ -6,8 +6,8 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.panel_common.labels import english_labels
 from guardian_tales.runtime.state_lock import StateLock
 

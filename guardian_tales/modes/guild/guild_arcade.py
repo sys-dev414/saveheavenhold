@@ -5,9 +5,9 @@ import json
 import math
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.guild_menu import saved_member
-from guardian_tales.modes.guild.raid_static import source_tables
 
 ENTER = "/guild-arcade/enter"
 START = "/guild-arcade/start-stage"

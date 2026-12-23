@@ -6,8 +6,8 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.native_rows import binary_rows, pack_rows
+from guardian_tales.content.static_tables import digest, record_bytes, source_tables
 from guardian_tales.modes import tower_catalog
-from guardian_tales.modes.guild.raid_static import digest, record_bytes, source_tables
 from guardian_tales.modes.solo_dungeons import region
 
 STAGE = 202010040

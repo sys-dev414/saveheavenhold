@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.modes import single_raid_challenge as scored
 from guardian_tales.modes.guild.guild_raid import party_damage_total
-from guardian_tales.modes.guild.raid_static import source_tables
 
 ENTRY = "/single-raid/enter"
 RANKINGS = "/single-raid/get-rankings"

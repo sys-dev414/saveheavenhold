@@ -7,7 +7,7 @@ from functools import partial
 from threading import Lock
 
 from guardian_tales.administration.test_item_static import item_definitions_from_tables
-from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.content.static_tables import decode, records
 
 from .account_details import AccountEditor
 from .cards import CardInventory

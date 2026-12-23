@@ -6,7 +6,7 @@ import json
 import struct
 from datetime import datetime
 
-from guardian_tales.modes.guild.raid_static import compress, decode
+from guardian_tales.content.static_tables import compress, decode
 
 HEADER = struct.Struct("<4sIII")
 ENTRY = struct.Struct("<IQHH")

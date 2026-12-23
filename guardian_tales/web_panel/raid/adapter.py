@@ -5,7 +5,8 @@ import hashlib
 import json
 from functools import lru_cache
 
-from guardian_tales.modes.guild import guild_raid, raid_custom, raid_static
+from guardian_tales.content import static_tables
+from guardian_tales.modes.guild import guild_raid, raid_custom
 
 from ..artwork import BOSSES, UI
 
@@ -17,9 +18,9 @@ ELEMENT_NAMES = {values[0]: name for name, values in raid_custom.ELEMENTS.items(
 def encounter_art_and_elements(body, *, custom=False):
     # A custom lineup has its own verified tables; keep the shared stock catalog available.
     tables = (
-        raid_static.records(raid_static.decode(body))[1]
+        static_tables.records(static_tables.decode(body))[1]
         if custom
-        else raid_static.source_tables(body)
+        else static_tables.source_tables(body)
     )
     raid = json.loads(tables["guildraid2"][1])
     monsters = json.loads(tables["monsters"][1]) if "monsters" in tables else []

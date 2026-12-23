@@ -6,11 +6,11 @@ from datetime import datetime, time, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts import my_room
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.core.validation import integer
 from guardian_tales.modes import multiplayer_rosters, solo_dungeons
 from guardian_tales.modes.expedition.coop_practice import PUSH, RESULTS
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.runtime.protocol import Packet
 from guardian_tales.teams.presets import current_group, validate_members
 

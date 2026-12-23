@@ -5,11 +5,11 @@ import json
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.teams.presets import owned_party_preset
 
 from . import guild_war, guild_war_static
-from .raid_static import source_tables
 
 PREFIX = "/guild-war/"
 START, END, MARK, GIVE_UP, OFFENSE, DEFENSE, MEMBER, CLAIM = (

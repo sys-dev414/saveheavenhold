@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.content.reference import TEMPLATES, compressed_empty_list
-from guardian_tales.modes.guild.raid_static import compress
+from guardian_tales.content.static_tables import compress
 from guardian_tales.runtime.protocol import Packet
 from guardian_tales.summons.summon_pickup import active_pickup
 from guardian_tales.summons.summon_selection import load_selection_catalog

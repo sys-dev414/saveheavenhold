@@ -9,11 +9,11 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.inventory.currencies import GOLD, SOUL_POINTS
-from guardian_tales.modes.guild.raid_static import source_tables
 
 from . import farm_state, legacy_heavenhold
 from .village_tickets import INN_TICKET, notice

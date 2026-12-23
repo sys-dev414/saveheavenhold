@@ -3,7 +3,7 @@
 
 import json
 
-from guardian_tales.modes.guild.raid_static import source_tables
+from guardian_tales.content.static_tables import source_tables
 
 MARK = "/coop-expedition/mark-narrative"
 

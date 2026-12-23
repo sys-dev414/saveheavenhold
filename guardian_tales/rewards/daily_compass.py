@@ -8,12 +8,12 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes import knight_training
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.guild.punchking_season import timestamp
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.imported_hero_knowledge import opened_nodes
 
 READ = "/mission/get-user-mission"

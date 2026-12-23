@@ -10,16 +10,9 @@ from pathlib import Path
 from threading import Lock
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import (
-    LOCAL_FROM,
-    LOCAL_TO,
-    compress,
-    decode,
-    digest,
-    records,
-    source_tables,
-)
+from guardian_tales.modes.guild.raid_static import LOCAL_FROM, LOCAL_TO
 from guardian_tales.runtime.packet_reader import MAX_PACKET
 
 SETTINGS = "lobby_notice.json"
@@ -87,7 +80,7 @@ def selection(references, db=None):
     enabled, generation, mode = configured or DEFAULT_SETTINGS
     if mode == "image" and not (references.directory / REPORTS).exists():
         return enabled, generation
-    from guardian_tales.modes.guild.punchking_static import atomic_write
+    from guardian_tales.core.atomic import atomic_write
 
     from .lobby_settings import report
 

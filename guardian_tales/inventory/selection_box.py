@@ -5,12 +5,12 @@ import json
 from functools import lru_cache
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory_panel.equipment_grants import equipment_space_available
 from guardian_tales.inventory_panel.equipment_options import roll_new_options, rules_for
 from guardian_tales.inventory_panel.stack_quantities import HAMMERS
-from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.rewards.challenges import allocate_reward_item
 
 ROUTE = "/item/use-selection-box"

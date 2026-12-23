@@ -10,13 +10,9 @@ from functools import lru_cache
 
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.content.stage_levels import pack_stage_levels
+from guardian_tales.content.static_tables import decode, records, source_tables
+from guardian_tales.core.atomic import atomic_replace
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import (
-    atomic_replace,
-    decode,
-    records,
-    source_tables,
-)
 from guardian_tales.runtime.state_lock import StateLock
 
 from . import expedition

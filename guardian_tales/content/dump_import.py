@@ -9,7 +9,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
+from guardian_tales.content.static_tables import compress, decode, digest, records
 
 from . import dump_codec, dump_maps
 from .content_pack import (

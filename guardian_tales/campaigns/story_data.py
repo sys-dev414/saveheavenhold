@@ -4,7 +4,7 @@
 import json
 from functools import lru_cache
 
-from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.content.static_tables import decode, records
 
 
 def load(references):

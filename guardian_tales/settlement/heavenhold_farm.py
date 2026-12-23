@@ -227,7 +227,7 @@ def handle(account, route, body, operation_id):
         # Older minimal reference packs still support the empty Expedition farm read.
         rules = None
         if (account.references.directory / "static_data_get.bin").is_file():
-            from guardian_tales.modes.guild.raid_static import source_tables
+            from guardian_tales.content.static_tables import source_tables
 
             source = account.references.read_bytes("static_data_get.bin")
             if "heavenholddata" in source_tables(source):

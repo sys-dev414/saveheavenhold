@@ -5,8 +5,8 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.dump_catalogs import festival_shop_catalog
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.inventory.items import inventory_item
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.passes import FIRST_FESTIVAL_SEASON
 
 

@@ -8,7 +8,7 @@ from io import BytesIO
 from threading import Lock
 
 from guardian_tales.content.reference import ReferenceData
-from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.modes.orbital.orbital import LAST_SELECTABLE_FLOOR
 from guardian_tales.modes.orbital.orbital_levels import floor_data
 from guardian_tales.panel_common.art_cache import cached_art

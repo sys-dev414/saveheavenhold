@@ -9,13 +9,13 @@ from functools import lru_cache
 from itertools import accumulate
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.kamazone.kamazone_economy import deliver
 from guardian_tales.teams.presets import DKA_PRESET_COUNT, owned_party_preset
 
 from . import punchking as arena
 from .guild_menu import own_guild
-from .raid_static import source_tables
 
 
 def timestamp(row, key):

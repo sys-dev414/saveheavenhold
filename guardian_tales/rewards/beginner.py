@@ -15,11 +15,11 @@ from guardian_tales.campaigns.campaign import (
 from guardian_tales.campaigns.story_data import load as native_story
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.inventory.items import inventory_item
-from guardian_tales.modes.guild.raid_static import source_tables
 
 from .challenge_progress import CONDITIONS, progress_value
 from .missions import BEGINNER_REWARDS, STAMINA_MISSION_SPEND

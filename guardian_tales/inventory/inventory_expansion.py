@@ -4,9 +4,9 @@
 import json
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
-from guardian_tales.modes.guild.raid_static import decode, records
 
 ROUTE = "/user/expand-inventory"
 

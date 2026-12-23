@@ -4,9 +4,9 @@
 import json
 
 from guardian_tales.accounts.snapshots import preserved_read
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.modes.expedition.expedition import enabled as expedition_enabled
-from guardian_tales.modes.guild.raid_static import source_tables
 
 GEAR_FIELDS = ("Weapon1", "Weapon2", "Accessory", "Orb1", "Orb2", "Merch", "Relic")
 SELECTION_FIELDS = {

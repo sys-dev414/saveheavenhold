@@ -7,8 +7,7 @@ import struct
 from itertools import count
 
 from guardian_tales.content.assets import ResourceLibrary
-
-from .raid_static import compress
+from guardian_tales.content.static_tables import compress
 
 BOSS_STAGES = {
     "altered mad panda mk-3": 810010021,

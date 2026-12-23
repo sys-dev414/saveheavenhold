@@ -8,9 +8,9 @@ from functools import lru_cache
 
 from guardian_tales.content.native_rows import binary_rows, pack_rows, same_definition
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.content.static_tables import compress, decode, digest, records
 from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_custom import binary_name_hash
-from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 
 SOURCE = 9060604
 VARIANT = 9060605
@@ -188,7 +188,7 @@ def prepare(body, encoded_spec):
     revision = max(r[2] for r in tables.values()) + 1
     if revision > 0x7FFFFFFF:
         raise ValueError("Head Hunter static revision overflow")
-    from guardian_tales.modes.guild.raid_static import record_bytes
+    from guardian_tales.content.static_tables import record_bytes
 
     for name, content in updates.items():
         at = tables[name][0]

@@ -5,164 +5,28 @@ import base64
 import hashlib
 import json
 import os
-import struct
 import tempfile
 import time
-from array import array
-from functools import lru_cache
-from types import MappingProxyType
 
-from guardian_tales.content.static_cache import prepare_static
-from guardian_tales.runtime.packet_reader import MAX_PACKET, lz4_block, read_lz4_sequences
+# Keep the original module API for existing callers.
+from guardian_tales.content.static_cache import selected_static_seed as selected_static_seed
+from guardian_tales.content.static_tables import MAX_STATIC as MAX_STATIC
+from guardian_tales.content.static_tables import (
+    compress,
+    decode,
+    digest,
+    records,
+)
+from guardian_tales.content.static_tables import native_lz4 as native_lz4
+from guardian_tales.content.static_tables import record_bytes as record_bytes
+from guardian_tales.content.static_tables import source_tables as source_tables
+from guardian_tales.core.atomic import atomic_replace
+from guardian_tales.runtime.packet_reader import MAX_PACKET
 
-try:
-    from lz4 import block as native_lz4
-except (ImportError, OSError):
-    native_lz4 = None
-
-MAX_STATIC = 64 * 1024 * 1024
 LOCAL_FROM = "2000-01-01T00:00:00+00:00"
 LOCAL_TO = "2099-12-24T23:59:59+00:00"
 LOCAL_REWARD_UNTIL = "2099-12-31T23:59:59+00:00"
 MANIFEST_KEYS = {"static_data_sha256", "static_data_checksum", "static_data_revision"}
-
-
-def atomic_replace(source, target):
-    """Keep atomic publication while tolerating brief Windows sharing locks."""
-    for attempt in range(6):
-        try:
-            return os.replace(source, target)
-        except PermissionError as error:
-            if getattr(error, "winerror", None) not in (32, 33) or attempt == 5:
-                raise
-            time.sleep(0.05 * (attempt + 1))
-
-
-def digest(data):
-    return base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
-
-
-def record_bytes(name, content):
-    return base64.b64decode(content, validate=True) if name.endswith("-bin") else content.encode()
-
-
-def selected_static_seed(references, filename, request, parent, selection, prepare):
-    """Serve matching get/check responses for a revisioned local selection."""
-    if filename in ("static_data_check.bin", "static_data_get.bin"):
-        value, revision = selection(references)
-        if revision:
-            source = parent(references, "static_data_get.bin", request)
-            body, checksum = prepare_static(references, prepare, source, value, revision)
-            if filename == "static_data_get.bin":
-                return body
-            return json.dumps(
-                {
-                    "UpToDate": isinstance(request, dict) and request.get("Checksum") == checksum,
-                    "Checksum": checksum,
-                    "QuitGameWhenStaticDataUpdateNeeded": False,
-                }
-            ).encode()
-    return parent(references, filename, request)
-
-
-def compress(data):
-    """Encode a bounded raw LZ4 block with a fixed-size match table."""
-    if not 0 < len(data) <= MAX_STATIC:
-        raise ValueError("Static table text exceeds its preparation limit")
-    out = bytearray()
-    positions = array("i", [-1]) * 65536
-    anchor = at = 0
-    end = len(data) - 5
-
-    def extra(length):
-        while length >= 255:
-            out.append(255)
-            length -= 255
-        out.append(length)
-
-    while at <= len(data) - 12:
-        word = struct.unpack_from("<I", data, at)[0]
-        key = ((word * 2654435761) & 0xFFFFFFFF) >> 16
-        previous = positions[key]
-        positions[key] = at
-        if (
-            previous < 0
-            or at - previous > 65535
-            or data[previous : previous + 4] != data[at : at + 4]
-        ):
-            at += 1
-            continue
-        length = 4
-        while (
-            at + length + 64 <= end
-            and data[previous + length : previous + length + 64]
-            == data[at + length : at + length + 64]
-        ):
-            length += 64
-        while at + length < end and data[previous + length] == data[at + length]:
-            length += 1
-        literals = at - anchor
-        out.append((min(literals, 15) << 4) | min(length - 4, 15))
-        if literals >= 15:
-            extra(literals - 15)
-        out.extend(data[anchor:at])
-        out.extend(struct.pack("<H", at - previous))
-        if length >= 19:
-            extra(length - 19)
-        at += length
-        anchor = at
-    literals = len(data) - anchor
-    out.append(min(literals, 15) << 4)
-    if literals >= 15:
-        extra(literals - 15)
-    out.extend(data[anchor:])
-    out.extend(struct.pack("<I", len(data)))
-    if len(out) > MAX_PACKET - 1024:
-        raise ValueError("Prepared static tables exceed the existing packet limit")
-    return bytes(out)
-
-
-def decode(body):
-    if not 5 <= len(body) <= MAX_PACKET:
-        raise ValueError("Invalid external static table body size")
-    expected = struct.unpack("<I", body[-4:])[0]
-    block = body[:-4]
-    if native_lz4 is not None:
-        # Preserve our bounds and match-offset rules before passing local data to liblz4.
-        read_lz4_sequences(block, expected, limit=MAX_STATIC)
-        try:
-            raw = native_lz4.decompress(block, uncompressed_size=expected)
-        except native_lz4.LZ4BlockError:
-            # Some supported legacy blocks end in a match instead of a literal run.
-            pass
-        else:
-            if len(raw) == expected:
-                return raw
-    return lz4_block(block, expected, limit=MAX_STATIC)
-
-
-def records(raw):
-    lines = raw.decode("utf-8").splitlines(keepends=True)
-    result = {}
-    for at in range(0, len(lines), 4):
-        if all(not line.strip() for line in lines[at:]):
-            break
-        if at + 3 >= len(lines):
-            raise ValueError("Incomplete static table record")
-        name, content, version, checksum = (s.rstrip("\r\n") for s in lines[at : at + 4])
-        if not name or name in result or digest(record_bytes(name, content)) != checksum:
-            raise ValueError("Invalid static table name or content checksum")
-        revision = int(version)
-        if not 0 <= revision <= 0x7FFFFFFF:
-            raise ValueError("Invalid static table revision")
-        result[name] = (at, content, revision)
-    return lines, result
-
-
-@lru_cache(maxsize=1)
-def source_tables(body):
-    """Share one verified, read-only stock catalog across mode readers."""
-    return MappingProxyType(records(decode(body))[1])
 
 
 def prepare(

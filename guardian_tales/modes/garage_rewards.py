@@ -6,7 +6,7 @@ import random
 from collections import Counter
 from functools import lru_cache
 
-from guardian_tales.modes.guild.raid_static import source_tables
+from guardian_tales.content.static_tables import source_tables
 
 RNG = random.SystemRandom()
 RANK = {"Gold": (1, 128), "Silver": (2, 64), "Bronze": (3, 32)}

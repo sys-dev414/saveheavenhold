@@ -24,6 +24,7 @@ from urllib.request import Request, urlopen
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
 from guardian_tales.administration import test_item_static
+from guardian_tales.content import static_tables
 from guardian_tales.content.native_rows import binary_rows, pack_rows
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.heroes import experimental_static
@@ -38,7 +39,6 @@ from guardian_tales.inventory_panel.equipment_ribbons import (
     equipment_ribbons,
 )
 from guardian_tales.inventory_panel.server import InventoryServer
-from guardian_tales.modes.guild import raid_static
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.panel_common import labels as panel_labels
 from guardian_tales.panel_common.art_cache import cached_art
@@ -434,7 +434,9 @@ class InventoryStartupTests(unittest.TestCase):
     def test_startup_verifies_the_source_item_table_once_for_display_and_grants(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         database = prepare_inventory(root)
-        with patch.object(raid_static, "record_bytes", wraps=raid_static.record_bytes) as verify:
+        with patch.object(
+            static_tables, "record_bytes", wraps=static_tables.record_bytes
+        ) as verify:
             application = InventoryApplication(database, ReferenceData(root))
         self.assertEqual(sum(call.args[0] == "items" for call in verify.call_args_list), 1)
         self.assertIn(57, application.catalog.specs)
@@ -1508,7 +1510,7 @@ class InventoryPanelTests(unittest.TestCase):
                 ),
                 ("__checksum__", "stock"),
             ):
-                lines.extend([name, value, "1", digest(raid_static.record_bytes(name, value))])
+                lines.extend([name, value, "1", digest(static_tables.record_bytes(name, value))])
             return compress(("\n".join(lines) + "\n").encode())
 
         self.assertFalse(experimental_static.raid_forms(source(ai="other")))
@@ -1545,7 +1547,7 @@ class InventoryPanelTests(unittest.TestCase):
             },
         )
         result, _ = experimental_static.prepare(body, (9501,), 1)
-        tables = raid_static.records(raid_static.decode(result))[1]
+        tables = static_tables.records(static_tables.decode(result))[1]
         heroes = json.loads(tables["heroes"][1])
         self.assertEqual(heroes, [portrait, editor.specs[9501]])
         self.assertEqual(binary_rows(tables["heroes-bin"][1])[-1][:2], (9501, 123))
@@ -1608,9 +1610,9 @@ class InventoryPanelTests(unittest.TestCase):
             ),
             ("__checksum__", "stock"),
         ):
-            lines.extend([name, value, "1", digest(raid_static.record_bytes(name, value))])
+            lines.extend([name, value, "1", digest(static_tables.record_bytes(name, value))])
         source = compress(("\n".join(lines) + "\n").encode())
-        tables = raid_static.records(raid_static.decode(source))[1]
+        tables = static_tables.records(static_tables.decode(source))[1]
         editor.specs.update({h["Id"]: h for h in family})
         add = dict(action="add", spec=268, version=panel.info()["version"])
         with self.assertRaisesRegex(ValueError, "catalog"):
@@ -1644,7 +1646,7 @@ class InventoryPanelTests(unittest.TestCase):
                 for h in self.server.inventory.hero_grants.info()["heroes"]
             )
         )
-        result = raid_static.records(raid_static.decode(fetch()))[1]
+        result = static_tables.records(static_tables.decode(fetch()))[1]
         expected = [dict(h, Playable=True) for h in family] + rows[-2:]
         self.assertEqual(json.loads(result["heroes"][1]), expected)
         self.assertEqual(
@@ -1669,7 +1671,7 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertEqual(
             panel.write(dict(action="add", spec=98, version=panel.info()["version"]))[0], 200
         )
-        both = raid_static.records(raid_static.decode(fetch()))[1]
+        both = static_tables.records(static_tables.decode(fetch()))[1]
         self.assertNotEqual(both["__checksum__"][1], result["__checksum__"][1])
         expected[-2] = dict(
             portrait,
@@ -1688,7 +1690,7 @@ class InventoryPanelTests(unittest.TestCase):
             panel.write(dict(action="remove", spec=268, id=39, version=panel.info()["version"]))[0],
             200,
         )
-        only = raid_static.records(raid_static.decode(fetch()))[1]
+        only = static_tables.records(static_tables.decode(fetch()))[1]
         self.assertEqual(json.loads(only["heroes"][1]), family + expected[-2:])
         self.assertEqual(
             panel.write(dict(action="remove", spec=98, id=40, version=panel.info()["version"]))[0],

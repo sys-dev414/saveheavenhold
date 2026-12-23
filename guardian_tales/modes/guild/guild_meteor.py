@@ -6,10 +6,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 
 from .guild_menu import own_guild
-from .raid_static import source_tables
 
 ROUTE = "/guild-meteor/enter"
 REFRESH = "/guild-meteor/refresh"

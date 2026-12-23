@@ -5,10 +5,10 @@ import json
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory.weapon_enhance import decimal_id
-from guardian_tales.modes.guild.raid_static import source_tables
 
 from .characters import hero_transaction, owned_character
 

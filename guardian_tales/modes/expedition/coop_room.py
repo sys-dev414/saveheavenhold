@@ -6,13 +6,13 @@ from functools import lru_cache
 from hashlib import sha256
 
 from guardian_tales.accounts import my_room
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.heroes.guardian_level import current_index
 from guardian_tales.modes.expedition import coop_narratives, coop_practice, coop_presets
 from guardian_tales.modes.guild.guild_menu import local_guild, saved_member
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.solo_dungeons import available
 from guardian_tales.runtime.protocol import Packet
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members

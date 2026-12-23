@@ -6,9 +6,9 @@ from collections import Counter
 from functools import lru_cache
 from typing import NamedTuple
 
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.guardian_level import current_index
-from guardian_tales.modes.guild.raid_static import source_tables
 
 
 class CampCatalog(NamedTuple):

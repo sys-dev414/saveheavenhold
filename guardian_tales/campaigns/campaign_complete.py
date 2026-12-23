@@ -6,7 +6,7 @@ import json
 import struct
 from collections import defaultdict
 
-from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.content.static_tables import decode, records
 
 from .campaign import STAGE_CLEARED, STAGE_OPENED, STAGE_UNLOCKED
 from .story_data import parse

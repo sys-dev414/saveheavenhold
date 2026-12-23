@@ -8,11 +8,11 @@ from functools import lru_cache
 
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.heroes.guardian_level import current_index
-from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.summons.summon_draw import load_draw_catalog
 from guardian_tales.summons.summon_payment import spend_gems
 
