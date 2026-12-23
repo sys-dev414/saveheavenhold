@@ -102,3 +102,17 @@ class ModuleLayoutTests(unittest.TestCase):
         self.assertIs(raid_static.atomic_replace, atomic.atomic_replace)
         self.assertIs(punchking_static.atomic_replace, atomic.atomic_replace)
         self.assertIs(punchking_static.atomic_write, atomic.atomic_write)
+
+    def test_archived_kamazone_calendar_does_not_load_the_season_editor(self):
+        self.fresh_python(
+            "-c",
+            textwrap.dedent("""
+                import sys
+                from guardian_tales.modes.kamazone import kamazone_legacy, kamazone_calendar
+
+                assert 'guardian_tales.modes.kamazone.kamazone' not in sys.modules
+                from guardian_tales.modes.kamazone import kamazone
+                for name in ('one', 'timestamp', 'FIELDS', 'REGION'):
+                    assert getattr(kamazone, name) is getattr(kamazone_calendar, name)
+                """),
+        )

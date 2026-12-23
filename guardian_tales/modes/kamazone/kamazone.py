@@ -16,10 +16,9 @@ from guardian_tales.core.validation import integer
 from guardian_tales.runtime.state_lock import StateLock
 
 from . import kamazone_legacy
+from .kamazone_calendar import FIELDS, REGION, one, timestamp
 
 SELECTION = "kamazone_selection.json"
-FIELDS = ("From", "To", "RewardUntil")
-REGION = "KakaoGlobal"
 NAMES = {
     "mall_season_name_1": "Valentine Season",
     "mall_season_name_2": "Lifeguard Season",
@@ -30,22 +29,6 @@ INACTIVE = ("2000-01-01T00:00:00+00:00", "2000-01-02T00:00:00+00:00", "2000-01-0
 
 def utc_now():
     return datetime.now(timezone.utc)
-
-
-def timestamp(value):
-    if not isinstance(value, str) or len(value) > 40:
-        raise ValueError("Invalid Kama-ZONE calendar timestamp")
-    date = datetime.fromisoformat(value)
-    if date.utcoffset() is None:
-        raise ValueError("Kama-ZONE calendar requires timezone-aware timestamps")
-    return date
-
-
-def one(rows, key, value):
-    found = [r for r in rows if isinstance(r, dict) and r.get(key) == value]
-    if len(found) != 1:
-        raise ValueError(f"Kama-ZONE requires one {key}={value}")
-    return found[0]
 
 
 @lru_cache(maxsize=2)

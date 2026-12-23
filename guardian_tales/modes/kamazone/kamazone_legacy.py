@@ -5,7 +5,7 @@ import json
 
 from guardian_tales.core.validation import integer
 
-from . import kamazone
+from .kamazone_calendar import FIELDS, REGION, one, timestamp
 from .kamazone_themes import old_season_label
 
 
@@ -22,15 +22,15 @@ def catalog(tables):
         ident, calendar_id = season["Id"], season["SeasonDateId"]
         if not integer(ident, minimum=1) or not integer(calendar_id, minimum=1):
             raise ValueError("Invalid permanent Kama-ZONE season identity")
-        period = kamazone.one(calendar, "Id", calendar_id)
-        if kamazone.REGION not in period["From"]:
+        period = one(calendar, "Id", calendar_id)
+        if REGION not in period["From"]:
             continue
         if ident in result or ident in event_ids or calendar_id in event_calendars:
             raise ValueError("Conflicting permanent Kama-ZONE season or calendar")
-        dates = {field: period[field][kamazone.REGION] for field in kamazone.FIELDS}
+        dates = {field: period[field][REGION] for field in FIELDS}
         # The permanent mode has no post-event reward window. Its placeholder
         # RewardUntil can legitimately be years earlier than its active dates.
-        if kamazone.timestamp(dates["From"]) >= kamazone.timestamp(dates["To"]):
+        if timestamp(dates["From"]) >= timestamp(dates["To"]):
             raise ValueError("Invalid permanent Kama-ZONE calendar")
         result[ident] = dict(
             season_id=ident,
@@ -46,16 +46,12 @@ def catalog(tables):
 def event_mode(tables, season_id):
     archive = json.loads(tables["kamazonland"][1])
     event = json.loads(tables["kamazonland2"][1])
-    original = kamazone.one(archive["Seasons"], "Id", season_id)
+    original = one(archive["Seasons"], "Id", season_id)
     dates = json.loads(tables["seasondate"][1])["EventPeriod"]
-    if kamazone.REGION not in kamazone.one(dates, "Id", original["SeasonDateId"])["From"]:
+    if REGION not in one(dates, "Id", original["SeasonDateId"])["From"]:
         raise ValueError("Permanent Kama-ZONE rotation is unavailable on Global")
     shell = next(
-        (
-            s
-            for s in event["Seasons"]
-            if kamazone.REGION in kamazone.one(dates, "Id", s["SeasonDateId"])["From"]
-        ),
+        (s for s in event["Seasons"] if REGION in one(dates, "Id", s["SeasonDateId"])["From"]),
         None,
     )
     if shell is None or any(s["Id"] == season_id for s in event["Seasons"]):
@@ -91,7 +87,7 @@ def event_mode(tables, season_id):
     # The client calculates MiniSeasonId as group * 100 + round. Use the first
     # original round and its element restrictions throughout the practice window.
     group = season["MiniSeasonGroupId"]
-    first = kamazone.one(archive["MiniSeasonsNew"], "Id", group * 100 + 1)
+    first = one(archive["MiniSeasonsNew"], "Id", group * 100 + 1)
     if first["MiniSeasonGroupId"] != group:
         raise ValueError("Mismatched permanent Kama-ZONE mini-season group")
     event["MiniSeasons"] = [r for r in event["MiniSeasons"] if r["MiniSeasonGroupId"] != group] + [
