@@ -12,6 +12,7 @@ from unittest.mock import patch
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.inventory.items import inventory_item
+from guardian_tales.inventory_panel.collection_bonuses import CollectionBonuses, read_bonuses
 from guardian_tales.rewards import equipment_book as book
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.protocol import PacketError
@@ -127,6 +128,25 @@ class EquipmentBookTests(unittest.TestCase):
         self.assertEqual(self.call(book.ALL)["CustomCollections"], [4])
         self.assertEqual(preserved_read(self.db, book.ALL), self.call(book.ALL))
         self.assertEqual(self.call(book.NEW), {k: [] for k in book.PENDING})
+
+    def test_new_set_stacks_with_bonus_and_survives_restore(self):
+        editor = CollectionBonuses(Path("unused"))
+        self.save["User"]["ItemWeapons"][1]["Experience"] = 100
+        self.store_profile()
+        state = read_bonuses(self.db, self.save["User"])
+        zero = dict(ATK=0, HP=0, DEF=0)
+        extras = dict(HeroCollection=zero, ItemCollection=dict(zero, ATK=133))
+        with self.db:
+            editor.apply_locked(self.db, dict(version=state["version"], extras=extras))
+        result = self.call(book.SET, {"CollectionId": 4})
+        self.assertEqual(result["User"]["Options"]["ItemCollection"][0]["Level"], 138)
+        state = read_bonuses(self.db, self.account.profile()["User"])
+        self.assertEqual(state["groups"]["ItemCollection"]["ATK"]["base"], 5)
+        extras["ItemCollection"] = zero
+        with self.db:
+            editor.apply_locked(self.db, dict(version=state["version"], extras=extras))
+        self.assertEqual(self.account.profile()["User"]["Options"]["ItemCollection"][0]["Level"], 5)
+        self.assertEqual(self.call(book.ALL)["CustomCollections"], [4])
 
     def test_imported_already_collected_item_cannot_be_paid_again(self):
         base = {

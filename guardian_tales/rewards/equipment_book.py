@@ -223,7 +223,23 @@ def apply(profile, book, earned, rules, route, body):
     return {"AddedItems": [{"Id": 0, "ItemId": reward, "Amount": amount}]}
 
 
-def update_options(user, book, rules):
+def collection_extras(db, user_id, source):
+    # Older saves and accounts that have never edited bonuses have no extra rows.
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='custom_collection_bonuses'"
+    ).fetchone():
+        return {}
+    return {
+        option: (extra, created)
+        for option, extra, created in db.execute(
+            "SELECT option_id, extra, created FROM custom_collection_bonuses "
+            "WHERE user_id=? AND source=?",
+            (user_id, source),
+        )
+    }
+
+
+def update_options(db, user, book, rules):
     levels = Counter()
     for ident in book["CustomCollections"]:
         entry = rules[1].get(ident)
@@ -235,8 +251,11 @@ def update_options(user, book, rules):
             levels[option] += level
     saved = user["Options"]["ItemCollection"]
     existing = {r["OptionId"]: r for r in saved}
+    extras = collection_extras(db, user["Id"], "ItemCollection")
     changed = False
     for option, level in levels.items():
+        # Compare like with like so a custom bonus never absorbs newly earned sets.
+        level += extras.get(option, (0, False))[0]
         if option in existing:
             if level > existing[option]["Level"]:
                 existing[option]["Level"] = level
@@ -307,7 +326,7 @@ def handle(account, route, body, operation_id=None):
             else:
                 result = apply(profile, book, earned, rules, route, body)
                 updated = route in (SET, SETS, MASTERY) and update_options(
-                    profile["User"], book, rules
+                    db, profile["User"], book, rules
                 )
                 if updated or result.get("AddedItems"):
                     save_profile(account, profile)

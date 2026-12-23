@@ -4,6 +4,7 @@ import { $, el, readOnlyMessage } from "/inventory-dom.js";
 const api = "/api/game/mastery";
 const number = new Intl.NumberFormat("en-GB");
 const fields = new Map(), groups = new Map();
+let collections;
 let costs, available;
 let state, writable = false, busy = false, stale = false;
 let previewBody, timer, generation = 0, statusRequest = 0;
@@ -22,10 +23,11 @@ function access(allowed, reason = readOnlyMessage) {
   writable = allowed === true;
   show("access", writable ? "" : reason);
   buttons();
+  collections?.updateAccess();
 }
 
 async function checkAccess() {
-  if (!state || busy || document.hidden) return;
+  if ((!state && !collections) || busy || document.hidden) return;
   const request = ++statusRequest;
   try {
     const res = await fetch("/api/game/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
@@ -51,7 +53,6 @@ async function json(url, body) {
 }
 
 function problem(error) {
-  setPending("Guardian Mastery", dirty || !valid);
   $("review").hidden = false;
   show("issue", error.message);
   if (error.status === 409) {
@@ -294,6 +295,7 @@ function edit() {
   $("level-range").hidden = !!warning;
   $("compact-left").textContent = warning ? "" : number.format(left) + " left";
   setPending("Guardian Mastery", dirty || !valid);
+  document.querySelector('[aria-controls="mastery-plan"]').classList.toggle("pending", dirty || !valid);
   $("review").hidden = !dirty && !stale;
   $("reset").disabled = valid && invested === 0;
   $("max").disabled = valid && invested === state.maxInvestment;
@@ -472,6 +474,23 @@ $("allocation").onsubmit = async event => {
 const scene = document.querySelector(".training-scene");
 scene.addEventListener("error", () => { scene.hidden = true; });
 if (scene.complete && !scene.naturalWidth) scene.hidden = true;
+
+const switches = document.querySelectorAll(".mastery-switch button");
+for (const tab of switches) tab.onclick = async () => {
+  for (const button of switches) {
+    button.setAttribute("aria-pressed", String(button === tab));
+    $(button.getAttribute("aria-controls")).hidden = button !== tab;
+  }
+  const active = !$("collection-editor").hidden;
+  document.querySelector(".mastery-heading .rules").hidden = active;
+  if (!active || collections) return;
+  try {
+    const {createEditor} = await import("/collection-bonuses.js");
+    collections ??= createEditor(json, () => writable, access);
+  } catch {
+    show("bonus-status", "Restart the dashboard and refresh this page to load collection bonuses.");
+  }
+};
 
 withLoading("loading", load());
 window.setInterval(checkAccess, 2500);

@@ -1,12 +1,40 @@
   <main>
     <header class="title-row mastery-heading">
       <img class="training-scene" src="/mastery-training.png" width="1103" height="176" alt="">
-      <h1>Guardian Mastery</h1>
+      <h1>Mastery &amp; Collections</h1>
       <details class="rules"><summary>Mastery rules</summary>
         <div><p>Every 10 levels in your lowest class unlocks the next 10 in each class. Type any target levels in any order. Only the final distribution needs to meet this rule.</p><p>The budget covers the whole plan, including points already invested. Leave it empty to use all available points. Generate creates a balanced draft within the budget and available points. Copy to all repeats one class’s levels across the others.</p><p id="ceiling"></p></div>
       </details>
     </header>
+    <div class="mastery-switch" role="group" aria-label="Mastery and collections">
+      <button type="button" aria-controls="mastery-plan" aria-pressed="true">Guardian Mastery</button>
+      <button type="button" aria-controls="collection-editor" aria-pressed="false">Custom Collection Bonuses</button>
+    </div>
     <p class="save-access" id="access" role="status" hidden></p>
+    <div id="collection-editor" hidden>
+      <div class="bonus-note">
+        <p><strong>Experimental</strong> The in-game Collection Book shows the original values. Your custom bonuses still apply in combat.</p>
+        <p>Add up to 100% per stat in each collection, in steps of 0.1%. Your unlocked sets and Mastery points stay unchanged.</p>
+      </div>
+      <p id="bonus-status" role="status">Loading collections…</p>
+      <button type="button" class="secondary-action" id="bonus-reload" hidden>Reload bonuses</button>
+      <form id="bonuses" hidden novalidate>
+        <div id="bonus-groups"></div>
+        <section class="bonus-summary" aria-label="Combined collection bonuses">
+          <div><h2>Combined bonuses</h2><p>Heroes + weapons &amp; costumes</p></div>
+          <div id="bonus-totals" aria-live="polite"></div>
+        </section>
+        <footer class="toolbar bonus-footer">
+          <p id="bonus-review" role="status"></p>
+          <div class="actions">
+            <button type="button" class="secondary-action" id="bonus-restore">Restore all</button>
+            <button type="button" class="secondary-action" id="bonus-discard">Discard edits</button>
+            <button type="submit" class="apply-button" id="bonus-apply" disabled>Apply bonuses</button>
+          </div>
+        </footer>
+      </form>
+    </div>
+    <div id="mastery-plan">
     <p id="loading" role="status">Loading mastery…</p>
     <form id="allocation" hidden>
       <section class="planner" aria-label="Plan your allocation">
@@ -44,6 +72,7 @@
         <p id="message" role="status" hidden></p>
       </footer>
     </form>
+    </div>
     <dialog id="setups" class="item-catalog" aria-labelledby="setup-title">
       <header><h2 id="setup-title">Mastery presets</h2><button type="button" id="close" aria-label="Close presets">×</button></header>
       <p>Save levels and budget in this browser. Loading a preset replaces the draft. Only Apply changes your account.</p>

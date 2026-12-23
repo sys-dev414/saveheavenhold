@@ -3846,6 +3846,67 @@ class InventoryPanelTests(unittest.TestCase):
             db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
         return profile, dict.fromkeys(skills, 12)
 
+    def test_collection_bonuses_are_independent_reversible_and_offline(self):
+        path = "/api/game/mastery/collections"
+        self.seed_mastery()
+        db = self.enterContext(closing(sqlite3.connect(self.root / "server.sqlite3")))
+
+        def profile():
+            return json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0])
+
+        before = profile()
+        before["User"]["Options"].update(
+            HeroCollection=[dict(OptionId=36, Level=720, OptionSource=0, Locked=False)],
+            ItemCollection=[dict(OptionId=20, Level=99), dict(OptionId=36, Level=1047)],
+        )
+        with db:
+            db.execute("UPDATE local_account SET profile=?", (json.dumps(before),))
+        initial = self.call(path)
+        mastery = self.call("/api/game/mastery")
+        zero = dict(ATK=0, DEF=0, HP=0)
+        body = dict(
+            version=initial["version"],
+            extras=dict(
+                HeroCollection=dict(ATK=15, DEF=9, HP=24),
+                ItemCollection=dict(ATK=133, DEF=98, HP=119),
+            ),
+        )
+        with StateLock(self.root), self.assertRaises(HTTPError) as locked:
+            self.call(path, body)
+        self.assertEqual(locked.exception.code, 423)
+        for value in (True, 1.5, -1, 1001, "10", None):
+            invalid = dict(body["extras"], ItemCollection=dict(zero, HP=value))
+            with self.subTest(value=value), self.assertRaises(HTTPError) as error:
+                self.call(path, dict(body, extras=invalid))
+            self.assertEqual(error.exception.code, 400)
+        self.assertEqual(profile(), before)
+        first = self.call(path, body)
+        self.assertEqual(first["groups"], self.call(path)["groups"])
+        options = profile()["User"]["Options"]
+        self.assertEqual(options["HeroCollection"][0]["Level"], 735)
+        self.assertEqual(
+            {r["OptionId"]: r["Level"] for r in options["ItemCollection"]},
+            {20: 99, 36: 1180, 37: 98, 38: 119},
+        )
+        with self.assertRaises(HTTPError) as conflict:
+            self.call(path, body)
+        self.assertEqual(conflict.exception.code, 409)
+        body.update(version=first["version"])
+        body["extras"]["HeroCollection"] = zero
+        second = self.call(path, body)
+        self.assertEqual(profile()["User"]["Options"]["ItemCollection"], options["ItemCollection"])
+        self.assertEqual(
+            profile()["User"]["Options"]["HeroCollection"],
+            before["User"]["Options"]["HeroCollection"],
+        )
+        body.update(version=second["version"])
+        body["extras"]["ItemCollection"] = zero
+        self.assertEqual(self.call(path, body)["groups"], initial["groups"])
+        self.call(path, dict(body, version=initial["version"]))
+        before["User"]["Cas"] += 3
+        self.assertEqual(profile(), before)
+        self.assertEqual(self.call("/api/game/mastery"), mastery)
+
     def test_mastery_card_uses_catalog_option_rank_and_next_level_cost(self):
         self.seed_mastery()
         state = self.call("/api/game/mastery")

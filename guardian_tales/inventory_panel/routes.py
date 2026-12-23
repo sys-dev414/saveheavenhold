@@ -15,12 +15,13 @@ TITLES = {
     "merch": "Merch",
     "heroes": "Heroes",
     "consumables": "Consumables",
-    "mastery": "Guardian Mastery",
+    "mastery": "Mastery &amp; Collections",
     "account": "Account",
 }
 PAGES = {"/" + slug: slug for slug in TITLES}
 PAGES.update({"/": "equipment", "/equipment/preview": "equipment"})
 FILES = {
+    "/collection-bonuses.js": (STATIC / "mastery/collections.js", JS),
     "/equipment.css": (STATIC / "shared/inventory.css", CSS),
     "/inventory-dom.js": (STATIC / "shared/inventory-dom.js", JS),
     "/collectibles.js": (STATIC / "shared/collectibles.js", JS),
@@ -68,7 +69,10 @@ def render_page(slug):
         )
     return render_layout(
         directory / "view.html",
-        tabs=(("/" + key, key.capitalize()) for key in TITLES),
+        tabs=(
+            ("/" + key, "Mastery & Collections" if key == "mastery" else key.capitalize())
+            for key in TITLES
+        ),
         active_path="/" + slug,
         title=TITLES[slug],
         slug=slug,

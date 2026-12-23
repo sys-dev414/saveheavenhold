@@ -138,7 +138,17 @@ Use **Select items** to mark individual merch copies across pages and filters, o
 - **Materials** can be searched by material, hero, world or season, including rows in collapsed groups. **Hero Evolution Stones** lists stones used by playable heroes. **Hero Myth Stones** has its own hero selector, and **Purple Coins** has a world selector. Choose the corresponding “All” option to scroll the full group. Pending edits are kept as you switch filters.
 - **Summoning and material limits** apply per balance. Mileage Ticket, Summon Controller and Selectable Summon Controller can each be set up to 100,000. Experience and Jewel Powder accept up to 1,000,000,000. Other editable material totals accept up to 100,000, subject to a lower catalog limit.
 - **Consumables** changes the quantity on an individual owned stack. Select the item to see its allowed range.
-- **Mastery** lets you plan all four classes together. Use **Warrior**, **Ranged**, **Tank** or **Support** above the skill grid to jump to the first level field for that class. Type target levels in any order. Press **Enter** to move to the next skill or **Shift+Enter** to go back. **Copy to all** repeats one class’s skill levels across all four classes.
+- In **Mastery & Collections**, choose **Guardian Mastery** to plan all four classes together. Use **Warrior**, **Ranged**, **Tank** or **Support** above the skill grid to jump to the first level field for that class. Type target levels in any order. Press **Enter** to move to the next skill or **Shift+Enter** to go back. **Copy to all** repeats one class’s skill levels across all four classes.
+
+#### Custom Collection Bonuses
+
+Open **Inventory → Mastery & Collections → Custom Collection Bonuses** to try experimental bonuses above the usual collection limits. **Hero Collection** covers heroes and **Item Collection** covers weapons and costumes. Editing these bonuses leaves unlocked sets, rewards and Mastery points unchanged.
+
+**The in-game Collection Book shows the original values.** Custom bonuses still apply in combat. Use the panel’s **Total** column to see the adjusted values. In Global 3.58.0 (433), separate combat tests with Amelia confirmed that both collections affected damage dealt, the starting shield based on HP and damage taken.
+
+1. Enter extra ATK, HP or DEF for either collection. The editor allows 0 to 100 percentage points per field in steps of 0.1. For example, adding 5 to 72% gives 77%. **Combined bonuses** shows the sum of the two collections for each stat.
+2. Close the game and stop the game backend before saving. Choose **Apply bonuses** and review the changes before confirming.
+3. Use **Restore** on one collection or **Restore all** on both, then apply to remove the extras. Bonuses earned in the meantime stay in your save. **Discard edits** returns to the last saved values.
 
 #### Planning a Mastery allocation
 

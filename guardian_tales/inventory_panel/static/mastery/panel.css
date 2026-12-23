@@ -162,3 +162,86 @@ main .mastery-heading {
   #level-range { display: none; }
   .rules summary { white-space: nowrap; }
 }
+
+.mastery-switch {
+  display: flex; gap: 4px; padding: 3px; margin-bottom: 12px; width: fit-content;
+  max-width: 100%; background: #101b2c; border-radius: 7px; border: 1px solid var(--line);
+}
+.mastery-switch button {
+  border-radius: 5px; background: transparent; padding: 8px 14px; border: 1px solid transparent;
+  color: var(--muted); font-weight: 650; font-size: .86rem;
+}
+.mastery-switch button:hover { color: white; }
+.mastery-switch button[aria-pressed=true] {
+  color: white; background: linear-gradient(110deg, #275883, #264462); border-color: #578abd;
+}
+.mastery-switch .pending::after { content: " ●"; color: var(--gold); }
+#collection-editor { width: min(1150px,100%); margin-inline: auto; font-variant-numeric: tabular-nums; }
+.bonus-note, #bonus-status, .bonus-footer p { font-size: .84rem; line-height: 1.5; color: var(--muted); }
+.bonus-note { margin: 15px 0; padding-left: 12px; border-left: 2px solid var(--gold); }
+.bonus-note p { margin: 0; }
+.bonus-note p:first-child { color: #eef5ff; margin-bottom: 3px; }
+.bonus-note strong { color: var(--gold); margin-right: 6px; }
+#bonus-status { color: #ffceaa; margin-bottom: 8px; }
+#bonus-groups { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.bonus-panel, .bonus-summary {
+  border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: var(--surface);
+}
+.bonus-panel header, .bonus-summary {
+  display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+  background: linear-gradient(110deg, #24547b, #23374f 80%);
+}
+.bonus-panel + .bonus-panel header { background: linear-gradient(110deg, #45416f, #283651 80%); }
+.bonus-panel header img { width: 30px; height: 30px; object-fit: contain; }
+.bonus-panel header button { margin-left: auto; }
+#bonuses h2 { font-size: 1rem; }
+.bonus-panel header p, .bonus-summary p { font-size: .79rem; color: #c1d5ec; margin-top: 3px; }
+.bonus-row {
+  display: grid; grid-template-columns: 1fr .95fr 1.25fr 1fr; gap: 8px; padding: 13px 16px;
+  align-items: center; text-align: center; border-top: 1px solid var(--line); font-size: .92rem;
+}
+.bonus-labels { background: #101c2e75; color: var(--muted); font-size: .76rem; padding-block: 8px; }
+.bonus-row > :first-child { text-align: left; }
+.bonus-row > :last-child { text-align: right; }
+.bonus-row label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.bonus-row .skill-icon { display: grid; color: #8edaff; }
+.bonus-row:nth-child(4) .skill-icon { color: #ff8694; }
+.bonus-row:nth-child(5) .skill-icon { color: #97e8c1; }
+.bonus-row strong { color: var(--success); font-size: 1rem; }
+.bonus-input {
+  display: flex; align-items: center; gap: 3px; padding: 0 8px; color: var(--muted); min-width: 0;
+  background: var(--field); border-radius: 5px; border: 1px solid #526781;
+}
+.bonus-input input {
+  min-width: 0; width: 100%; padding: 8px 0; background: transparent; border: 0;
+  text-align: center; color: white; font-weight: 650; outline: none;
+}
+.bonus-input:has(.modified) { border-color: var(--gold); }
+.bonus-input:focus-within { box-shadow: 0 0 0 2px var(--ice); }
+.bonus-input:has([aria-invalid=true]) { border-color: #ff8e88; }
+.bonus-summary { margin-top: 14px; background: var(--heading); }
+#bonus-totals { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); }
+#bonus-totals div { text-align: center; border-left: 1px solid #47617e; color: var(--muted); font-size: .76rem; }
+#bonus-totals strong { color: var(--gold); display: block; font-size: 1.25rem; }
+.bonus-footer { margin-top: 14px; padding-bottom: 8px; }
+.bonus-footer .attention { color: var(--gold); }
+@media (max-width: 900px) {
+  #bonus-groups { grid-template-columns: minmax(0,1fr); }
+  #collection-editor { max-width: 660px; }
+}
+@media (max-width: 600px) {
+  .mastery-switch button { font-size: .78rem; padding: 7px 8px; }
+  .bonus-row { padding: 10px 9px; gap: 4px; font-size: .82rem; }
+  .bonus-row strong { font-size: .86rem; }
+  .bonus-input { padding: 0 4px; gap: 1px; }
+  .bonus-panel header { padding: 12px; gap: 8px; }
+  .bonus-summary { flex-direction: column; text-align: center; }
+  #bonus-totals { width: 100%; }
+  #bonus-totals div:first-child { border-left: 0; }
+  #bonus-totals strong { font-size: 1rem; }
+  .bonus-footer .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  #bonus-apply { grid-column: span 2; }
+}
+@media (max-width: 440px) {
+  .bonus-row .skill-icon { display: none; }
+}
