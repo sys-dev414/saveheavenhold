@@ -55,11 +55,12 @@ same subcommands.
 
 | Package | What belongs here |
 |---|---|
+| [core](../guardian_tales/core/) | Integer validation, numeric bounds and atomic file publication |
 | [runtime](../guardian_tales/runtime/) | Game and platform listeners, packet framing, sign-in dispatch, service control, Android bridge, TLS certificates and developer commands |
 | [launcher](../guardian_tales/launcher/) | Shared session, setup, release lookup and update preview. The [macOS launcher](../experiments/macos-launcher/) supplies its own bundle installer and emulator integration. |
 | [accounts](../guardian_tales/accounts/) | SQLite account persistence, snapshot import, profile cards, portraits and badges |
 | [administration](../guardian_tales/administration/) | Optional test pins and Head Hunter |
-| [content](../guardian_tales/content/) | Content packs, reference data, prepared static-data cache and the manifest-backed HTTP resource server |
+| [content](../guardian_tales/content/) | Content packs, reference data, static table decoding and encoding, prepared static-data cache and the manifest-backed HTTP resource server |
 | [campaigns](../guardian_tales/campaigns/) | Story stages, interactions, unlocks, quest rewards and campaign completion |
 | [heroes](../guardian_tales/heroes/) | Hero equipment slots, evolution, Myth, awakening, blessings, resets and training |
 | [inventory](../guardian_tales/inventory/) | Inventory capacity, item protection and removal, weapons, relics, jewels and merch |
@@ -74,8 +75,24 @@ The web dashboard uses [web_panel](../guardian_tales/web_panel/) for game modes,
 [inventory_panel](../guardian_tales/inventory_panel/) for the inventory editor
 and [panel_common](../guardian_tales/panel_common/) for shared HTML, HTTP
 handling and artwork. Packaged account templates and scripts live in
-[templates/](../guardian_tales/templates/)..\.venv\Scripts\python.exe -m guardian_tales serve --data-dir .\local\state --cert-dir .\local\client-tls --reference-dir .\local\client-data\reference
+[templates/](../guardian_tales/templates/).
 
+### Shared helpers
+
+Use `core.validation.integer(value, maximum, minimum)` for strict integer
+checks. It rejects booleans. Some mode-specific validators accept different
+arguments, so keep their calling conventions. Shared bounds live in
+`core.limits` and currency identifiers in `inventory.currencies`.
+
+Use `content.static_tables.source_tables` for the shared read-only catalog.
+Editors that need mutable lines use `records(decode(body))` from the same
+module. Selection overlays use `content.static_cache.selected_static_seed`.
+Use `core.atomic` for atomic writes and replacements.
+
+Village, Raid and DKA still export their original helpers for compatibility.
+The [dependency check](../tests/core/test_dependencies.py) in the core test
+group checks direct module-level imports for cycles and imports of shared
+helpers through those game modes. It does not evaluate dynamic imports.
 
 ## Account lifecycle
 
