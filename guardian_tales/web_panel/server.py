@@ -2,19 +2,16 @@
 """Loopback HTTP transport for registered panel modes."""
 
 import json
-import socket
 import sqlite3
 import uuid
-from http.server import ThreadingHTTPServer
-from threading import Thread
 from urllib.parse import urlsplit
 
 from guardian_tales.inventory_panel.http import InventoryHandler
 from guardian_tales.inventory_panel.startup import InventoryProvider
 from guardian_tales.modes.orbital import orbital_boards
 from guardian_tales.modes.orbital.orbital import LAST_SELECTABLE_FLOOR
+from guardian_tales.panel_common.http import LocalPanelServer
 from guardian_tales.panel_common.services import service_request
-from guardian_tales.panel_common.views import HTML
 
 from .orbital_lift import tower
 from .orbital_lift.adapter import OrbitalEditor
@@ -22,21 +19,8 @@ from .routes import API, FILES, PAGES, media_resource, render_page
 from .tetis.adapter import TetisEditor
 
 
-class WebPanel(ThreadingHTTPServer):
-    # Finish any selection being published when the backend exits.
-    daemon_threads = False
-    # Inventory grids load dozens of separate artwork requests as a page opens.
-    request_queue_size = 64
+class WebPanel(LocalPanelServer):
     inventory_home = False
-    closing = False
-    # On Windows SO_REUSEADDR lets two live dashboards serve the same endpoint.
-    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
-    allow_reuse_port = False
-
-    def server_bind(self):
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
 
     def __init__(
         self, references, port, *, art_dir=None, database=None, restart=None, prepare_inventory=None
@@ -48,7 +32,7 @@ class WebPanel(ThreadingHTTPServer):
         self.instance = uuid.uuid4().hex
         self.tetis = TetisEditor(references, database)
         self.brand_image = art_dir / "brand.png" if art_dir is not None else None
-        super().__init__(("127.0.0.1", port), PanelHandler)
+        super().__init__(port, PanelHandler)
 
     @property
     def orbital(self):
@@ -64,19 +48,15 @@ class WebPanel(ThreadingHTTPServer):
         self._inventory_provider.close_preview()
 
     def server_close(self):
-        self.closing = True
         super().server_close()
         self.close_preview()
 
-    def start(self):
-        Thread(target=self.serve_forever, name="Local web panel", daemon=True).start()
-
-    def stop(self):
-        self.shutdown()
-        self.server_close()
-
 
 class PanelHandler(InventoryHandler):
+    def render_mode_page(self, mode):
+        brand = self.server.brand_image
+        return render_page(mode, show_brand=brand is not None and brand.is_file())
+
     def do_GET(self):
         if service_request(self):
             return
@@ -97,13 +77,8 @@ class PanelHandler(InventoryHandler):
                         "canRestart": self.server.restart is not None,
                     },
                 )
-            elif path in PAGES:
-                brand = self.server.brand_image
-                page = render_page(PAGES[path], show_brand=brand is not None and brand.is_file())
-                self.reply(200, HTML, page)
-            elif path in FILES:
-                path, mime = FILES[path]
-                self.reply(200, mime, path.read_bytes())
+            elif self.serve_registered(path, PAGES, FILES, self.render_mode_page):
+                return
             elif path == "/api/orbital-lift/map":
                 self.list_json(tower.encounters(self.server.references))
             elif path.startswith("/api/orbital-lift/boards/"):
@@ -145,11 +120,7 @@ class PanelHandler(InventoryHandler):
         except (ValueError, OSError) as error:
             self.json(400, {"error": str(error)})
             return
-        if not self.allowed_origin():
-            self.json(403, {"error": "Apply changes from the local panel."})
-            return
-        if self.headers.get_content_type() != "application/json":
-            self.json(415, {"error": "Expected a JSON selection"})
+        if not self.accept_local_json("Expected a JSON selection"):
             return
         try:
             body = json.loads(raw.decode("utf-8"))

@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """HTTP handling for inventory resources in the local dashboard."""
 
-import gzip
 import json
 import re
 import sqlite3
 
 from guardian_tales.panel_common.artwork import UI
 from guardian_tales.panel_common.http import LocalPanelHandler
-from guardian_tales.panel_common.views import HTML
 
 from .catalog import inventory_icon
 from .equipment import TYPE_ICONS
@@ -17,15 +15,6 @@ from .routes import FILES, PAGES, render_page
 
 
 class InventoryHandler(LocalPanelHandler):
-    def list_json(self, value):
-        payload = json.dumps(value, separators=(",", ":")).encode()
-        compressed = "gzip" in {
-            coding.strip().lower() for coding in self.headers.get("Accept-Encoding", "").split(",")
-        }
-        if compressed:
-            payload = gzip.compress(payload, compresslevel=2)
-        return self.reply(200, "application/json; charset=utf-8", payload, compressed=compressed)
-
     def inventory_get(self, path):
         if path in ("/items", "/necklaces"):
             self.send_response(302)
@@ -38,11 +27,8 @@ class InventoryHandler(LocalPanelHandler):
             self.end_headers()
             return
         try:
-            if path in PAGES:
-                return self.reply(200, HTML, render_page(PAGES[path]))
-            if path in FILES:
-                file, mime = FILES[path]
-                return self.reply(200, mime, file.read_bytes())
+            if self.serve_registered(path, PAGES, FILES, render_page):
+                return
             if path == "/brand.png":
                 brand = self.server.brand_image
                 if brand is not None and brand.is_file():
@@ -121,10 +107,8 @@ class InventoryHandler(LocalPanelHandler):
             ):
                 max_body = 1024 * 1024
             raw = self.read_body(max_body, "Invalid request size.")
-            if not self.allowed_origin():
-                return self.json(403, {"error": "Apply changes from the local panel."})
-            if self.headers.get_content_type() != "application/json":
-                return self.json(415, {"error": "Expected JSON."})
+            if not self.accept_local_json("Expected JSON."):
+                return
             payload = json.loads(raw)
             if self.path in ("/api/close", "/api/preview/close"):
                 if payload != {}:

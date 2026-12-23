@@ -1,11 +1,44 @@
 # SPDX-License-Identifier: Apache-2.0
 """HTTP response and request checks for local browser panels."""
 
+import gzip
 import hashlib
 import json
-from http.server import BaseHTTPRequestHandler
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 
-from .views import CSS, JS
+from .views import CSS, HTML, JS
+
+
+class LocalPanelServer(ThreadingHTTPServer):
+    # Finish any selection being published when the backend exits.
+    daemon_threads = False
+    # Inventory grids load dozens of separate artwork requests as a page opens.
+    request_queue_size = 64
+    closing = False
+    # On Windows SO_REUSEADDR lets two live dashboards serve the same endpoint.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+    allow_reuse_port = False
+
+    def __init__(self, port, handler):
+        super().__init__(("127.0.0.1", port), handler)
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+    def server_close(self):
+        self.closing = True
+        super().server_close()
+
+    def start(self):
+        Thread(target=self.serve_forever, name="Local web panel", daemon=True).start()
+
+    def stop(self):
+        self.shutdown()
+        self.server_close()
 
 
 class LocalPanelHandler(BaseHTTPRequestHandler):
@@ -68,6 +101,36 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
 
     def json(self, status, value):
         self.reply(status, "application/json; charset=utf-8", json.dumps(value).encode())
+
+    def list_json(self, value):
+        payload = json.dumps(value, separators=(",", ":")).encode()
+        compressed = "gzip" in {
+            coding.strip().lower() for coding in self.headers.get("Accept-Encoding", "").split(",")
+        }
+        if compressed:
+            payload = gzip.compress(payload, compresslevel=2)
+        return self.reply(200, "application/json; charset=utf-8", payload, compressed=compressed)
+
+    def serve_registered(self, path, pages, files, render):
+        """Serve only explicitly registered pages and assets, preserving page precedence."""
+        if path in pages:
+            self.reply(200, HTML, render(pages[path]))
+        elif path in files:
+            file, mime = files[path]
+            self.reply(200, mime, file.read_bytes())
+        else:
+            return False
+        return True
+
+    def accept_local_json(self, type_error):
+        """Check edit headers after the endpoint has consumed its bounded request body."""
+        if not self.allowed_origin():
+            self.json(403, {"error": "Apply changes from the local panel."})
+            return False
+        if self.headers.get_content_type() != "application/json":
+            self.json(415, {"error": type_error})
+            return False
+        return True
 
     def allowed_host(self):
         port = self.server.server_port
