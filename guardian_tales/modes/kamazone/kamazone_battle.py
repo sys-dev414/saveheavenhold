@@ -4,7 +4,7 @@
 import hashlib
 import json
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from . import kamazone, kamazone_aids, kamazone_loot, kamazone_silver
 from . import kamazone_event_effects as effects

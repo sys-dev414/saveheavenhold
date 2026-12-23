@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Lock
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import (
     LOCAL_FROM,
     LOCAL_TO,
@@ -20,7 +21,6 @@ from guardian_tales.modes.guild.raid_static import (
     source_tables,
 )
 from guardian_tales.runtime.packet_reader import MAX_PACKET
-from guardian_tales.settlement.village import integer
 
 SETTINGS = "lobby_notice.json"
 NOTICE_ID = 900001

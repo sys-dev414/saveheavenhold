@@ -11,10 +11,10 @@ from pathlib import Path
 
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.item_sell import EQUIPMENT_FIELDS, protected_ids
 from guardian_tales.rewards.challenges import allocate_reward_item
 from guardian_tales.runtime.state_lock import StateLock
-from guardian_tales.settlement.village import integer
 
 from .admin import MAX_USER_REVISION, validate_grant_parameters
 from .test_item_static import MAX_GRANTS, TABLE, active_specs, has_grants, pin_spec, prepare

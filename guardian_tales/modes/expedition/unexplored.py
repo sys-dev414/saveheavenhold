@@ -6,10 +6,10 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.kamazone.kamazone_economy import deliver
-from guardian_tales.settlement.village import integer
 
 from . import expedition, progression
 

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Publish a revised stages table and its matching client checksum."""
 
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import compress, digest
-from guardian_tales.settlement.village import integer
 
 
 def pack_stage_levels(lines, tables, content, generation, namespace):

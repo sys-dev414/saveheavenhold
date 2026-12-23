@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run-local Kama-ZONE silver collection and node-clear costs."""
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from . import kamazone
 

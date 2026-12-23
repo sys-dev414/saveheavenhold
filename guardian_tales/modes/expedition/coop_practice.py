@@ -3,9 +3,10 @@
 
 import json
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.runtime.protocol import Packet
-from guardian_tales.settlement.village import INT_MAX, integer
 
 START = "/coop-expedition/start-stage"
 END = "/coop-expedition/end-stage"

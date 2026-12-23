@@ -6,9 +6,10 @@ from functools import lru_cache
 
 from guardian_tales.administration.head_hunter_static import active_spec as head_hunter_spec
 from guardian_tales.administration.test_item_static import active_specs
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory import custom_weapons
 from guardian_tales.modes.guild.raid_static import decode, records
-from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 
 from .characters import hero_resource as resource

@@ -4,8 +4,8 @@
 import json
 import secrets
 
+from guardian_tales.core.validation import integer
 from guardian_tales.rewards.challenges import allocate_reward_item, grant_reward
-from guardian_tales.settlement.village import integer
 
 from .campaign import FIRST_STAGE_ID, FIRST_STAGE_ITEMS
 from .story_handles import catalog, map_events, metadata, stage_handles

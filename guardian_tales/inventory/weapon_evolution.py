@@ -9,11 +9,12 @@ from functools import lru_cache
 from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.administration.admin_test_items import save_profile
 from guardian_tales.administration.test_item_static import item_definitions
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory_panel.equipment_options import generate, rules_for
 from guardian_tales.inventory_panel.equipment_ribbons import available_in_client
 from guardian_tales.inventory_panel.weapon_progression import LIMIT_BREAK_TYPES
 from guardian_tales.modes.guild.raid_static import decode, records
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from .jewel_upgrade import owned_inventory
 from .weapon_options import valid_options

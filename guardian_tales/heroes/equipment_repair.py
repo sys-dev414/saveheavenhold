@@ -4,8 +4,9 @@
 import json
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.jewel_upgrade import owned_inventory
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .characters import hero_resource
 from .hero_equipment import SLOTS

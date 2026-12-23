@@ -6,10 +6,10 @@ import random
 from datetime import datetime, timedelta
 from functools import lru_cache
 
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import source_tables
 
 from . import farm_state
-from .village import integer
 
 NEW, ACCEPTED, COMPLETE = 1, 2, 3
 

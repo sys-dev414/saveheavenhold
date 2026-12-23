@@ -5,8 +5,10 @@ import secrets
 from datetime import datetime, timezone
 from functools import partial
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
+
 from . import farm_state, pasture_collection, pasture_visitors
-from .village import INT_MAX, integer
 
 RESOURCE = "UserPasture"
 ENTER = "/pasture/enter"

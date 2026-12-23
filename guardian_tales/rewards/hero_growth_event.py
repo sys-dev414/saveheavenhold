@@ -7,13 +7,14 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.punchking_season import timestamp
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.solo_dungeons import region, transact
 from guardian_tales.rewards.daily_compass import hero_for
 from guardian_tales.rewards.imported_hero_knowledge import opened_nodes
 from guardian_tales.rewards.live_event_rewards import award, definitions
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 CLEAR = "/live-event/hero-growth-event/set-cleared"
 CLAIM = "/live-event/hero-growth-event/claim-all"

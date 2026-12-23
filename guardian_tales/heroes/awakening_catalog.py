@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from . import experimental_static
 from .hero_catalog import growth_tables

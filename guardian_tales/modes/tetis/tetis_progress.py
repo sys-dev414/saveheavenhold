@@ -3,7 +3,7 @@
 
 import json
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from .tetis_catalog import catalog, load_catalog
 

@@ -11,11 +11,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.item_sell import EQUIPMENT_FIELDS, protected_ids
 from guardian_tales.inventory.weapon_engrave import load_catalog as engraving_catalog
 from guardian_tales.inventory.weapon_enhance import load_catalog
 from guardian_tales.rewards.challenges import allocate_reward_item
-from guardian_tales.settlement.village import integer
 
 from .admin import validate_grant_parameters
 from .admin_test_items import account_connection, backup_and_begin, save_profile

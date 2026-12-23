@@ -2,7 +2,7 @@
 """Session-scoped practice for the preserved Fire Co-op Defense stage."""
 
 from guardian_tales.campaigns.story_quests import save_profile
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 ENTRY = "/escape/enter"
 SELECT = "/escape/select-characters"

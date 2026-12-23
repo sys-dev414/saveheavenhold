@@ -4,11 +4,11 @@
 import hashlib
 import json
 
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import owned_character
 from guardian_tales.inventory.item_lock import INVENTORIES
 from guardian_tales.inventory.item_sell import gear_references
 from guardian_tales.rewards.attendance import guild_member_view
-from guardian_tales.settlement.village import integer
 
 CASTLE_ENTER = "/guild-castle/enter"
 CASTLE_LEAVE = "/guild-castle/leave"

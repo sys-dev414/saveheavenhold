@@ -4,7 +4,8 @@
 import json
 
 from guardian_tales.accounts.snapshots import preserved_read
-from guardian_tales.settlement.village import MAX_REVISION, integer
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.teams.presets import GEAR_FIELDS
 
 from . import custom_weapons

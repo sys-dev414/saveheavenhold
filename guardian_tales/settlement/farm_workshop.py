@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Use farm building variants and blueprints, cook fish and host home parties."""
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
+
 from . import farm_fishing, farm_state
-from .village import INT_MAX, integer
 
 BASE = farm_fishing.BASE
 POT = BASE + "craft-mysterypot-recipe"

@@ -4,8 +4,9 @@
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.solo_dungeons import transact
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 ALLOW = "/friend2/allow-request"
 CHECKED = "/friend2/set-checked"

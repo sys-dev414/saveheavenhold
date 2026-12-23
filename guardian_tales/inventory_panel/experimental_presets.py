@@ -6,8 +6,9 @@ import json
 from collections import Counter
 
 from guardian_tales.accounts.snapshots import PRESET_OVERLAYS, preserved_read
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.expedition.coop_presets import ROLES
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 COOP = "CoopExpeditionSlots"
 LEGACY = "UserPartyPreset"

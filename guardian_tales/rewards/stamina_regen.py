@@ -6,8 +6,8 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.campaign import CHARGED_STAMINA
+from guardian_tales.core.limits import MAX_REVISION
 
-MAX_REVISION = 0x7FFFFFFFFFFFFFFF
 TIMESTAMP = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
     r"(?:\.([0-9]{1,7}))?(?:Z|[+-][0-9]{2}:[0-9]{2})"

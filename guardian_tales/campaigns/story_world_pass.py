@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """World Clear Pass claims from completed story quests and already owned passes."""
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from .story_handles import catalog
 from .story_quests import grant, save_profile

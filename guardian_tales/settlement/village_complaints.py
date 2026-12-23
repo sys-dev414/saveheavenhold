@@ -6,12 +6,14 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.inventory.weapon_options import encode
 
 from . import complaint_board as board
 from . import farm_state
-from .village import MAX_REVISION, current_village, integer
+from .village import current_village
 
 PREFIX = "/lobby-village/"
 ACCEPT, REFUSE, INTERACT, CLAIM, SERVICE, REFRESH, CHARGE = (

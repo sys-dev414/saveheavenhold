@@ -6,8 +6,9 @@ import json
 from guardian_tales.campaigns.story_handles import catalog
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
-from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.summons.summon_payment import spend_gems
 
 from .shop_currency import name as currency_name

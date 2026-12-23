@@ -3,8 +3,8 @@
 
 import json
 
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import new_character
-from guardian_tales.settlement.village import integer
 
 from .campaign import STAGE_OPENED
 from .campaign_complete import campaign_test_enabled

@@ -5,8 +5,8 @@ import json
 from datetime import datetime, timezone
 
 from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.relic_options import mark_custom_relic, roll_slot, valid_pools
-from guardian_tales.settlement.village import integer
 
 from .catalog_grants import CatalogGrants
 from .equipment_ribbons import available_in_client

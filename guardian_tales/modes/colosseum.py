@@ -5,8 +5,8 @@ import json
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import decode, records
-from guardian_tales.settlement.village import integer
 from guardian_tales.teams.presets import (
     COLOSSEUM_PRESET_COUNT,
     GEAR_FIELDS,

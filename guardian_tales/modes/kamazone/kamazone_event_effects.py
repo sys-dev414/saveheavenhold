@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Local special-event effects and native nullable artifact replacement lists."""
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from . import kamazone_silver
 

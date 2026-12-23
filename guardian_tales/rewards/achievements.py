@@ -2,7 +2,8 @@
 """Read a local player's retained seasonal Achievement records."""
 
 from guardian_tales.accounts.account_name import owned_member
-from guardian_tales.settlement.village import MAX_REVISION, integer
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 
 ENTER = "/achievement/enter"
 RANKINGS = "/achievement/get-rankings"

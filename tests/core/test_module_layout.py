@@ -56,3 +56,29 @@ class ModuleLayoutTests(unittest.TestCase):
         help_text = self.fresh_python("-m", "guardian_tales.classic_coop_bundle", "--help")
         self.assertIn("source", help_text)
         self.assertIn("output", help_text)
+
+    def test_village_exports_shared_limits_and_strict_validation(self):
+        from guardian_tales.core import limits
+        from guardian_tales.core.validation import integer
+        from guardian_tales.inventory import currencies
+        from guardian_tales.settlement import village
+
+        self.assertIs(village.integer, integer)
+        self.assertEqual(
+            (village.GOLD, village.SOUL_POINTS), (currencies.GOLD, currencies.SOUL_POINTS)
+        )
+        self.assertEqual((currencies.GOLD, currencies.SOUL_POINTS), (70001, 70012))
+        self.assertEqual(
+            (village.INT_MAX, village.MAX_REVISION, village.MAX_TIME),
+            (limits.INT_MAX, limits.MAX_REVISION, limits.MAX_TIME),
+        )
+        self.assertEqual(
+            (limits.INT_MAX, limits.MAX_REVISION, limits.MAX_TIME),
+            (2**31 - 1, 2**63 - 1, 253402300799),
+        )
+        for value in (True, False, 1.0, "1", None, -1, 2**31):
+            self.assertFalse(integer(value))
+        self.assertTrue(integer(0))
+        self.assertTrue(integer(2**31 - 1))
+        self.assertTrue(integer(-1, 3, -1))
+        self.assertFalse(integer(1, maximum=3, minimum=2))

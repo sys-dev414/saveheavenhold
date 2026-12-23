@@ -4,10 +4,11 @@
 import json
 import time
 
+from guardian_tales.core.limits import MAX_TIME
+from guardian_tales.inventory.currencies import SOUL_POINTS
 from guardian_tales.summons.summon_payment import spend_gems
 
 from . import farm_state
-from .village import MAX_TIME, SOUL_POINTS
 
 START = "/lobby-village/upgrade-building"
 CANCEL = "/lobby-village/upgrade-building-cancel"

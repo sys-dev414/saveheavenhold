@@ -4,12 +4,12 @@
 import json
 
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
+from guardian_tales.core.limits import MAX_REVISION
 
 from .characters import hero_transaction
 from .experimental_static import FAMILIES, PORTRAIT, raid_forms
 
 MAX_INT = 0x7FFFFFFF
-MAX_REVISION = 0x7FFFFFFFFFFFFFFF
 
 
 def integer(value, minimum=0, maximum=MAX_INT):

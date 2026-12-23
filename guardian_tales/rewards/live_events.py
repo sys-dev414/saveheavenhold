@@ -3,10 +3,11 @@
 
 from datetime import datetime, timezone
 
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.weapon_enhance import decimal_id
 from guardian_tales.rewards import live_quiz, return_event
 from guardian_tales.rewards.live_event_rewards import enroll_scheduled_events
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 ROUTE = "/live-event/enter"
 EVENT_MAPS = (

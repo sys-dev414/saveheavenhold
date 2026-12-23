@@ -6,6 +6,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.punchking_static import atomic_write
 from guardian_tales.modes.guild.raid_static import (
     compress,
@@ -15,7 +16,6 @@ from guardian_tales.modes.guild.raid_static import (
     selected_static_seed,
 )
 from guardian_tales.runtime.state_lock import StateLock
-from guardian_tales.settlement.village import integer
 
 SELECTION = "tetis_map_trial.json"
 STOCK_STAGE = 280010011

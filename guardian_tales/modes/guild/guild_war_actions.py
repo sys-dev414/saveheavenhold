@@ -5,7 +5,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 from guardian_tales.teams.presets import owned_party_preset
 
 from . import guild_war, guild_war_static

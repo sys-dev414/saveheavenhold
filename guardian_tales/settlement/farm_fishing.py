@@ -7,9 +7,10 @@ from collections import Counter
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.campaigns.campaign import FREE_GEMS
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
 
 from . import farm_state
-from .village import INT_MAX, integer
 
 BASE = "/heavenholdfarm/"
 CAST = BASE + "use-bait"

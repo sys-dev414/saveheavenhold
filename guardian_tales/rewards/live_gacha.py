@@ -5,9 +5,10 @@ import random
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.solo_dungeons import transact
 from guardian_tales.rewards.live_event_rewards import award, definitions
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 DRAW = "/live-event/claim-giant-gacha-machine-draw-rewards"
 BUY = "/live-event/claim-giant-gacha-machine-giveaway-reward"

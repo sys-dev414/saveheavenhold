@@ -6,10 +6,11 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.rewards.live_event_rewards import definitions
 from guardian_tales.rewards.live_points import grant_event_rewards
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 SETUP = "/live-event/set-up-quiz-board"
 ANSWER = "/live-event/quiz-answer"

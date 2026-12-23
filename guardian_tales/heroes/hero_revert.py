@@ -4,9 +4,11 @@
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
+from guardian_tales.inventory.currencies import GOLD
 from guardian_tales.modes.solo_dungeons import transact
 from guardian_tales.rewards.challenges import grant_reward
-from guardian_tales.settlement.village import GOLD, MAX_REVISION, integer
 
 from .awakening_catalog import catalog
 from .characters import owned_character

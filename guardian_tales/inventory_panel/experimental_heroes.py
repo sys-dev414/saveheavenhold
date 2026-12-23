@@ -6,6 +6,8 @@ from collections import Counter
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes import experimental_static
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.heroes.hero_equipment import (
@@ -14,7 +16,6 @@ from guardian_tales.heroes.hero_equipment import (
     validate_item,
 )
 from guardian_tales.inventory.item_sell import gear_slots
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .equipment_grants import HIDDEN_EQUIPMENT
 from .experimental_presets import linked_presets

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run-local artifact retention and starting benefits for Kama-ZONE challenges."""
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from . import kamazone, kamazone_practice, kamazone_silver
 from . import kamazone_event_effects as effects

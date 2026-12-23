@@ -4,8 +4,8 @@
 import json
 from functools import lru_cache
 
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import decode, records
-from guardian_tales.settlement.village import integer
 
 
 @lru_cache(maxsize=2)

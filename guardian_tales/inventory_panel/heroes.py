@@ -8,6 +8,8 @@ from uuid import uuid4
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes import (
     awakening_catalog,
     experimental_static,
@@ -21,7 +23,6 @@ from guardian_tales.heroes import (
     imported_training,
 )
 from guardian_tales.heroes.characters import owned_character
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .experimental_heroes import experimental_name
 from .game_save import GameSaveEditor

@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from .tetis_progress import load_catalog, read_progress, save_progress, set_abilities, set_loadout
 

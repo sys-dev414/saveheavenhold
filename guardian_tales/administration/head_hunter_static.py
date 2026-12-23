@@ -8,9 +8,9 @@ from functools import lru_cache
 
 from guardian_tales.content.native_rows import binary_rows, pack_rows, same_definition
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_custom import binary_name_hash
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
-from guardian_tales.settlement.village import integer
 
 SOURCE = 9060604
 VARIANT = 9060605

@@ -6,9 +6,8 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.campaign import FREE_GEMS, RESERVE_STAMINA
+from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.modes.guild.raid_static import source_tables
-
-from .stamina_regen import MAX_REVISION
 
 LOCAL_RESERVE_LIMIT = 30_000
 

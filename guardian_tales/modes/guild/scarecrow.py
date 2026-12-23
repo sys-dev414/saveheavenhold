@@ -5,8 +5,8 @@ import json
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import owned_character
-from guardian_tales.settlement.village import integer
 from guardian_tales.teams.presets import GEAR_FIELDS, owned_party_preset
 
 from .guild_menu import SCARECROW_RECORDS, castle_user, saved_member

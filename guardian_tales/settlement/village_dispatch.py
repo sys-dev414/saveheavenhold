@@ -5,9 +5,11 @@ import json
 import random
 from functools import lru_cache
 
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import decode, records
 
-from .village import MAX_REVISION, current_village, integer
+from .village import current_village
 
 PREPARE = "/lobby-village/prepare-dispatch"
 

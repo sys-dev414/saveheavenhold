@@ -53,6 +53,7 @@ from guardian_tales.campaigns.campaign_complete import campaign_test_enabled
 from guardian_tales.campaigns.story_quests import ROUTES as STORY_QUEST_ROUTES
 from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
+from guardian_tales.core.limits import INT_MAX
 from guardian_tales.heroes import (
     equipment_repair,
     experimental_static,
@@ -192,7 +193,6 @@ from guardian_tales.settlement import (
     village_purchase,
     village_tickets,
 )
-from guardian_tales.settlement.village import INT_MAX
 from guardian_tales.summons import collab_mileage, summon_festival
 from guardian_tales.summons import history as summon_history
 from guardian_tales.summons.summon_payment import CHARACTER_ROUTE, WEAPON_ROUTE

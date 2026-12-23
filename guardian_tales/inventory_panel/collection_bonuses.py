@@ -5,8 +5,9 @@ import hashlib
 import json
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.rewards.equipment_book import collection_extras
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from .game_save import GameSaveEditor
 

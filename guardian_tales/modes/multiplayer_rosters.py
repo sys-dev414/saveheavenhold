@@ -3,9 +3,10 @@
 
 import json
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.inventory.items import inventory_item
-from guardian_tales.settlement.village import INT_MAX, integer
 from guardian_tales.teams.presets import GEAR_FIELDS
 
 

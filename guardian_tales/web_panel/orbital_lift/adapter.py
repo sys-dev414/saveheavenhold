@@ -3,8 +3,9 @@
 
 import json
 
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.orbital.orbital import LAST_SELECTABLE_FLOOR, load_entry_floors
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from ...inventory_panel.game_save import GameSaveEditor
 

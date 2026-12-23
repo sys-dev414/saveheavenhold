@@ -4,7 +4,8 @@
 import json
 from functools import lru_cache
 
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_tickets
 
 from .characters import hero_resource, hero_transaction, owned_character

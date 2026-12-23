@@ -4,8 +4,8 @@
 import json
 import time
 
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.weapon_enhance import decimal_id
-from guardian_tales.settlement.village import integer
 
 from . import story_quests
 from .campaign import STAGE_OPENED

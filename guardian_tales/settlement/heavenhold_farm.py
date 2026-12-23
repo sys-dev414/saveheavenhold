@@ -4,8 +4,10 @@
 import time
 from functools import partial
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
+
 from . import farm_fishing, farm_state, farm_work, farm_workshop
-from .village import INT_MAX, integer
 
 RESOURCE = "UserHeavenHoldFarm"
 ENTER = "/heavenholdfarm/enter"

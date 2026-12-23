@@ -6,12 +6,12 @@ from datetime import datetime, time, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts import my_room
+from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.expedition.coop_practice import PUSH, RESULTS
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.multiplayer_rosters import bot_party, host_party, roster_data
 from guardian_tales.runtime.protocol import Packet
-from guardian_tales.settlement.village import integer
 from guardian_tales.teams.presets import current_group, validate_members
 
 MARKER = "arena_bot_practice.enabled"

@@ -4,8 +4,11 @@
 import json
 from collections import Counter
 
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
+
 from .basecamp import MASTERY_POINTS
-from .village import INT_MAX, MAX_REVISION, current_village, integer
+from .village import current_village
 
 ROUTE = "/user/guardian-mastery-level-up"
 

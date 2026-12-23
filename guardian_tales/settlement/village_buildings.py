@@ -7,11 +7,14 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
+from guardian_tales.inventory.currencies import SOUL_POINTS
 from guardian_tales.modes.guild.raid_static import source_tables
 
 from . import farm_state, village_construction
-from .village import MAX_REVISION, SOUL_POINTS, current_village, integer
+from .village import current_village
 
 PREFIX = "/lobby-village/"
 SKIN = PREFIX + "change-building-asset"

@@ -6,9 +6,10 @@ from decimal import Decimal
 from threading import Lock
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.item_sell import gear_references
 from guardian_tales.inventory.relic_options import custom_relics, target_item
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .game_save import GameSaveEditor
 

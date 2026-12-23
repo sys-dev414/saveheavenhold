@@ -4,7 +4,7 @@
 import math
 import random
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 
 def pools(mode, season, combat):

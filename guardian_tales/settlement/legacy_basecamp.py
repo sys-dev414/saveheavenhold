@@ -6,8 +6,10 @@ import time
 from math import isfinite
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
-from guardian_tales.settlement.village import GOLD, MAX_REVISION, MAX_TIME, integer
+from guardian_tales.inventory.currencies import GOLD
 
 from . import basecamp_parties, farm_state, legacy_heavenhold, village_tickets
 

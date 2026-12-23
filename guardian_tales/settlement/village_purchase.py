@@ -7,12 +7,13 @@ from datetime import datetime, timezone
 from guardian_tales.campaigns.story_handles import catalog as item_catalog
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.lobby_ui.lobby import village_shop
 from guardian_tales.lobby_ui.shop_currency import name as currency_name
 from guardian_tales.summons.summon_payment import spend_gems
 
-from .village import MAX_REVISION, integer
 from .village_buildings import catalog, spend_sp
 
 ROUTE = "/lobby-village/buy-shop"

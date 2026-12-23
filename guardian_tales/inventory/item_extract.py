@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Extract a native equipment-ID batch without granting Magic Metal or rewards."""
 
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from .item_lock import MAX_BATCH
 from .item_sell import EXTRACT, dispose

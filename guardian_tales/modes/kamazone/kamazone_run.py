@@ -10,8 +10,8 @@ import secrets
 from functools import lru_cache
 from threading import Lock
 
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.punchking_static import atomic_write
-from guardian_tales.settlement.village import integer
 from guardian_tales.teams.presets import GEAR_FIELDS, owned_party_preset, validate_members
 
 from . import (

@@ -6,9 +6,9 @@ import re
 from functools import lru_cache
 
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 from guardian_tales.settlement import heavenhold_farm
-from guardian_tales.settlement.village import integer
 
 from . import progression
 

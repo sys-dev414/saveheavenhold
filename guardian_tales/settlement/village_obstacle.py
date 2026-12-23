@@ -4,7 +4,10 @@
 import json
 import time
 
-from .village import MAX_REVISION, MAX_TIME, current_village, integer
+from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
+from guardian_tales.core.validation import integer
+
+from .village import current_village
 
 ROUTE = "/lobby-village/remove-obstacle"
 

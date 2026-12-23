@@ -12,10 +12,10 @@ from guardian_tales.campaigns.campaign import CHARGED_STAMINA, FREE_GEMS, RESERV
 from guardian_tales.campaigns.story_handles import catalog
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.guild_raid import party_damage_total
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.challenges import grant_reward
-from guardian_tales.settlement.village import integer
 from guardian_tales.summons.summon_payment import spend_gems, spend_tickets
 
 from . import solo_dungeons as dungeons

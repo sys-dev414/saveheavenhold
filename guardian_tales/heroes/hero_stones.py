@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pay for a hero upgrade using the selected Dream currency and personal stones."""
 
-from guardian_tales.settlement.village import MAX_REVISION, integer
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_tickets as spend_stackables
 
 

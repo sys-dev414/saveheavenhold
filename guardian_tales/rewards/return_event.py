@@ -5,8 +5,9 @@ from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons as dungeons
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from . import daily_progress, live_event_rewards
 

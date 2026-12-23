@@ -4,8 +4,9 @@
 from copy import deepcopy
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons
-from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.teams.presets import owned_party_preset
 
 CHALLENGE = "/single-raid/challenge"

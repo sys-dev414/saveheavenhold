@@ -6,10 +6,12 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.campaign import FREE_GEMS
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION, MAX_TIME
+from guardian_tales.core.validation import integer
 from guardian_tales.rewards.stamina_regen import TIMESTAMP
 
 from .mastery import MASTERY_POINTS, invested_points, load_catalog, saved_mastery
-from .village import INT_MAX, MAX_REVISION, MAX_TIME, current_village, integer
+from .village import current_village
 
 ROUTE = "/user/reset-guardian-mastery-level"
 

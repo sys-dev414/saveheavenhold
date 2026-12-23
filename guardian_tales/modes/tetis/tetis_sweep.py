@@ -6,10 +6,11 @@ from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.story_quests import grant
-from guardian_tales.settlement.village import INT_MAX, integer
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
+from guardian_tales.inventory.currencies import GOLD
 from guardian_tales.summons.summon_payment import spend_gems
 
-GOLD = 70001
 RNG = random.SystemRandom()
 
 

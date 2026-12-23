@@ -8,9 +8,10 @@ from functools import lru_cache
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.modes.guild.raid_static import source_tables
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .challenges import grant_reward
 

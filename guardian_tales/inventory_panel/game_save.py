@@ -6,8 +6,9 @@ import json
 import sqlite3
 from contextlib import closing, contextmanager
 
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.runtime.state_lock import StateLock
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 
 class GameSaveEditor:

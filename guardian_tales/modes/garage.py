@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_gems
 
 from .garage_rewards import catalog, collect, prepare_run

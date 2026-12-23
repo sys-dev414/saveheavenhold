@@ -7,10 +7,12 @@ import time
 from ctypes import c_float
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
+from guardian_tales.inventory.currencies import GOLD, SOUL_POINTS
 
 from . import basecamp_parties, farm_state, village
-from .village import GOLD, MAX_REVISION, MAX_TIME, SOUL_POINTS, integer
 
 PREFIX = "/lobby-village/"
 CHANGE, UNLOCK = PREFIX + "change-basecamp-party", PREFIX + "unlock-basecamp-party"

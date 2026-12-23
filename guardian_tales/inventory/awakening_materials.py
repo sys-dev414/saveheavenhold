@@ -8,11 +8,13 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
+from guardian_tales.inventory.currencies import GOLD
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.challenges import grant_reward
 from guardian_tales.settlement.farm_state import pay
-from guardian_tales.settlement.village import GOLD, MAX_REVISION, integer
 
 from .jewel_upgrade import owned_inventory, target_row
 from .weapon_options import encode

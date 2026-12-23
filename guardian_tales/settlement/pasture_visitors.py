@@ -4,8 +4,10 @@
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
+
 from . import farm_state
-from .village import INT_MAX, integer
 
 PRAY = "/pasture/pray-monster/v2"
 VISIT = "/pasture/visit-monster"

@@ -8,8 +8,9 @@ from functools import lru_cache
 from itertools import accumulate
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import decode, records
-from guardian_tales.settlement.village import MAX_REVISION, integer
 
 from .item_lock import INVENTORIES, MAX_BATCH
 from .weapon_enhance import decimal_id

@@ -3,8 +3,9 @@
 
 import json
 
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.rewards.challenges import allocate_reward_item
-from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from .weapon_enhance import decimal_id
 

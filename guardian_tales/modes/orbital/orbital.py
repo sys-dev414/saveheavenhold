@@ -6,9 +6,10 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.versions import manifest_version
+from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.runtime.packet_reader import MAX_PACKET
-from guardian_tales.teams.presets import MAX_REVISION, integer, owned_party_preset
+from guardian_tales.teams.presets import integer, owned_party_preset
 
 ORBITAL_ENTRY_ROUTE = "/tower-infinity/start-stage"
 ORBITAL_EXIT_ROUTE = "/tower-infinity/end-stage"

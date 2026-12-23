@@ -8,12 +8,14 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.core.limits import MAX_REVISION
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.stamina_regen import TIMESTAMP
 
 from . import farm_state, legacy_gift
-from .village import MAX_REVISION, current_village, integer
+from .village import current_village
 
 ROUTE = "/lobby-village/receive-gift"
 

@@ -7,17 +7,11 @@ import struct
 import time
 
 from guardian_tales.accounts.snapshots import preserved_read
+from guardian_tales.core.limits import INT_MAX, MAX_REVISION, MAX_TIME
+from guardian_tales.core.validation import integer
+from guardian_tales.inventory.currencies import GOLD, SOUL_POINTS
 
 ROUTE = "/lobby-village/harvest-all"
-SOUL_POINTS = 70012
-GOLD = 70001
-INT_MAX = 0x7FFFFFFF
-MAX_REVISION = 0x7FFFFFFFFFFFFFFF
-MAX_TIME = 253402300799
-
-
-def integer(value, maximum=INT_MAX, minimum=0):
-    return type(value) is int and minimum <= value <= maximum
 
 
 def number(value):

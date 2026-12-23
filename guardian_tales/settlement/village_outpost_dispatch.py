@@ -3,8 +3,9 @@
 
 import random
 
+from guardian_tales.core.validation import integer
+
 from . import farm_state
-from .village import integer
 
 EFFECTS = {
     "DispatchTimeDecrease": ("RarityDispatchTimeDecrease", "SpecializationMatchTimeDecrease"),

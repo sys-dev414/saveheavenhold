@@ -5,9 +5,9 @@ import json
 from functools import lru_cache
 
 from guardian_tales.content.static_cache import prepare_static
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.inventory_expansion import expansion_rows
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
-from guardian_tales.settlement.village import integer
 from guardian_tales.teams.presets import ORBITAL_PRESET_TYPE, local_orbital_slot_count
 
 

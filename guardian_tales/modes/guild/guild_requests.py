@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import preserved_read
-from guardian_tales.settlement.village import integer
+from guardian_tales.core.validation import integer
 
 from .guild_menu import saved_member
 from .raid_static import source_tables

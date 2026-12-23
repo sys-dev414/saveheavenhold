@@ -5,10 +5,11 @@ import secrets
 import time
 
 from guardian_tales.campaigns.campaign import CHARGED_STAMINA, RESERVE_STAMINA
+from guardian_tales.core.limits import INT_MAX
+from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_gems
 
 from . import farm_state
-from .village import INT_MAX, integer
 
 PLANT = "/heavenholdfarm/plant"
 MULTI_PLANT = "/heavenholdfarm/multi-plant"

@@ -7,10 +7,9 @@ from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.campaigns.campaign import STAGE_CLEARED, STAGE_OPENED
+from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.modes.guild.raid_static import source_tables
-
-from .village import integer
 
 ENTER = "/heavenhold/enter"
 RESOURCE = "UserHeavenHold"

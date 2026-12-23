@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate client-managed badge selection without rewriting the saved account."""
 
+from guardian_tales.core.validation import integer
 from guardian_tales.inventory.cosmetic_items import cosmetic_specs
-from guardian_tales.settlement.village import integer
 
 ROUTE = "/user/set-profile-badge"
 
