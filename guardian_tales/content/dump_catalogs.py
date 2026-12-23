@@ -31,6 +31,23 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     heroes = tables["heroes"]
     playable = [r for r in heroes if r.get("Playable")]
     constants = tables["constants"]
+    experience = _training(tables, heroes, write)
+    build_summon_catalogs(playable, constants, write)
+    _stamina_and_tutorial(tables, constants, write)
+    _hero_knowledge(tables, playable, experience, write)
+    _attendance(tables, write)
+    items = tables["items"]
+    _weapons(tables, items, write)
+    _jewels_and_relics(tables, items, write)
+    _offline_modes(tables, write)
+    _mastery(tables, write)
+    _guild_events(tables, write)
+    _settlement_missions(tables, write)
+    _village_harvest(tables, write)
+    _punchking(tables, write)
+
+
+def _training(tables, heroes, write):
     exps = tables["exps2"]
     experience = [0] + [r["TotalExps"] for r in exps["LevelExps"]]
     caps = [
@@ -54,7 +71,10 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         },
         True,
     )
+    return experience
 
+
+def build_summon_catalogs(playable, constants, write):
     base = {
         str(r["Id"]): {"rank": r["Rank"], "category": r["SummonCategory"]}
         for r in playable
@@ -96,6 +116,9 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
             ]
         },
     )
+
+
+def _stamina_and_tutorial(tables, constants, write):
     write(
         "stamina_purchase",
         {
@@ -115,6 +138,8 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     )
     write("tutorial", {"ids": sorted({r["Id"] for r in tables.get("tutorial", [])})})
 
+
+def _hero_knowledge(tables, playable, experience, write):
     knowledge = defaultdict(list)
     for row in tables.get("knowledgecollection", {}).get("HeroKnowledge", []):
         knowledge[row["OriginId"]].append(
@@ -158,6 +183,9 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
             }
         },
     )
+
+
+def _attendance(tables, write):
     attendance = defaultdict(list)
     for row in tables.get("attendance", {}).get("Monthly", []):
         attendance[str(row["GroupId"])].append({"Day": row["Day"], "Rewards": row["Rewards"]})
@@ -166,7 +194,8 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         write("attendance", {"origin_group": first, "active_group": active, "groups": attendance})
         write("attendance_mock", {"origin_group": first, "active_group": active, "days": 28}, True)
 
-    items = tables["items"]
+
+def _weapons(tables, items, write):
     weapons = [r for r in items if r.get("Type") in {"weapon", "shield", "accessory"}]
     enhancement = tables["weaponenhance"]
     wc = enhancement["Constants"]
@@ -237,6 +266,9 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         },
         True,
     )
+
+
+def _jewels_and_relics(tables, items, write):
     grades = {r["Grade"]: r for r in tables.get("inlaid", {}).get("JewelGrade", [])}
     jewels = [r for r in items if r.get("Type") == "jewel"]
     write(
@@ -291,6 +323,9 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         },
         True,
     )
+
+
+def _offline_modes(tables, write):
     for name, value in {
         "orbital_entry": {"floors": [r["Id"] for r in tables.get("infinitytowerfloors", [])]},
         "orbital_completion": {"no_rewards": True},
@@ -304,6 +339,9 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         },
     }.items():
         write(name, value, True)
+
+
+def _mastery(tables, write):
     guardian = tables.get("guardianlevel", {})
     gc = guardian.get("Constants", {})
     write(
@@ -327,6 +365,8 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
         True,
     )
 
+
+def _guild_events(tables, write):
     dates = {r["Id"]: r for r in tables.get("seasondate", {}).get("EventPeriod", [])}
 
     def stamp(value):
@@ -385,7 +425,6 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     ]
     if meteor:
         write("guild_meteor_entry", {"fresh_local": True, "seasons": meteor}, True)
-    _settlement_missions(tables, write)
 
 
 def _catalog_reward(row, spec):
@@ -491,6 +530,9 @@ def _settlement_missions(tables, write):
     if festival.get("Seasons"):
         current = max(festival["Seasons"], key=lambda r: r["Id"])
         write("festival_shop", festival_shop_catalog(festival, current, items))
+
+
+def _village_harvest(tables, write):
     village = tables.get("lobbyvillage", {})
     buildings = {}
     for row in village.get("LobbyBuildings", []):
@@ -543,6 +585,9 @@ def _settlement_missions(tables, write):
         },
         True,
     )
+
+
+def _punchking(tables, write):
     punch = tables.get("guildpunchking", {})
     monsters = {r["Id"]: r for r in punch.get("Monsters", [])}
     latest = sorted(punch.get("Seasons", []), key=lambda r: r["Id"], reverse=True)[:3]
