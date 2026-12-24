@@ -1,6 +1,8 @@
 # Guardian Tales Local Server · Korean client fork
 
-**For Korea 3.59.0 (435), start with [the Korean client guide](docs/korean-client.md).** Use the executable built from this fork. If Setup already shows the verified KR content, choose **Select save ZIP** and skip game import. Use a separate Android 12 instance for offline play.
+**[Download the KR launcher for Windows x64 (ZIP)](https://github.com/Vojaka894584/saveheavenhold-kr/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip)** · [Korean client setup](docs/korean-client.md) · [Release notes](https://github.com/Vojaka894584/saveheavenhold-kr/releases/latest)
+
+For Korea **3.59.0 (435)**, extract the complete ZIP and run `Launcher.exe`. Bring your own KR game files and local save. If Setup already shows verified KR content, skip game import. Use a separate Android 12 instance for offline play.
 
 The upstream releases and their in-game verification below cover the European builds. This fork keeps those profiles and selects the Korean distribution from matching content.
 
@@ -19,7 +21,7 @@ Run a private Guardian Tales server for one account on your computer. Play your 
 
 ## Windows launcher quick start
 
-1. Download the latest **Windows x64** launcher ZIP from [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases). Extract the entire ZIP into a writable folder and run `Launcher.exe`.
+1. [Download the latest KR Windows x64 ZIP](https://github.com/Vojaka894584/saveheavenhold-kr/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip). Extract the entire ZIP into a writable folder and run `Launcher.exe`.
 2. In **Setup → Select game folder**, choose your extracted game dump. Select `base.apk` and its matching ARM64 split together, or one complete `.apks` archive. For a prepared pack, use **Select manifest** with the original ZIP parts beside it.
 3. Choose **Select save ZIP** and select your intact `guardian-tales-save-import-*.zip`. Wait for the game files and account checks to finish.
 4. Start a dedicated Android 12 instance in MuMu Player 12. Leave it on the Android home screen, choose **Refresh MuMu** in the launcher, select the instance and click **Play**. For packs without APKs, use **Install / update APKs** first.
@@ -38,7 +40,7 @@ For root and disk settings, profile location and update instructions, see the [m
 ## Backups and updates
 
 - **Back up progress.** With the session stopped, use **Setup → Local account → Export save ZIP**. Keep the ZIP outside the launcher folder. Restore it with **Select save ZIP** and supply the game files separately.
-- **Update the launcher.** Stop the session and close the game, emulator, web panel and any separate services. Leave the launcher open. Choose **Check for updates** to compare versions and build numbers, see the download size and read any release notes. Choose **Later** or **Update & restart**. Older launchers show a simpler confirmation until updated.
+- **Update the KR launcher.** Stop the session and close the launcher. Extract the latest KR ZIP into a new folder. Copy your existing KR `Player data` folder next to the new `Launcher.exe` before starting it. Keep the original folder as a backup.
 - **Update the Android game.** Stop the session. In **Setup → Game files → Change game files**, import the new matching files. Select your usual instance, click **Play** and confirm the upgrade. A supported upgrade from 3.57 to 3.58 keeps your local save.
 - **Local certificates.** Starting a Windows or macOS launcher session renews the local root when it has expired or has less than 48 hours left. You can leave the launcher closed between sessions. [Standalone setups use a different renewal procedure](docs/mumu-client.md#replace-an-expiring-or-expired-ca).
 

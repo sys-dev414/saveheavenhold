@@ -2,7 +2,9 @@
 
 The Windows fork targets **Guardian Tales KR 3.59.0 (435)**. The portable launcher keeps its own `Player data` folder next to `Application`. It can run without a network connection once the game data and a local save have been installed. The Korean game APKs and exported local account are separate inputs.
 
-## Start with the prepared launcher
+## Start the Windows launcher
+
+[Download the latest KR launcher for Windows x64](https://github.com/Vojaka894584/saveheavenhold-kr/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip) and extract the entire ZIP into a writable folder. On a fresh installation, follow [Rebuild the content from local files](#rebuild-the-content-from-local-files) before selecting a save.
 
 1. Open `Launcher.exe` in the Korean launcher folder. If **Setup → Game files** shows `kr-3.59.0-device-dump`, leave the game files in place.
 2. Choose **Setup → Local account → Select save ZIP**. Pick a local server export containing `server.sqlite3` and `server.sqlite3.sha256` at the ZIP root. Keep the original ZIP as a backup. This does not sign in to a Korean online account.
