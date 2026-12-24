@@ -662,6 +662,14 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertTrue(content)
         self.assertIsNone(page.getheader("ETag"))
 
+    def test_large_panel_response_survives_immediate_close(self):
+        brand = self.root / "brand.png"
+        for size in (16384, 16385, 65535, 65536, 89033, 1048577):
+            with self.subTest(size=size):
+                data = (bytes(range(256)) * (size // 256 + 1))[:size]
+                brand.write_bytes(data)
+                self.assertEqual(self.call("/brand.png", Connection="close"), data)
+
     def test_artwork_on_reused_connection_after_gzipped_listing(self):
         brand = self.root / "brand.png"
         brand.write_bytes(b"first image")

@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import socket
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -96,7 +97,15 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
         )
         self.end_headers()
-        if status != 304:
+        if status == 304:
+            return
+        chunk_size = 16 * 1024
+        if sys.platform == "win32" and self.close_connection and len(data) > chunk_size:
+            # Large single writes can stall Windows loopback readers on immediate close.
+            body = memoryview(data)
+            for offset in range(0, len(body), chunk_size):
+                self.wfile.write(body[offset : offset + chunk_size])
+        else:
             self.wfile.write(data)
 
     def json(self, status, value):
