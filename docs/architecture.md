@@ -166,6 +166,28 @@ The [dependency check](../tests/core/test_dependencies.py) in the core test
 group checks direct module-level imports for cycles and imports of shared
 helpers through those game modes. It does not evaluate dynamic imports.
 
+## Game request dispatch
+
+[BootstrapSession](../guardian_tales/runtime/bootstrap.py) checks the packet
+header, registered route and JSON body before enforcing the sign-in requirement.
+Only `PRE_SIGN_IN_ROUTES` can run before sign-in. Dispatch order matters when
+more than one handler knows a route.
+
+1. Account previews and local handlers run first. This includes live collection
+   reads, even when an imported snapshot has saved collection data.
+2. An imported account applies its operation and campaign checks. A preserved
+   startup response takes precedence over later handlers, even when it is an
+   empty object. Only a missing response permits dispatch to continue.
+3. The remaining game modes and lobby run before account actions and reads.
+   The session retains pending pushes and the last Colosseum opponents.
+4. Static data, server information, announcements and sign-in use their own
+   response formats. Unsupported operations still raise a packet error.
+
+[Account actions](../guardian_tales/runtime/account_actions.py) receive the
+request body and a callback that resolves the operation ID only when required.
+Retries use the same request epoch and sequence number. Only `UNHANDLED` permits
+fallback to account reads. A JSON null result is a completed action.
+
 ## Account lifecycle
 
 1. The database creates one local UUID and an empty account template.
@@ -182,6 +204,13 @@ All sessions map to this one local account. The credential implementation is an
 interoperability mechanism, not multiuser authentication or authorization.
 
 ## Persistence
+
+[AccountStore](../guardian_tales/accounts/account.py) calls the
+[schema helpers](../guardian_tales/accounts/schema.py) to create tables in
+order and prepare the saved profile. The store commits before checking story
+unlocks. An offline editor binding with `initialize=False` skips all three steps.
+The [dispatch tests](../tests/core/test_dispatch.py) exercise these boundaries
+using in-memory databases.
 
 The backend owns one SQLite connection on the asyncio event-loop thread. Profile
 JSON, prologue selection, local identity/secrets, attendance claims, the active campaign stage and diagnostic

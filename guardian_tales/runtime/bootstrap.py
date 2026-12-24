@@ -32,9 +32,6 @@ from guardian_tales.accounts.account import (
 from guardian_tales.accounts.account_costs_static import (
     bootstrap_seed as account_costs_bootstrap_seed,
 )
-from guardian_tales.accounts.account_name import ROUTE as ACCOUNT_NAME_ROUTE
-from guardian_tales.accounts.portrait_frame import ROUTE as PORTRAIT_FRAME_ROUTE
-from guardian_tales.accounts.representative_character import ROUTE as REPRESENTATIVE_CHARACTER_ROUTE
 from guardian_tales.accounts.snapshots import (
     ACCOUNT_READS,
     IMPORTED_MUTATIONS,
@@ -50,8 +47,6 @@ from guardian_tales.administration.test_item_static import (
 )
 from guardian_tales.campaigns import story_interactions, story_rewards, story_world_pass
 from guardian_tales.campaigns.campaign_complete import campaign_test_enabled
-from guardian_tales.campaigns.story_quests import ROUTES as STORY_QUEST_ROUTES
-from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.content.static_cache import selected_static_seed
 from guardian_tales.core.limits import INT_MAX
@@ -60,36 +55,18 @@ from guardian_tales.heroes import (
     experimental_static,
     guardian_level,
     hero_ascent,
-    hero_awakening,
-    hero_blessing,
-    hero_evolution,
-    hero_limit_break,
-    hero_myth,
-    hero_reset,
     hero_revert,
     knight_training,
-    training_room,
     training_unlock,
 )
-from guardian_tales.heroes.hero_equipment import ALL_ROUTES as HERO_EQUIPMENT_ROUTES
 from guardian_tales.inventory import (
     awakening_materials,
     engrave_reroll,
     evolution_stone_exchange,
-    inventory_expansion,
-    jewel_socket,
-    merch_enhance,
     merch_trade,
-    mystery_evolution,
     relic_forge,
     retired_raid_currency,
-    selection_box,
-    weapon_evolution,
 )
-from guardian_tales.inventory.item_extract import ROUTE as ITEM_EXTRACT_ROUTE
-from guardian_tales.inventory.item_lock import ROUTES as ITEM_LOCK_ROUTES
-from guardian_tales.inventory.item_sell import ROUTE as ITEM_SELL_ROUTE
-from guardian_tales.inventory.jewel_upgrade import ROUTES as JEWEL_UPGRADE_ROUTES
 from guardian_tales.lobby_ui import lobby_notice, lobby_shop
 from guardian_tales.lobby_ui.lobby import LOBBY_ROUTES
 from guardian_tales.lobby_ui.lobby import respond as lobby_response
@@ -108,7 +85,6 @@ from guardian_tales.modes import (
     tower_levels,
 )
 from guardian_tales.modes.expedition import (
-    coop_coins,
     coop_practice,
     coop_presets,
     coop_room,
@@ -150,7 +126,7 @@ from guardian_tales.modes.orbital.orbital import (
 from guardian_tales.modes.orbital.orbital import end as end_orbital
 from guardian_tales.modes.orbital.orbital import enter as enter_orbital
 from guardian_tales.modes.orbital.orbital import save_formation as save_orbital_formation
-from guardian_tales.modes.tetis import tetis, tetis_map_trial, tetis_presets
+from guardian_tales.modes.tetis import tetis, tetis_map_trial
 from guardian_tales.rewards import (
     achievement_claims,
     achievements,
@@ -188,19 +164,16 @@ from guardian_tales.settlement import (
     pasture,
     village_buildings,
     village_complaints,
-    village_dispatch,
     village_outpost,
     village_purchase,
     village_tickets,
 )
 from guardian_tales.summons import collab_mileage, summon_festival
 from guardian_tales.summons import history as summon_history
-from guardian_tales.summons.summon_payment import CHARACTER_ROUTE, WEAPON_ROUTE
-from guardian_tales.summons.weapon_summon import ROUTE as WEAPON_SUMMON_ROUTE
 from guardian_tales.teams import multi_presets, preset_reads
-from guardian_tales.teams.party_members import ROUTE as PARTY_MEMBER_ROUTE
-from guardian_tales.teams.preset_order import ROUTE as PRESET_REORDER_ROUTE
 
+from . import account_actions
+from .account_actions import HERO_MUTATION_HANDLERS as HERO_MUTATION_HANDLERS
 from .packet_reader import lz4_block
 from .protocol import Packet, PacketError
 
@@ -208,19 +181,6 @@ PUSH_MODE_HANDLERS = {
     **dict.fromkeys(coop_room.ROUTES, coop_room.respond),
     **dict.fromkeys(arena_practice.ROUTES, arena_practice.respond),
     **dict.fromkeys(deathmatch_practice.ROUTES, deathmatch_practice.respond),
-}
-
-HERO_MUTATION_HANDLERS = {
-    hero_awakening.ROUTE: hero_awakening.awaken,
-    hero_awakening.RECALL: hero_awakening.recall,
-    hero_evolution.ROUTE: hero_evolution.evolve,
-    hero_limit_break.ROUTE: hero_limit_break.limit_break,
-    hero_myth.ROUTE: hero_myth.promote,
-    hero_reset.ROUTE: hero_reset.reset,
-    training_room.JOIN: training_room.join,
-    training_room.LEAVE: training_room.leave,
-    training_room.REACTIVATE: training_room.reactivate_legacy,
-    training_room.REACTIVATE_V2: training_room.reactivate,
 }
 
 LOCAL_MODE_HANDLERS = {
@@ -355,6 +315,20 @@ STATIC_SEEDS = {
     "/static-data/get": ("static_data_get.bin", 2),
     "/static-data/check-update": ("static_data_check.bin", 1),
 }
+
+# A registered route requires sign-in unless the client needs it during startup.
+PRE_SIGN_IN_ROUTES = frozenset(
+    (
+        "/auth/get-server-info",
+        "/announcement/all",
+        "/auth/sign-in",
+        "/auth/sign-up",
+        "/auth/get-previews",
+        "/auth/sign-up/v2",
+        "/static-data/device-specific-settings",
+        *STATIC_SEEDS,
+    )
+)
 
 
 def utc_now():
@@ -623,6 +597,10 @@ class BootstrapSession:
             offline_ad_actions.account_view(payload, self.store.account)
         return json_response(request, payload)
 
+    def _operation_id(self, request):
+        epoch = self.request_epoch or self.store.request_epoch(True)
+        return epoch + ":" + str(request["sequence_id"])
+
     def _handle(self, request):
         if (
             request["version"] != 1
@@ -637,15 +615,34 @@ class BootstrapSession:
         if route not in BOOTSTRAP_ROUTES:
             raise PacketError("API operation not implemented")
         body = read_json_body(request)
+        if not self.signed_in and route not in PRE_SIGN_IN_ROUTES:
+            raise PacketError("Local guest sign-in required")
         if route == "/auth/get-previews":
             return json_response(request, self.store.account_preview(body))
+
+        # Local handlers own their routes even when a snapshot has a saved response.
+        response = self._local_response(request, body)
+        if response is not None:
+            return response
+        if self.signed_in and is_imported(self.store.db):
+            response = self._imported_response(request, body)
+            if response is not None:
+                return response
+        response = self._mode_response(request, body)
+        if response is not None:
+            return response
+        if route in ACCOUNT_ROUTES:
+            return self._account_response(request, body)
+        if route in STATIC_SEEDS or route == "/static-data/device-specific-settings":
+            return self._static_response(request, body)
+        return self._server_response(request, body)
+
+    def _local_response(self, request, body):
+        route = request["api"]
         if route in PUSH_MODE_HANDLERS:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
-                epoch = self.request_epoch or self.store.request_epoch(True)
                 result, pushes = PUSH_MODE_HANDLERS[route](
-                    self.store.account, route, body, epoch + ":" + str(request["sequence_id"])
+                    self.store.account, route, body, self._operation_id(request)
                 )
                 response = json_response(request, result)
             except coop_room.RoomNotFound:
@@ -662,45 +659,31 @@ class BootstrapSession:
             self.pending_pushes.extend(pushes)
             return response
         if route in village_buildings.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
-            epoch = self.request_epoch or self.store.request_epoch(True)
-            operation_id = epoch + ":" + str(request["sequence_id"])
+            operation_id = self._operation_id(request)
             result = village_buildings.handle(self.store.account, route, body, operation_id)
             return json_response(request, result)
         if route in knight_training.ROUTES or route == training_unlock.ROUTE:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
-            epoch = self.request_epoch or self.store.request_epoch(True)
-            operation_id = epoch + ":" + str(request["sequence_id"])
+            operation_id = self._operation_id(request)
             if route == training_unlock.ROUTE:
                 result = training_unlock.unlock(self.store.account, body, operation_id)
             else:
                 result = knight_training.handle(self.store.account, route, body, operation_id)
             return json_response(request, result)
         if route in preset_reads.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             return json_response(request, preset_reads.read(self.store.account, route, body))
         if route in mini_games.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation = None
                 if route == mini_games.SAVE:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation = epoch + ":" + str(request["sequence_id"])
+                    operation = self._operation_id(request)
                 return mini_games.respond(self.store.account, request, body, operation)
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in LOCAL_MODE_HANDLERS:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
                 if route not in LOCAL_MODE_READS:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
+                    operation_id = self._operation_id(request)
                 handler = LOCAL_MODE_HANDLERS[route]
                 return json_response(
                     request, handler(self.store.account, route, body, operation_id)
@@ -717,42 +700,30 @@ class BootstrapSession:
             except (ValueError, FileNotFoundError) as exc:
                 raise PacketError(str(exc)) from exc
         if route in single_raid.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
                 if route in single_raid.MUTATIONS:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
+                    operation_id = self._operation_id(request)
                 return json_response(
                     request, single_raid.handle(self.store.account, route, body, operation_id)
                 )
             except (OSError, ValueError) as exc:
                 raise PacketError(str(exc)) from exc
         if route in scarecrow.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             epoch = self.request_epoch or self.store.request_epoch(True)
             return json_response(
                 request,
                 scarecrow.handle(self.store.account, route, body, epoch, request["sequence_id"]),
             )
         if route in tetis.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
-                epoch = self.request_epoch or self.store.request_epoch(True)
                 return json_response(
                     request,
-                    tetis.handle(
-                        self.store.account, route, body, epoch + ":" + str(request["sequence_id"])
-                    ),
+                    tetis.handle(self.store.account, route, body, self._operation_id(request)),
                 )
             except (ValueError, FileNotFoundError) as exc:
                 raise PacketError(str(exc)) from exc
         if route in ("/auth/unpause", "/auth/get-server-time"):
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             if body not in (None, {}):
                 raise PacketError("Clock synchronization accepts no parameters")
             return json_response(request, {"ServerTime": utc_now(), "StartOfDay": "00:00:00"})
@@ -762,72 +733,69 @@ class BootstrapSession:
             and type(body.get("StageId")) is int
             and body["StageId"] == classic_coop.STAGE_ID
         ):
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 return json_response(request, classic_coop.leave(self.store.account))
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in PUNCHKING_ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
                 if route in PUNCHKING_ACTIONS:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
+                    operation_id = self._operation_id(request)
                 return json_response(
                     request,
                     handle_punchking(self.store.account, route, body, operation_id),
                 )
             except ValueError as error:
                 raise PacketError(str(error)) from error
-        if self.signed_in and is_imported(self.store.db):
-            test_story = (
-                route.startswith("/stage/")
-                or route in story_interactions.ROUTES
-                or route in story_rewards.ROUTES
-                or route in story_world_pass.ROUTES
-            ) and campaign_test_enabled(self.store.db)
-            if (
-                route in ACCOUNT_ROUTES
-                and route not in ACCOUNT_READS | IMPORTED_MUTATIONS
-                and not test_story
-            ):
-                raise PacketError("Imported-account operation requires its own validated contract")
-            if story_rewards.is_story_feature(route, body) and not campaign_test_enabled(
-                self.store.db
-            ):
-                raise PacketError(
-                    "Imported account requires campaign test mode for story feature rewards"
-                )
-            # The Secret Shop overlays its saved offers with the current village's counters.
-            preserved = (
-                None
-                if test_story
-                or route == "/lobby-village/enter-shop"
-                or (route == offline_ads.INIT and offline_ads.rules(self.store.account))
-                else preserved_read(self.store.db, route)
+        return None
+
+    def _imported_response(self, request, body):
+        route = request["api"]
+        test_story = (
+            route.startswith("/stage/")
+            or route in story_interactions.ROUTES
+            or route in story_rewards.ROUTES
+            or route in story_world_pass.ROUTES
+        ) and campaign_test_enabled(self.store.db)
+        if (
+            route in ACCOUNT_ROUTES
+            and route not in ACCOUNT_READS | IMPORTED_MUTATIONS
+            and not test_story
+        ):
+            raise PacketError("Imported-account operation requires its own validated contract")
+        if story_rewards.is_story_feature(route, body) and not campaign_test_enabled(self.store.db):
+            raise PacketError(
+                "Imported account requires campaign test mode for story feature rewards"
             )
-            if preserved is not None:
-                try:
-                    validate_preserved_request(route, body)
-                except ValueError as error:
-                    raise PacketError(str(error)) from error
-                return json_response(request, preserved)
+        # The Secret Shop overlays its saved offers with the current village's counters.
+        preserved = (
+            None
+            if test_story
+            or route == "/lobby-village/enter-shop"
+            or (route == offline_ads.INIT and offline_ads.rules(self.store.account))
+            else preserved_read(self.store.db, route)
+        )
+        if preserved is not None:
+            try:
+                validate_preserved_request(route, body)
+            except ValueError as error:
+                raise PacketError(str(error)) from error
+            return json_response(request, preserved)
+        return None
+
+    def _mode_response(self, request, body):
+        route = request["api"]
         if route in kamazone_run.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 selected, source = kamazone_preview.selected_source(self.store.account)
-                epoch = self.request_epoch or self.store.request_epoch(True)
                 extras = kamazone_run.handle(
                     self.store.account,
                     source,
                     selected["season_id"],
                     route,
                     body,
-                    epoch + ":" + str(request["sequence_id"]),
+                    self._operation_id(request),
                 )
                 response = kamazone_preview.enter(self.store.account, {"IsPartial": False})
                 response.update(extras)
@@ -835,17 +803,14 @@ class BootstrapSession:
             except (OSError, ValueError) as exc:
                 raise PacketError(str(exc)) from exc
         if route == kamazone_practice.SAVE:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 selected, source = kamazone_preview.selected_source(self.store.account)
-                epoch = self.request_epoch or self.store.request_epoch(True)
                 kamazone_practice.save(
                     self.store.references,
                     source,
                     selected["season_id"],
                     body,
-                    epoch + ":" + str(request["sequence_id"]),
+                    self._operation_id(request),
                 )
                 # Return a complete idle singleton, including an exact positive-
                 # level Benefits array, so cleared selections do not linger and
@@ -856,8 +821,6 @@ class BootstrapSession:
             except (OSError, ValueError) as exc:
                 raise PacketError(str(exc)) from exc
         if route in kamazone_preview.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation = (
                     kamazone_preview.enter
@@ -868,61 +831,45 @@ class BootstrapSession:
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route == ORBITAL_ENTRY_ROUTE:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 return json_response(request, enter_orbital(self.store, body))
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in (ORBITAL_EXIT_ROUTE, ORBITAL_FORMATION_ROUTE):
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
-                epoch = self.request_epoch or self.store.request_epoch(True)
-                operation_id = epoch + ":" + str(request["sequence_id"])
+                operation_id = self._operation_id(request)
                 operation = end_orbital if route == ORBITAL_EXIT_ROUTE else save_orbital_formation
                 return json_response(request, operation(self.store, body, operation_id))
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in multi_presets.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
-                epoch = self.request_epoch or self.store.request_epoch(True)
-                operation_id = epoch + ":" + str(request["sequence_id"])
+                operation_id = self._operation_id(request)
                 return json_response(
                     request, multi_presets.handle(self.store.account, route, body, operation_id)
                 )
             except ValueError as error:
                 raise PacketError(str(error)) from error
         if route in PLAY_MENU_ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 return json_response(request, play_menu_read(self.store, route, body))
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in expedition.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
                 if route in expedition.progression.FIELDS:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
+                    operation_id = self._operation_id(request)
                 return json_response(
                     request, expedition.read(self.store, route, body, operation_id)
                 )
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in classic_coop.ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
                 if route == classic_coop.SELECT:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
+                    operation_id = self._operation_id(request)
                 return json_response(
                     request,
                     self.classic_coop.respond(self.store.account, route, body, operation_id),
@@ -930,578 +877,113 @@ class BootstrapSession:
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in LOBBY_ROUTES:
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
             try:
                 return lobby_response(request, self.store.references, self.store.db, body)
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
-        if route in ACCOUNT_ROUTES:
-            if route == "/auth/sign-up/v2":
-                if (
-                    not isinstance(body, dict)
-                    or type(body.get("AuthKind")) is not int
-                    or not 0 <= body["AuthKind"] <= 0x7FFFFFFF
-                    or not isinstance(body.get("AccessToken"), str)
-                    or len(body["AccessToken"]) > 131072
-                    or not valid_name(body.get("Name"))
-                    or not valid_prologue_info(body.get("Info"))
-                ):
-                    raise PacketError("Malformed local prologue sign-up")
-                try:
-                    self.store.account.complete_prologue(body["Name"], body["Info"])
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-                # Fresh signup precedes API sign-in. ServerTimeHandler and
-                # MyUserKeyHandler consume the same keys as the sign-in response.
-                self.signed_in = True
-                self.request_epoch = self.store.request_epoch(False)
-                return json_response(request, self.store.sign_in())
-            if not self.signed_in:
-                raise PacketError("Local guest sign-in required")
-            if route == coop_coins.ROUTE:
-                try:
-                    return json_response(request, coop_coins.exchange(self.store.account, body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/festival-pass/redeem-point-rewards":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.redeem_festival_points(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/collection/claim-hero-knowledge-all":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.claim_hero_knowledge(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/charge-stamina":
-                try:
-                    return json_response(request, self.store.account.charge_stamina(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == inventory_expansion.ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, inventory_expansion.expand(self.store.account, body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in HERO_MUTATION_HANDLERS or route in hero_blessing.ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    if route in hero_blessing.ROUTES:
-                        result = hero_blessing.bless(self.store.account, route, body, operation_id)
-                    else:
-                        result = HERO_MUTATION_HANDLERS[route](
-                            self.store.account, body, operation_id
-                        )
-                    return json_response(request, result)
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in HERO_EQUIPMENT_ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.change_hero_equipment(body, operation_id, route)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == PARTY_MEMBER_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.save_party_members(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == REPRESENTATIVE_CHARACTER_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.select_representative_character(body, operation_id),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == ACCOUNT_NAME_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.change_name(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == PORTRAIT_FRAME_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.select_portrait_frame(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == ITEM_EXTRACT_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.extract_items(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == ITEM_SELL_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(request, self.store.account.sell_items(body, operation_id))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ITEM_LOCK_ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.change_item_locks(body, operation_id, route)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in weapon_evolution.ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        weapon_evolution.evolve(self.store.account, body, operation_id, route),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in mystery_evolution.ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    result = mystery_evolution.compose(
-                        self.store.account, route, body, operation_id
-                    )
-                    return json_response(request, result)
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == selection_box.ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, selection_box.redeem(self.store.account, body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == merch_enhance.ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, merch_enhance.enhance(self.store.account, body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/item/enhance-weapon":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.enhance_weapon(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in JEWEL_UPGRADE_ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.upgrade_jewel(body, operation_id, route)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in jewel_socket.ROUTES:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, jewel_socket.handle(self.store.account, body, operation_id, route)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/item/decompose-jewel":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.decompose_jewels(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ("/item/change-relic-options/v2", "/item/apply-relic-options"):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.change_or_apply_relic_options(body, operation_id, route),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/item/change-lock-options":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.change_weapon_option_locks(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/item/engrave-weapon":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.engrave_weapon(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ("/item/change-options", "/item/apply-options"):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.change_or_apply_weapon_options(
-                            body, operation_id, route
-                        ),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/item/limitbreak-weapon/v2":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.limit_break_weapon(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/charge-stamina-by-gem":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.purchase_stamina(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == village_dispatch.PREPARE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, village_dispatch.prepare(self.store.account, body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/lobby-village/harvest-basecamp":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.harvest_basecamp(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/lobby-village/receive-gift":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.receive_village_gift(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/lobby-village/remove-obstacle":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.remove_village_obstacle(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/guardian-mastery-level-up":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.upgrade_guardian_mastery(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/reset-guardian-mastery-level":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.reset_guardian_mastery(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/lobby-village/harvest-all":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.harvest_village(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ("/preset/delete-preset", tetis_presets.DELETE):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.delete_party_preset(
-                            body, operation_id, route == tetis_presets.DELETE
-                        ),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == PRESET_REORDER_ROUTE:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.reorder_party_presets(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ("/preset/set-presets", tetis_presets.SAVE):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.save_party_preset(
-                            body, operation_id, route == tetis_presets.SAVE
-                        ),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in colosseum.MUTATIONS:
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    value = colosseum.save(self.store.account, route, body, operation_id)
-                    return json_response(request, value)
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/preset/set-selected-preset":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.select_party_preset(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in (
-                "/summon/select-character",
-                WEAPON_SUMMON_ROUTE,
-                CHARACTER_ROUTE,
-                WEAPON_ROUTE,
-            ):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    draw = (
-                        self.store.account.draw_summon_weapons
-                        if route in (WEAPON_SUMMON_ROUTE, WEAPON_ROUTE)
-                        else self.store.account.draw_summon_characters
-                    )
-                    return json_response(
-                        request,
-                        draw(body, operation_id, regular=route in (CHARACTER_ROUTE, WEAPON_ROUTE)),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in (attendance.ROUTE, attendance.GUILD_ROUTE):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    account = self.store.account
-                    result = (
-                        account.claim_guild_attendance(body, operation_id)
-                        if route == attendance.GUILD_ROUTE
-                        else account.claim_attendance(request=body, operation_id=operation_id)
-                    )
-                    return json_response(request, result)
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in story_world_pass.ROUTES:
-                return json_response(
-                    request, story_world_pass.handle(self.store.account, route, body)
-                )
-            if route in story_interactions.ROUTES:
-                epoch = self.request_epoch or self.store.request_epoch(True)
-                operation_id = epoch + ":" + str(request["sequence_id"])
-                return json_response(
-                    request,
-                    story_interactions.handle(self.store.account, route, body, operation_id),
-                )
-            if route in story_rewards.ROUTES or story_rewards.is_story_feature(route, body):
-                return json_response(request, story_rewards.claim(self.store.account, route, body))
-            if route == "/stage/start-stage":
-                try:
-                    return json_response(request, self.store.account.start_stage(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/start-quest":
-                try:
-                    return json_response(request, self.store.account.start_quest(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/progress-quest":
-                try:
-                    return json_response(request, self.store.account.progress_quest(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in STORY_QUEST_ROUTES:
-                try:
-                    return json_response(
-                        request, handle_story_quest(self.store.account, route, body)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/pick-stage-coins":
-                try:
-                    return json_response(request, self.store.account.pick_stage_coins(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/beat-monsters":
-                try:
-                    return json_response(request, self.store.account.beat_monsters(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/pick-stage-item":
-                try:
-                    return json_response(request, self.store.account.pick_stage_item(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/open-treasure":
-                try:
-                    return json_response(request, self.store.account.open_treasure(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/stage/interact-substage-item":
-                try:
-                    return json_response(request, self.store.account.interact_substage_item(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == classic_coop.LEAVE:
-                try:
-                    return json_response(request, self.store.account.end_stage(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/mark-tutorial":
-                try:
-                    return json_response(request, self.store.account.mark_tutorial(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/user/add-character-experience":
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request, self.store.account.add_character_experience(body, operation_id)
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/mission/claim-beginner-all":
-                try:
-                    return json_response(request, self.store.account.claim_beginner_missions(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route in ("/mission/claim-challenge-all", "/mission/claim-challenge-all-step"):
-                try:
-                    epoch = self.request_epoch or self.store.request_epoch(True)
-                    operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.claim_challenge_missions(
-                            body, operation_id, route == "/mission/claim-challenge-all-step"
-                        ),
-                    )
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == festival_missions.ROUTE:
-                return json_response(request, festival_missions.claim(self.store.account, body))
-            if route == "/festival-pass/claim-all":
-                try:
-                    return json_response(request, self.store.account.claim_festival_pass(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
-            if route == "/auth/check-name":
-                name = body.get("Name") if isinstance(body, dict) else None
-                if not valid_name(name):
-                    return Packet(
-                        packet_type=1,
-                        body_type=1,
-                        sequence_id=request["sequence_id"],
-                        result_type=1,
-                        error="ERROR_USER_NAME_INVALID_LENGTH",
-                        body=b"{}",
-                    )
-                # The native prologue success callback ignores the response body.
-                # This is validation only; it does not change the saved profile.
-                return json_response(request, {})
-            if route == "/auth/sign-name":
-                if (
-                    not isinstance(body, dict)
-                    or not valid_name(body.get("Name"))
-                    or not valid_prologue_info(body.get("Info"))
-                ):
-                    raise PacketError("Malformed local prologue selection")
-                try:
-                    value = self.store.account.complete_prologue(body["Name"], body["Info"])
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
+        return None
+
+    def _action_response(self, handler, request, body):
+        try:
+            value = handler(
+                self.store.account, request["api"], body, lambda: self._operation_id(request)
+            )
+            if value is not account_actions.UNHANDLED:
                 return json_response(request, value)
+        except ValueError as exc:
+            raise PacketError(str(exc)) from exc
+        return None
+
+    def _account_response(self, request, body):
+        route = request["api"]
+        if route == "/auth/sign-up/v2":
+            if (
+                not isinstance(body, dict)
+                or type(body.get("AuthKind")) is not int
+                or not 0 <= body["AuthKind"] <= 0x7FFFFFFF
+                or not isinstance(body.get("AccessToken"), str)
+                or len(body["AccessToken"]) > 131072
+                or not valid_name(body.get("Name"))
+                or not valid_prologue_info(body.get("Info"))
+            ):
+                raise PacketError("Malformed local prologue sign-up")
             try:
-                if route in colosseum.BATTLE_ROUTES:
-                    value = colosseum.read(
-                        self.store.account,
-                        route,
-                        body,
-                        last_served_opponents=self.colosseum_opponents,
-                    )
-                else:
-                    value = self.store.account.read(route, body)
+                self.store.account.complete_prologue(body["Name"], body["Info"])
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
-            if route in colosseum.OPPONENT_LIST_ROUTES:
-                self.colosseum_opponents = value["Opponents"]
+            # Fresh signup precedes API sign-in. ServerTimeHandler and
+            # MyUserKeyHandler consume the same keys as the sign-in response.
+            self.signed_in = True
+            self.request_epoch = self.store.request_epoch(False)
+            return json_response(request, self.store.sign_in())
+        response = self._action_response(account_actions.dispatch, request, body)
+        if response is not None:
+            return response
+
+        # Story and festival mission validators report errors to handle() directly.
+        if route in story_world_pass.ROUTES:
+            return json_response(request, story_world_pass.handle(self.store.account, route, body))
+        if route in story_interactions.ROUTES:
+            operation_id = self._operation_id(request)
+            return json_response(
+                request, story_interactions.handle(self.store.account, route, body, operation_id)
+            )
+        if route in story_rewards.ROUTES or story_rewards.is_story_feature(route, body):
+            return json_response(request, story_rewards.claim(self.store.account, route, body))
+        response = self._action_response(account_actions.progression, request, body)
+        if response is not None:
+            return response
+        if route == festival_missions.ROUTE:
+            return json_response(request, festival_missions.claim(self.store.account, body))
+        if route == "/festival-pass/claim-all":
+            try:
+                return json_response(request, self.store.account.claim_festival_pass(body))
+            except ValueError as exc:
+                raise PacketError(str(exc)) from exc
+        if route == "/auth/check-name":
+            name = body.get("Name") if isinstance(body, dict) else None
+            if not valid_name(name):
+                return Packet(
+                    packet_type=1,
+                    body_type=1,
+                    sequence_id=request["sequence_id"],
+                    result_type=1,
+                    error="ERROR_USER_NAME_INVALID_LENGTH",
+                    body=b"{}",
+                )
+            # The native prologue success callback ignores the response body.
+            # This is validation only; it does not change the saved profile.
+            return json_response(request, {})
+        if route == "/auth/sign-name":
+            if (
+                not isinstance(body, dict)
+                or not valid_name(body.get("Name"))
+                or not valid_prologue_info(body.get("Info"))
+            ):
+                raise PacketError("Malformed local prologue selection")
+            try:
+                value = self.store.account.complete_prologue(body["Name"], body["Info"])
+            except ValueError as exc:
+                raise PacketError(str(exc)) from exc
             return json_response(request, value)
+        try:
+            if route in colosseum.BATTLE_ROUTES:
+                value = colosseum.read(
+                    self.store.account,
+                    route,
+                    body,
+                    last_served_opponents=self.colosseum_opponents,
+                )
+            else:
+                value = self.store.account.read(route, body)
+        except ValueError as exc:
+            raise PacketError(str(exc)) from exc
+        if route in colosseum.OPPONENT_LIST_ROUTES:
+            self.colosseum_opponents = value["Opponents"]
+        return json_response(request, value)
+
+    def _static_response(self, request, body):
+        route = request["api"]
         if route == "/static-data/device-specific-settings":
             if body not in (None, {}):
                 raise PacketError("Device-specific settings accepts no parameters")
@@ -1513,76 +995,74 @@ class BootstrapSession:
                 sequence_id=request["sequence_id"],
                 body=b"\x10\n" + struct.pack("<I", 1),
             )
-        if route in STATIC_SEEDS:
-            filename, kind = STATIC_SEEDS[route]
-            try:
+        filename, kind = STATIC_SEEDS[route]
+        try:
 
-                def parent(references, name, value):
-                    return account_costs_bootstrap_seed(references, name, value, static_seed)
+            def parent(references, name, value):
+                return account_costs_bootstrap_seed(references, name, value, static_seed)
 
-                def expedition_seed(references, name, value):
-                    return expedition.bootstrap_seed(references, name, value, parent)
+            def expedition_seed(references, name, value):
+                return expedition.bootstrap_seed(references, name, value, parent)
 
-                def pinned(references, name, value):
-                    return test_item_bootstrap_seed(
-                        self.store.db, references, name, value, expedition_seed
-                    )
-
-                def equipped(references, name, value):
-                    return head_hunter_bootstrap_seed(
-                        self.store.db, references, name, value, pinned
-                    )
-
-                def calendar(references, name, value):
-                    return kamazone.bootstrap_seed(references, name, value, equipped)
-
-                def practice(references, name, value):
-                    return kamazone_practice.bootstrap_seed(references, name, value, calendar)
-
-                def tetis_seed(references, name, value):
-                    return tetis_map_trial.bootstrap_seed(references, name, value, practice)
-
-                def notice_seed(references, name, value):
-                    return selected_static_seed(
-                        references,
-                        name,
-                        value,
-                        tetis_seed,
-                        lambda refs: lobby_notice.selection(refs, self.store.db),
-                        lobby_notice.prepare,
-                    )
-
-                def orbital_seed(references, name, value):
-                    return selected_static_seed(
-                        references,
-                        name,
-                        value,
-                        notice_seed,
-                        orbital_levels.bootstrap_selection,
-                        orbital_levels.prepare_selection,
-                    )
-
-                def tower_seed(references, name, value):
-                    return selected_static_seed(
-                        references,
-                        name,
-                        value,
-                        orbital_seed,
-                        tower_levels.selection,
-                        tower_levels.prepare,
-                    )
-
-                def calendar_seed(references, name, value):
-                    return meteor_calendar.bootstrap_seed(references, name, value, tower_seed)
-
-                seed = experimental_static.bootstrap_seed(
-                    self.store.account, self.store.references, filename, body, calendar_seed
+            def pinned(references, name, value):
+                return test_item_bootstrap_seed(
+                    self.store.db, references, name, value, expedition_seed
                 )
-            except ValueError as exc:
-                raise PacketError(str(exc)) from exc
-            return Packet(
-                packet_type=1, body_type=kind, sequence_id=request["sequence_id"], body=seed
+
+            def equipped(references, name, value):
+                return head_hunter_bootstrap_seed(self.store.db, references, name, value, pinned)
+
+            def calendar(references, name, value):
+                return kamazone.bootstrap_seed(references, name, value, equipped)
+
+            def practice(references, name, value):
+                return kamazone_practice.bootstrap_seed(references, name, value, calendar)
+
+            def tetis_seed(references, name, value):
+                return tetis_map_trial.bootstrap_seed(references, name, value, practice)
+
+            def notice_seed(references, name, value):
+                return selected_static_seed(
+                    references,
+                    name,
+                    value,
+                    tetis_seed,
+                    lambda refs: lobby_notice.selection(refs, self.store.db),
+                    lobby_notice.prepare,
+                )
+
+            def orbital_seed(references, name, value):
+                return selected_static_seed(
+                    references,
+                    name,
+                    value,
+                    notice_seed,
+                    orbital_levels.bootstrap_selection,
+                    orbital_levels.prepare_selection,
+                )
+
+            def tower_seed(references, name, value):
+                return selected_static_seed(
+                    references,
+                    name,
+                    value,
+                    orbital_seed,
+                    tower_levels.selection,
+                    tower_levels.prepare,
+                )
+
+            def calendar_seed(references, name, value):
+                return meteor_calendar.bootstrap_seed(references, name, value, tower_seed)
+
+            seed = experimental_static.bootstrap_seed(
+                self.store.account, self.store.references, filename, body, calendar_seed
             )
+        except ValueError as exc:
+            raise PacketError(str(exc)) from exc
+        return Packet(packet_type=1, body_type=kind, sequence_id=request["sequence_id"], body=seed)
+
+    def _server_response(self, request, body):
+        route = request["api"]
         if route == "/auth/get-server-info":
             value = {
                 "ServerTime": utc_now(),
@@ -1607,7 +1087,7 @@ class BootstrapSession:
                 sequence_id=request["sequence_id"],
                 body=compressed_empty_list(),
             )
-        else:
+        elif route in ("/auth/sign-up", "/auth/sign-in"):
             is_signup = route == "/auth/sign-up"
             if (
                 not isinstance(body, dict)
@@ -1625,4 +1105,6 @@ class BootstrapSession:
             self.request_epoch = self.store.request_epoch(False if is_signup else body["Reconnect"])
             self.colosseum_opponents = ()
             self.signed_in = True
+        else:
+            raise PacketError("API operation not implemented")
         return json_response(request, value)

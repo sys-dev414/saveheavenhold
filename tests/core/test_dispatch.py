@@ -91,6 +91,48 @@ class DispatchTests(unittest.TestCase):
                 self.session.handle(request({"Id": 9}, route))
                 action.assert_called_once_with({"Id": 9}, "session:17", extra)
 
+    def test_local_then_preserved_then_account_read_precedence(self):
+        self.session.signed_in = True
+        local = "/collection/list-all"
+        account_route = "/auth/fetch-account"
+        with (
+            patch.object(bootstrap, "is_imported", return_value=True),
+            patch.object(bootstrap, "preserved_read", return_value={}) as preserved,
+            patch.object(self.store.account, "read", return_value={"source": "account"}) as read,
+            patch.dict(bootstrap.LOCAL_MODE_HANDLERS, {local: lambda *args: {"source": "local"}}),
+        ):
+            response = self.session.handle(request({}, local))
+            self.assertEqual(json.loads(response.body), {"source": "local"})
+            preserved.assert_not_called()
+            self.assertEqual(json.loads(self.session.handle(request({}, account_route)).body), {})
+            preserved.assert_called_once_with(self.store.db, account_route)
+            with self.assertRaisesRegex(PacketError, "Unsupported parameters"):
+                self.session.handle(request({"unexpected": True}, account_route))
+            read.assert_not_called()
+            preserved.return_value = None
+            response = self.session.handle(request({}, account_route))
+            self.assertEqual(json.loads(response.body), {"source": "account"})
+            read.assert_called_once_with(account_route, {})
+
+    def test_null_action_result_does_not_trigger_a_second_handler(self):
+        self.session.signed_in = True
+        with (
+            patch.object(self.store.account, "charge_stamina", return_value=None) as action,
+            patch.object(self.store.account, "read") as read,
+        ):
+            response = self.session.handle(request({}, "/user/charge-stamina"))
+            self.assertEqual(response.body, b"null")
+            action.assert_called_once_with({})
+            read.assert_not_called()
+
+    def test_story_and_festival_errors_are_converted_once_at_the_session_boundary(self):
+        self.session.signed_in = True
+        for route in ("/stage/enable-radar", "/festival-pass/claim-missions"):
+            with self.subTest(route=route), self.assertRaises(PacketError) as raised:
+                self.session.handle(request({"Id": 7}, route))
+            self.assertIs(type(raised.exception.__cause__), ValueError)
+            self.assertEqual(str(raised.exception), str(raised.exception.__cause__))
+
     def test_import_guard_and_handler_errors_never_fall_back_to_reads(self):
         self.session.signed_in = True
         with (
