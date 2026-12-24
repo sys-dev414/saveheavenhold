@@ -7,6 +7,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+from guardian_tales.content.versions import KR_VERSION, client_identity
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes import arena_practice as arena
@@ -56,6 +57,12 @@ class ArenaPracticeTests(VillageFixture, unittest.TestCase):
             "weaponenhance": {"LevelExps": [{"TotalExps": i * 8} for i in range(1, 5)]},
             "exps2": {"LevelExps": [{"TotalExps": i * 17} for i in range(1, 6)]},
         }
+        tables["arena"]["OpenTime"].append(
+            dict(Region="Korea", ValidFrom="20:00:00", ValidTo="21:59:59")
+        )
+        tables["arena"]["Seasons"][0]["MapId"]["KakaoKorea"] = 303020009
+        tables["arena"]["Seasons"][0]["IsOpened"]["KakaoKorea"] = True
+        tables["stages"].append({"Id": 303020009, "Event": ["Arena"]})
         lines = []
         for k, v in tables.items():
             raw = json.dumps(v)
@@ -100,6 +107,15 @@ class ArenaPracticeTests(VillageFixture, unittest.TestCase):
         (packet,) = self.session.take_pushes()
         self.assertEqual(packet.api, "/push/coop")
         return json.loads(packet.body)
+
+    def test_korean_practice_uses_regional_map_and_open_times(self):
+        account = self.store.account
+        self.assertEqual(arena.definitions(account)["stage"], 303020007)
+        account.references.client = client_identity(KR_VERSION)
+        self.assertEqual(arena.definitions(account)["stage"], 303020009)
+        self.marker.touch()
+        self.now = self.now.replace(hour=11, minute=0)
+        self.offer()
 
     def test_signed_mode_gate_stock_loadouts_start_and_consistent_retry(self):
         with self.assertRaises(PacketError):

@@ -3,9 +3,10 @@
 
 import json
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.content.regions import service_for, timezone_for
 from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_gems
 
@@ -199,7 +200,9 @@ def handle(account, route, body, operation_id, now=None):
         raise ValueError("Unexpected Awakening Dungeon request fields")
     if account.needs_prologue():
         raise ValueError("Complete the prologue before playing the Awakening Dungeon")
-    stages, spec, chance = catalog(account.references.read_bytes("static_data_get.bin"))
+    stages, spec, chance = catalog(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     request = json.dumps([route, body], sort_keys=True, separators=(",", ":"))
     db = account.db
     with db:
@@ -225,7 +228,7 @@ def handle(account, route, body, operation_id, now=None):
                 profile,
                 route,
                 body,
-                now or datetime.now(timezone.utc),
+                now or datetime.now(timezone_for(account.references)),
                 stages,
                 spec,
                 chance,

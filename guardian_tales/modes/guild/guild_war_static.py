@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.content.regions import KOREA, service_for, timezone_for
 from guardian_tales.content.static_tables import compress, decode, digest, records
 from guardian_tales.core.atomic import atomic_write
 from guardian_tales.runtime.packet_reader import MAX_PACKET
@@ -338,7 +339,8 @@ def _publish(
     now = utc_now()
     if now.utcoffset() != timedelta(0):
         raise ValueError("Guild War activation requires a UTC clock")
-    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    local = now.astimezone(timezone_for(references))
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     period = {"from": start.isoformat(), "to": (start + timedelta(days=7)).isoformat()}
     if previous:
         old_start, old_end = (
@@ -348,6 +350,7 @@ def _publish(
             period = previous["period"]
     practice_end = datetime.fromisoformat(period["from"]) - timedelta(seconds=1)
     practice_start = practice_end - timedelta(days=7)
+    target_service = service_for(references)
     affected = raid_ids | {war_id}
     found = set()
     for row in dates:
@@ -358,21 +361,21 @@ def _publish(
         found.add(row["Id"])
         stamps = {}
         for key in ("From", "To"):
-            if not isinstance(row.get(key), dict) or "KakaoGlobal" not in row[key]:
-                raise ValueError("Guild War activation needs explicit Global calendar dates")
-            stamps[key] = row[key]["KakaoGlobal"]
+            if not isinstance(row.get(key), dict) or target_service not in row[key]:
+                raise ValueError("Guild War activation needs explicit regional calendar dates")
+            stamps[key] = row[key][target_service]
         if row["Id"] == war_id:
             stamps = {"From": period["from"], "To": period["to"]}
         elif stamps == {"From": LOCAL_FROM, "To": LOCAL_TO}:
             # Raid preparation marks the selected season in this parent body.
             # The client sorts by start date and uses its last ended season for practice.
             stamps = {"From": practice_start.isoformat(), "To": practice_end.isoformat()}
-            if isinstance(row.get("RewardUntil"), dict) and "KakaoGlobal" in row["RewardUntil"]:
+            if isinstance(row.get("RewardUntil"), dict) and target_service in row["RewardUntil"]:
                 stamps["RewardUntil"] = stamps["To"]
         else:
             stamps = {"From": START_INACTIVE, "To": END_INACTIVE}
         for key, stamp in stamps.items():
-            row[key]["KakaoGlobal"] = stamp
+            row[key][target_service] = stamp
     if found != affected:
         raise ValueError("Guild War/Raid calendar rows are missing")
     features = json.loads(items["unlockfeature"][1])
@@ -393,7 +396,11 @@ def _publish(
             "Rewards": [],
             "PriorMenu": "ContentsBook",
             "VersionFrom": {
-                service: "v3.57" if service == "KakaoGlobal" else "v9.99"
+                service: (
+                    ("v3.59" if service == KOREA else "v3.57")
+                    if service == target_service
+                    else "v9.99"
+                )
                 for service in ("Kong", "Test", "Switch", "BiliBili", "KakaoKorea", "KakaoGlobal")
             },
         }

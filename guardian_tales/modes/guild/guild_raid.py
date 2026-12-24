@@ -8,6 +8,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import timezone_for
 from guardian_tales.runtime.state_lock import StateLock
 
 from .guild_menu import own_guild
@@ -370,7 +371,7 @@ def enter(account, request):
         raise ValueError("Local raid entry requires a Boolean IsPartial")
     season = selected_season(account.references, local_context(account))
     profile = fresh_profile(account)
-    now = utc_now().astimezone(timezone.utc)
+    now = utc_now().astimezone(timezone_for(account.references))
     try:
         next_reset = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     except OverflowError as exc:
@@ -436,7 +437,7 @@ def main(argv=None):
             result = {
                 "selected_season_id": season["season_id"],
                 "apply": "Fully close and reopen the game so its static tables reload; reconnect is insufficient",
-                "scope": "Selected raid's global calendar is locally active; other modes and global time are preserved; combat is experimental",
+                "scope": "The selected Raid is active on the local calendar. Combat is experimental.",
             }
             if (references.directory / WAR_SELECTION).exists():
                 result["scope"] = "Selected lineup is available for off-season Raid practice"
@@ -453,7 +454,7 @@ def main(argv=None):
             selection = load_selection(references)
             selected = selection["season_id"] if selection else catalog["default_season_id"]
             find_season(catalog, selected)
-            print("Selected  Season  Boss set  Original global period (UTC)")
+            print("Selected  Season  Boss set  Original regional period")
             for season in sorted(catalog["seasons"], key=lambda s: s["season_id"]):
                 marker = "*" if season["season_id"] == selected else " "
                 if marker == "*" and selection and "custom_season" in selection:

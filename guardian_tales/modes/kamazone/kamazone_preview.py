@@ -4,6 +4,7 @@
 import hashlib
 from functools import lru_cache
 
+from guardian_tales.content.regions import service_for
 from guardian_tales.core.validation import integer
 
 from . import kamazone, kamazone_economy, kamazone_practice, kamazone_run
@@ -30,8 +31,8 @@ def selected_source(account):
         < kamazone.timestamp(selected["period"]["RewardUntil"])
     ):
         raise ValueError("Kama-ZONE preview window has expired; select the season again")
-    if not kamazone.playable_season(source, selected["season_id"]):
-        raise ValueError("Kama-ZONE preview requires a preserved Global season")
+    if not kamazone.playable_season(source, selected["season_id"], service_for(references)):
+        raise ValueError("Kama-ZONE preview requires a preserved regional season")
     return selected, source
 
 

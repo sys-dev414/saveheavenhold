@@ -7,6 +7,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 
+from guardian_tales.content.regions import GLOBAL, service_for, timezone_for
 from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
 from guardian_tales.core.atomic import atomic_replace as atomic_replace
@@ -45,7 +46,10 @@ def load_selection(references):
         raise ValueError("Invalid arena selection")
     try:
         anchor = datetime.fromisoformat(value["content_date"] + "T12:00:00+00:00")
-        if window(value["day"], anchor) != (value["content_date"], value["period"]):
+        if window(value["day"], anchor, service_for(references)) != (
+            value["content_date"],
+            value["period"],
+        ):
             raise ValueError("Arena day does not match its calendar window")
     except (TypeError, ValueError) as error:
         raise ValueError("Invalid arena selection date/window") from error
@@ -88,7 +92,7 @@ def select(references, variant_id, day, now=None, *, expected_revision=None):
         return publish_selection(references, variant_id, day, now or utc_now(), previous)
 
 
-def prepare_calendar(source, variant, period, revision):
+def prepare_calendar(source, variant, period, revision, service=GLOBAL):
     lines, items = records(decode(source))
     if not {"guildpunchking", "seasondate", "__checksum__"} <= items.keys():
         raise ValueError("Missing arena, calendar or checksum static table")
@@ -130,9 +134,9 @@ def prepare_calendar(source, variant, period, revision):
             else ("2000-01-01T00:00:00+00:00", "2000-01-07T23:59:59+00:00")
         )
         for key, stamp in zip(("From", "To"), dates):
-            if not isinstance(row.get(key), dict) or "KakaoGlobal" not in row[key]:
-                raise ValueError("Arena calendar requires explicit global dates")
-            row[key]["KakaoGlobal"] = stamp
+            if not isinstance(row.get(key), dict) or service not in row[key]:
+                raise ValueError("Arena calendar requires explicit regional dates")
+            row[key][service] = stamp
     if found != arena_dates:
         raise ValueError("Arena calendar rows are missing")
     text = json.dumps(calendar, ensure_ascii=False, separators=(",", ":"))
@@ -161,7 +165,8 @@ def prepare_selection(references, variant_id, day, now, minimum_revision):
     if not integer(variant_id, 1, 3):
         raise ValueError("Choose an arena variant from 1 to 3")
     variant = next(v for v in variants if v["id"] == variant_id)
-    content_date, period = window(day, now)
+    service = service_for(references)
+    content_date, period = window(day, now, service)
     source = raid_override(references, "static_data_get.bin", None)
     if source is None:
         source = references.read_bytes("static_data_get.bin")
@@ -169,7 +174,9 @@ def prepare_selection(references, variant_id, day, now, minimum_revision):
     if "seasondate" not in tables:
         raise ValueError("Missing arena calendar")
     revision = max(minimum_revision, tables["seasondate"][2] + 1)
-    body, checksum = prepare_static(references, prepare_calendar, source, variant, period, revision)
+    body, checksum = prepare_static(
+        references, prepare_calendar, source, variant, period, revision, service
+    )
     sha256 = hashlib.sha256(body).hexdigest()
     value = {
         "client": references.client,
@@ -218,7 +225,9 @@ def effective_selection(references):
             return None, None
         # Keep the practice token stable across restarts without saving a choice
         # that would mask the next stock season.
-        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        midnight = now.astimezone(timezone_for(references)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         return prepare_selection(references, 1, 1, midnight, int(midnight.timestamp()))
     except (OSError, ValueError, KeyError, TypeError):
         # An optional practice pack must not prevent login with stock data.
@@ -226,9 +235,9 @@ def effective_selection(references):
 
 
 def needs_refresh(references, selection):
-    return selection["content_date"] != utc_now().date().isoformat() or selection[
-        "raid_sha256"
-    ] != raid_digest(references)
+    return selection["content_date"] != utc_now().astimezone(
+        timezone_for(references)
+    ).date().isoformat() or selection["raid_sha256"] != raid_digest(references)
 
 
 def bootstrap_override(references, filename, request):

@@ -2,9 +2,10 @@
 """Local Colosseum lobby and optional practice opponent."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, service_for, timezone_for
 from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.validation import integer
 from guardian_tales.teams.presets import (
@@ -77,7 +78,7 @@ def create_tables(db):
 
 
 @lru_cache(maxsize=1)
-def practice_season(body):
+def practice_season(body, service=GLOBAL):
     _, tables = records(decode(body))
     if "colosseum" not in tables:
         raise ValueError("Missing Colosseum seasons")
@@ -87,7 +88,7 @@ def practice_season(body):
         row["SeasonId"]
         for row in seasons
         if integer(row.get("SeasonId"), minimum=1)
-        and integer(row.get("MapId", {}).get("KakaoGlobal"), minimum=1)
+        and integer(row.get("MapId", {}).get(service), minimum=1)
     )
 
 
@@ -454,7 +455,7 @@ def read(account, route, request, *, last_served_opponents=()):
     opponent_ids = [opponent["User"]["Id"] for opponent in opponents]
     challenges = [0] * len(opponent_ids)
     formations = attack_formations(account, profile)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone_for(account.references))
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     reset = (midnight + timedelta(days=7 - now.weekday())).isoformat()
     # NeedRefresh compares server time to NextRefresh even with a cached empty list.
@@ -479,7 +480,9 @@ def read(account, route, request, *, last_served_opponents=()):
             },
         }
     record = profile["UserRecord"]
-    season = practice_season(account.references.read_bytes("static_data_get.bin"))
+    season = practice_season(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     return {
         **lobby,
         "UserColosseum": {

@@ -7,6 +7,7 @@ import json
 from datetime import datetime, timedelta
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import timezone_for
 from guardian_tales.teams.presets import owned_party_preset
 
 from .guild_menu import own_guild
@@ -82,7 +83,7 @@ def enter(account, request):
     if selection is None:
         raise ValueError("Activate the local trial with guild-war enable and restart the game")
     start, end = (datetime.fromisoformat(selection["period"][key]) for key in ("from", "to"))
-    now = utc_now()
+    now = utc_now().astimezone(timezone_for(account.references))
     if not start <= now < end:
         raise ValueError("Restart the game to refresh its Guild War calendar")
     defense_castle = selection.get("defend_castle", 0)

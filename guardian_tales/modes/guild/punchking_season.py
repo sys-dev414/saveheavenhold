@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Dungeon Kingdom Arena during the stock Global calendar, including its local coin exchange."""
+"""Dungeon Kingdom Arena during the stock regional calendar, including its local coin exchange."""
 
 import json
 from bisect import bisect_right
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from functools import lru_cache
 from itertools import accumulate
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_date, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.kamazone.kamazone_economy import deliver
@@ -18,17 +19,12 @@ from . import punchking as arena
 from .guild_menu import own_guild
 
 
-def timestamp(row, key):
-    value = dungeons.region(row[key])
-    try:
-        stamp = datetime.fromisoformat(value)
-    except ValueError:
-        stamp = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-    return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+def timestamp(row, key, service=GLOBAL):
+    return regional_date(regional_value(row[key], service), service)
 
 
 @lru_cache(maxsize=1)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     source = path.read_bytes()
     tables = source_tables(source)
     rules = json.loads(tables["guildpunchking"][1])
@@ -36,8 +32,14 @@ def catalog(path, stamp, size):
     windows = []
     for spec in rules["Seasons"]:
         dates = periods.get(spec["SeasonId"])
-        if dates and dungeons.region(dates["From"]) and dungeons.region(dates["To"]):
-            windows.append((timestamp(dates, "From"), timestamp(dates, "To"), spec))
+        if (
+            dates
+            and regional_value(dates["From"], service)
+            and regional_value(dates["To"], service)
+        ):
+            windows.append(
+                (timestamp(dates, "From", service), timestamp(dates, "To", service), spec)
+            )
     hp = {}
     for row in rules.get("HPBar", []):
         hp.setdefault(row["HPBarTypeId"], []).append(row["MonsterHp"])
@@ -61,7 +63,7 @@ def rules(references):
     if not path.is_file():
         raise ValueError("Dungeon Kingdom Arena requires the matching stock static data")
     stat = path.stat()
-    return catalog(path, stat.st_mtime_ns, stat.st_size)
+    return catalog(path, stat.st_mtime_ns, stat.st_size, service_for(references))
 
 
 def current_period(data, now):
@@ -212,7 +214,7 @@ def handle(account, route, body, operation_id):
             "No current Dungeon Kingdom Arena season; select a practice variant with dka-season set"
         )
     start, _, spec = period
-    day = (now.date() - start.date()).days
+    day = (now.astimezone(start.tzinfo).date() - start.date()).days
     if not 0 <= day < len(spec["Monsters"]):
         raise ValueError("This Arena season has no monster for today")
     profile = account.profile()

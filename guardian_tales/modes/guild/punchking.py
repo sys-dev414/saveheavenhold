@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import GLOBAL, service_timezone, timezone_for
 from guardian_tales.modes import solo_dungeons as dungeons
 
 from .guild_menu import own_guild
@@ -87,8 +88,8 @@ def load_catalog(references):
     return value
 
 
-def window(day, now=None):
-    now = (now or utc_now()).astimezone(timezone.utc)
+def window(day, now=None, service=GLOBAL):
+    now = (now or utc_now()).astimezone(service_timezone(service))
     if not integer(day, 1, 7):
         raise ValueError("Choose a Dungeon Kingdom Arena day from 1 to 7")
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -103,9 +104,9 @@ def selected(references, value):
     from .punchking_static import raid_digest
 
     variant = next(v for v in load_catalog(references)["variants"] if v["id"] == value["variant"])
-    if value["content_date"] != utc_now().date().isoformat() or value["raid_sha256"] != raid_digest(
-        references
-    ):
+    if value["content_date"] != utc_now().astimezone(
+        timezone_for(references)
+    ).date().isoformat() or value["raid_sha256"] != raid_digest(references):
         raise ValueError("Restart the game to refresh Dungeon Kingdom Arena static data")
     return variant
 

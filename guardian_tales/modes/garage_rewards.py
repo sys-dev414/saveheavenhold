@@ -6,6 +6,7 @@ import random
 from collections import Counter
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL
 from guardian_tales.content.static_tables import source_tables
 
 RNG = random.SystemRandom()
@@ -13,14 +14,14 @@ RANK = {"Gold": (1, 128), "Silver": (2, 64), "Bronze": (3, 32)}
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     try:
         stages = {
             row["Id"]: row
             for row in json.loads(tables["stages"][1])
             if "Garage" in (row.get("Event") or [])
-            and (row.get("VersionFrom") or {}).get("KakaoGlobal") != "v9.99"
+            and (row.get("VersionFrom") or {}).get(service) != "v9.99"
         }
         tickets = json.loads(tables["counter"][1])["PlayCounter"]
         ticket = next(row for row in tickets if row["Id"] == 1)

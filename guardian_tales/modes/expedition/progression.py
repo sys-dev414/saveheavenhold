@@ -7,6 +7,7 @@ import random
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -30,7 +31,7 @@ REGION = 1
 
 
 @lru_cache(maxsize=1)
-def rules(body):
+def rules(body, service=GLOBAL):
     tables = source_tables(body)
     try:
         data = json.loads(tables["expedition"][1])
@@ -39,6 +40,7 @@ def rules(body):
         stages = {s["Id"]: s for s in json.loads(tables["stages"][1]) if s["Id"] in stage_ids}
         items = {s["Id"]: s for s in json.loads(tables["items"][1])}
         return {
+            "service": service,
             "districts": districts,
             "stages": stages,
             "items": items,
@@ -183,7 +185,7 @@ def make_relic(user, spec):
 def grant(user, rewards, catalog):
     added = []
     assets = {r["Id"]: r for r in user["Assets"]}
-    for reward in rewards.get("KakaoGlobal", rewards.get("Default", [])):
+    for reward in rewards.get(catalog.get("service", GLOBAL), rewards.get("Default", [])):
         ident, amount = reward["ItemId"], reward["Amount"]
         spec = catalog["items"][ident]
         if not integer(amount, minimum=1):
@@ -256,7 +258,9 @@ def apply(account, route, body, operation_id):
         or not all(integer(value, minimum=1) for value in body.values())
     ):
         raise ValueError("Invalid Expedition progression request")
-    catalog = rules(account.references.read_bytes("static_data_get.bin"))
+    catalog = rules(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     db = account.db
     with db:
         db.execute("BEGIN IMMEDIATE")

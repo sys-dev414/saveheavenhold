@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from guardian_tales.content.pixel_banner import PixelBanner
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import service_for
 
 from . import kamazone
 
@@ -45,10 +46,12 @@ def missing_banner(directory, path):
     body = references.read_bytes("static_data_get.bin")
     if hashlib.sha256(body).hexdigest() != selected["source_sha256"]:
         raise ValueError("Kama-ZONE preview belongs to another content pack")
-    if not kamazone.playable_season(body, selected["season_id"]):
-        raise ValueError("Kama-ZONE preview needs a selected Global season")
+    if not kamazone.playable_season(body, selected["season_id"], service_for(references)):
+        raise ValueError("Kama-ZONE preview needs a selected regional season")
     season = kamazone.one(
-        kamazone.mode_data(body, selected["season_id"])["Seasons"], "Id", selected["season_id"]
+        kamazone.mode_data(body, selected["season_id"], service_for(references))["Seasons"],
+        "Id",
+        selected["season_id"],
     )
     banner = season.get("Banner")
     urls = json.loads(banner) if isinstance(banner, str) else banner

@@ -9,6 +9,7 @@ import tempfile
 import time
 
 # Keep the original module API for existing callers.
+from guardian_tales.content.regions import service_for
 from guardian_tales.content.static_cache import selected_static_seed as selected_static_seed
 from guardian_tales.content.static_tables import MAX_STATIC as MAX_STATIC
 from guardian_tales.content.static_tables import (
@@ -54,7 +55,7 @@ def prepare(
     selected = matches[0]
     date_id = selected.get("SeasonDateId")
     if type(date_id) is not int or not 5400001 <= date_id <= 5400999:
-        raise ValueError("Selected season must use the matching global raid calendar range")
+        raise ValueError("Selected season must use the matching raid calendar range")
     if sum(s.get("SeasonDateId") == date_id for s in raid["Seasons"]) != 1:
         raise ValueError("Selected raid calendar must not be shared between seasons")
     boss_rows = [b for b in raid.get("Boss", []) if b.get("SetId") == season["boss_set"]]
@@ -122,12 +123,13 @@ def prepare(
     if len(dates) != 1:
         raise ValueError("Selected raid needs one existing calendar row")
     date = dates[0]
+    service = service_for(references)
     for key, value in (("From", LOCAL_FROM), ("To", LOCAL_TO), ("RewardUntil", LOCAL_REWARD_UNTIL)):
         if key == "RewardUntil" and key not in date:
             continue
-        if not isinstance(date.get(key), dict) or "KakaoGlobal" not in date[key]:
-            raise ValueError("Selected raid date must contain explicit global service timestamps")
-        date[key]["KakaoGlobal"] = value
+        if not isinstance(date.get(key), dict) or service not in date[key]:
+            raise ValueError("Selected raid date must contain explicit regional timestamps")
+        date[key][service] = value
     content = json.dumps(calendar, ensure_ascii=False, separators=(",", ":"))
     updates["seasondate"] = content
     revision = max(int(time.time()), previous_revision + 1, 1 + max(items[k][2] for k in updates))

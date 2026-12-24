@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from functools import lru_cache
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.stage_levels import pack_stage_levels
 from guardian_tales.content.static_tables import decode, records, source_tables
 from guardian_tales.core.atomic import atomic_replace
@@ -24,7 +25,7 @@ MAX_OVERRIDES = 256
 
 
 @lru_cache(maxsize=2)
-def catalog(body):
+def catalog(body, service=GLOBAL):
     tables = source_tables(body)
     if not {"expedition", "stages", "exps2", "__checksum__"} <= tables.keys():
         raise ValueError("Enemy levels require matching Expedition, stage and experience tables")
@@ -77,13 +78,11 @@ def catalog(body):
         )
         or any(a["TotalExps"] >= b["TotalExps"] for a, b in zip(levels, levels[1:]))
     ):
-        raise ValueError("Invalid Global level experience table")
+        raise ValueError("Invalid level experience table")
     result = {}
     for row in rows:
         region = row.get("StandardLevel")
-        level = (
-            region.get("KakaoGlobal", region.get("Default")) if isinstance(region, dict) else None
-        )
+        level = region.get(service, region.get("Default")) if isinstance(region, dict) else None
         if not integer(level, maximum=len(levels)):
             raise ValueError("Invalid original Expedition enemy level")
         result[row["Id"]] = {
@@ -124,8 +123,8 @@ def load_levels(references):
     )
 
 
-def validate_levels(body, overrides):
-    stages, maximum = catalog(body)
+def validate_levels(body, overrides, service=GLOBAL):
+    stages, maximum = catalog(body, service)
     for ident, level in overrides:
         if ident not in stages or not integer(level, maximum=maximum):
             raise ValueError(f"Choose a listed Expedition stage and a level from 1 to {maximum}")
@@ -139,14 +138,14 @@ def visible_level(standard_level, maximum):
 
 
 @lru_cache(maxsize=2)
-def prepare(body, generation, overrides):
-    validate_levels(body, overrides)
+def prepare(body, generation, overrides, service=GLOBAL):
+    validate_levels(body, overrides, service)
     lines, tables = records(decode(body))
     stages = json.loads(tables["stages"][1])
     chosen = dict(overrides)
     for row in stages:
         if row["Id"] in chosen:
-            row["StandardLevel"]["KakaoGlobal"] = chosen[row["Id"]]
+            row["StandardLevel"][service] = chosen[row["Id"]]
     content = (
         json.dumps(stages, ensure_ascii=False, separators=(",", ":"))
         if overrides
@@ -199,8 +198,8 @@ def set_trial_enabled(references, active, *, expected_revision):
         marker = references.directory / expedition.TRIAL
         if active:
             source = references.read_bytes("static_data_get.bin")
-            validate_levels(source, overrides)
-            expedition.prepare(source)
+            validate_levels(source, overrides, service_for(references))
+            expedition.prepare(source, service_for(references))
             marker.touch()
         else:
             marker.unlink(missing_ok=True)
@@ -223,7 +222,7 @@ def level_settings(
     lock = StateLock(references.directory, filename=SETTINGS_LOCK) if editing else nullcontext()
     with lock:
         generation, overrides = current_levels(references, expected_revision)
-        stages, maximum = validate_levels(body, overrides)
+        stages, maximum = validate_levels(body, overrides, service_for(references))
         if stage is not None and (not integer(stage, minimum=1) or stage not in stages):
             raise ValueError("Choose an Expedition stage ID from expedition list")
         trial_enabled = expedition.enabled(references)
@@ -243,7 +242,7 @@ def level_settings(
             if len(updated) > MAX_OVERRIDES:
                 raise ValueError(f"Expedition supports up to {MAX_OVERRIDES} configured stages")
             generation += 1
-            prepare(body, generation, updated)
+            prepare(body, generation, updated, service_for(references))
             write_levels(references, generation, updated)
 
     return {
@@ -274,7 +273,7 @@ def main(argv=None):
     parser.add_argument(
         "--level",
         type=int,
-        help="Visible enemy level; list reports the maximum for the Global data",
+        help="Visible enemy level; list reports the maximum for the installed data",
     )
     parser.add_argument("--all", action="store_true", help="Set or restore all Expedition stages")
     parser.add_argument("--reference-dir", default="local/client-data/reference")

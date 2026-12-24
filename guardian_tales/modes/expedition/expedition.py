@@ -5,6 +5,7 @@ import json
 import re
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, KOREA, service_for
 from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.content.static_tables import compress, decode, digest, records
 from guardian_tales.core.validation import integer
@@ -48,7 +49,7 @@ def enabled(references):
 
 
 @lru_cache(maxsize=2)
-def prepare(body):
+def prepare(body, service=GLOBAL):
     lines, tables = records(decode(body))
     if not {"unlockfeature", "__checksum__"} <= tables.keys():
         raise ValueError("Expedition requires the matching external feature table")
@@ -58,9 +59,9 @@ def prepare(body):
     for feature_id in FEATURE_IDS:
         rows = [row for row in features if row.get("Id") == feature_id]
         versions = rows[0].get("VersionFrom") if len(rows) == 1 else None
-        if not isinstance(versions, dict) or versions.get("KakaoGlobal") != "v9.99":
-            raise ValueError("Expedition requires the matching Global maintenance rules")
-        versions["KakaoGlobal"] = "v3.57"
+        if not isinstance(versions, dict) or versions.get(service) != "v9.99":
+            raise ValueError("Expedition requires the matching regional maintenance rules")
+        versions[service] = "v3.59" if service == KOREA else "v3.57"
 
     content = json.dumps(features, ensure_ascii=False, separators=(",", ":"))
     revision = max(tables["unlockfeature"][2], tables["__checksum__"][2]) + 1
@@ -84,13 +85,15 @@ def bootstrap_seed(references, filename, request, parent):
     if filename not in ("static_data_get.bin", "static_data_check.bin") or not enabled(references):
         return parent(references, filename, request)
     source = parent(references, "static_data_get.bin", request)
-    body, checksum = prepare_static(references, prepare, source)
+    body, checksum = prepare_static(references, prepare, source, service_for(references))
     from .expedition_levels import load_levels
     from .expedition_levels import prepare as prepare_levels
 
     selection = load_levels(references)
     if selection is not None:
-        body, checksum = prepare_static(references, prepare_levels, body, *selection)
+        body, checksum = prepare_static(
+            references, prepare_levels, body, *selection, service_for(references)
+        )
     if filename == "static_data_get.bin":
         return body
     return json.dumps(
