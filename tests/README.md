@@ -33,7 +33,7 @@ order. Omit `--group` or use `--group all` to run the full suite sequentially.
 | [tetis](tetis/) | Offline battles, archived seasons, tactics progression, sweeps and the web editor |
 | [orbital](orbital/) | Orbital Lift entry, progress, formation saves and board editor |
 | [android](android/) | Temporary Android bridge configuration and restoration |
-| [integration](integration/) | Client certificates, loopback TLS and transport, resource serving and lobby notices |
+| [integration](integration/) | Client certificates, loopback TLS and transport, resource serving, lobby notices and optional dashboard browser checks |
 
 Grouping is by module responsibility. Some modules contain both small contract
 tests and integration checks; the labels do not replace their individual test
@@ -65,3 +65,27 @@ dotted name (e.g. `inventory.test_jewel_upgrade`) exactly once in `groups.json`.
 Imports of shared fixtures do not require assigning their modules to a second
 group. Run the relevant groups during iteration and the complete suite before
 publishing a verified change.
+
+## Optional dashboard browser checks
+
+The [Chromium tests](integration/test_dashboard_browser.py) start disposable
+loopback servers on dynamic ports. They exercise Raid rotation persistence,
+Tower level changes and restoration, equipment filtering and protection,
+canceling a bulk card grant and opening a locked save. They use synthetic
+catalogs and temporary databases. They do not connect to a running dashboard
+or an Android client.
+
+Install the optional browser tools in a development environment with network
+access. From PowerShell, run
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+$env:GT_BROWSER_TESTS = "1"
+python -m unittest -v tests.integration.test_dashboard_browser
+Remove-Item Env:GT_BROWSER_TESTS
+```
+
+On macOS or Linux, use `GT_BROWSER_TESTS=1 python -m unittest -v tests.integration.test_dashboard_browser`
+after installation. Without this flag the default suite discovers and skips
+these checks. The backend and launcher have no Playwright dependency.
