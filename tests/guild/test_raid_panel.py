@@ -9,15 +9,38 @@ from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
 from threading import Event
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.modes.guild import guild_raid, raid_custom, raid_panel, raid_static
+from guardian_tales.panel_common.http import LocalPanelHandler
 from guardian_tales.runtime.service_control import active_services, directory, register
 from guardian_tales.web_panel.artwork import BOSSES, UI, frame_png
 from tests.guild.test_guild_raid import synthetic_catalog, synthetic_static
+
+
+class DashboardConnectionTests(unittest.TestCase):
+    def test_idle_socket_reset_after_a_previous_request(self):
+        handler = object.__new__(LocalPanelHandler)
+        handler.close_connection = False
+        handler.raw_requestline = b"GET /raid HTTP/1.1\r\n"
+        handler.rfile = Mock()
+        handler.rfile.readline.side_effect = ConnectionResetError
+        handler.handle_one_request()
+        self.assertTrue(handler.close_connection)
+
+    def test_reset_during_dispatch_still_propagates(self):
+        handler = object.__new__(LocalPanelHandler)
+        handler.rfile = Mock()
+        handler.rfile.readline.return_value = b"POST /api/raid HTTP/1.1\r\n"
+        handler.parse_request = Mock(return_value=True)
+        handler.command = "POST"
+        handler.do_POST = Mock(side_effect=ConnectionResetError)
+        with self.assertRaises(ConnectionResetError):
+            handler.handle_one_request()
+        handler.do_POST.assert_called_once_with()
 
 
 class RaidPanelTests(unittest.TestCase):

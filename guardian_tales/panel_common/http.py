@@ -63,7 +63,16 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
         super().end_headers()
 
     def handle_one_request(self):
-        super().handle_one_request()
+        # A browser can drop an idle keep-alive socket when switching pages.
+        # Only ignore a reset before the next request line has been received.
+        self.raw_requestline = None
+        try:
+            super().handle_one_request()
+        except (ConnectionResetError, ConnectionAbortedError):
+            if self.raw_requestline is not None:
+                raise
+            self.close_connection = True
+            return
         if not self.close_connection:
             # Release idle browser sockets promptly on a service restart.
             self.connection.settimeout(2)
