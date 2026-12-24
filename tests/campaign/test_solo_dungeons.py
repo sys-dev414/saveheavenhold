@@ -21,6 +21,46 @@ from guardian_tales.web_panel.towers import boss_art
 from tests.account.test_snapshots import request, synthetic_snapshot
 
 
+def write_tables(root, tables):
+    lines = []
+    for name, value in tables.items():
+        raw = value if name.endswith("-bin") else json.dumps(value)
+        lines.extend([name, raw, "1", digest(record_bytes(name, raw))])
+    (root / "static_data_get.bin").write_bytes(compress(("\n".join(lines) + "\n").encode()))
+
+
+def prepare_boss_tower(root):
+    floor = dict(
+        Id=202010040,
+        StageNo=40,
+        Event=["Tower"],
+        StandardLevel={"Default": 53},
+        Tilemap={"Default": "tower_boss_6"},
+    )
+    other = dict(floor, Id=202010050, StageNo=50, Tilemap={"Default": "tower_boss_9"})
+    monsters = [
+        dict(Id=100142, Name="bad_fairy", Class="original", Hp=1),
+        dict(Id=104966, Name="boss_calypso", Class="monster_boss_calypso", Hp=2),
+        dict(
+            Id=104505,
+            Name="boss_plaguedoctor_phasethree",
+            Class="monster_boss_plague_doctor_phase3",
+            Hp=3,
+        ),
+    ]
+    rows = [(m["Id"], i + 100, json.dumps(m).encode()) for i, m in enumerate(monsters)]
+    write_tables(
+        root,
+        {
+            "stages": [floor, other],
+            "monsters": monsters,
+            "monsters-bin": pack_rows(rows),
+            "__checksum__": "stock",
+        },
+    )
+    return floor, other, monsters, rows
+
+
 class SoloDungeonTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -142,13 +182,7 @@ class SoloDungeonTests(unittest.TestCase):
         self.seq = 0
 
     def write_tables(self, tables):
-        lines = []
-        for name, value in tables.items():
-            raw = value if name.endswith("-bin") else json.dumps(value)
-            lines.extend([name, raw, "1", digest(record_bytes(name, raw))])
-        (self.root / "static_data_get.bin").write_bytes(
-            compress(("\n".join(lines) + "\n").encode())
-        )
+        write_tables(self.root, tables)
 
     def call(self, route, body=None, seq=None):
         self.seq += 1
@@ -339,33 +373,7 @@ class SoloDungeonTests(unittest.TestCase):
         self.assertEqual(tower_levels.state(refs)["customBoss"]["active"], 0)
 
     def test_floor_40_boss_and_levels_restore_independently(self):
-        floor = dict(
-            Id=202010040,
-            StageNo=40,
-            Event=["Tower"],
-            StandardLevel={"Default": 53},
-            Tilemap={"Default": "tower_boss_6"},
-        )
-        other = dict(floor, Id=202010050, StageNo=50, Tilemap={"Default": "tower_boss_9"})
-        monsters = [
-            dict(Id=100142, Name="bad_fairy", Class="original", Hp=1),
-            dict(Id=104966, Name="boss_calypso", Class="monster_boss_calypso", Hp=2),
-            dict(
-                Id=104505,
-                Name="boss_plaguedoctor_phasethree",
-                Class="monster_boss_plague_doctor_phase3",
-                Hp=3,
-            ),
-        ]
-        rows = [(m["Id"], i + 100, json.dumps(m).encode()) for i, m in enumerate(monsters)]
-        self.write_tables(
-            {
-                "stages": [floor, other],
-                "monsters": monsters,
-                "monsters-bin": pack_rows(rows),
-                "__checksum__": "stock",
-            }
-        )
+        floor, other, monsters, rows = prepare_boss_tower(self.root)
         refs = self.store.references
 
         def read():

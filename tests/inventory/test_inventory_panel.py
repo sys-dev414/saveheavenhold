@@ -430,6 +430,36 @@ def prepare_inventory(root):
     return database
 
 
+def seed_mastery(root, balance=500):
+    skills = {str(group * 100 + index): group for group in range(1, 5) for index in (1, 2)}
+    catalog = dict(
+        client=CLIENT, portal_specs=[9001], skills=skills, level_costs=list(range(2, 14))
+    )
+    (root / "guardian_mastery_catalog.json").write_text(json.dumps(catalog))
+    village = dict(UserId=1, Buildings=[dict(SpecId=9001, Status=2)])
+    reads = {"/lobby-village/enter": {"value": {"UserLobbyVillage": village}}}
+    with closing(sqlite3.connect(root / "server.sqlite3")) as db, db:
+        db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
+        db.execute("INSERT INTO imported_account VALUES(1,?)", (json.dumps(reads),))
+        profile = json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0])
+        user = profile["User"]
+        user.update(
+            GuardianMasteryLevel=96,
+            Options={
+                "GuardianMastery": {
+                    "GuardianMasterySkill": dict.fromkeys(skills, 12),
+                    "SkillNextResetTime": "2099-01-01T00:00:00+00:00",
+                }
+            },
+            Assets=[
+                dict(Id=MASTERY_POINTS, Amount=balance, Spent=719),
+                dict(Id=70003, Amount=0, Spent=20),
+            ],
+        )
+        db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+    return profile, dict.fromkeys(skills, 12)
+
+
 class InventoryStartupTests(unittest.TestCase):
     def test_startup_verifies_the_source_item_table_once_for_display_and_grants(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -3877,33 +3907,7 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertIsNone(balances["coffee"]["limit"])
 
     def seed_mastery(self, balance=500):
-        skills = {str(group * 100 + index): group for group in range(1, 5) for index in (1, 2)}
-        catalog = dict(
-            client=CLIENT, portal_specs=[9001], skills=skills, level_costs=list(range(2, 14))
-        )
-        (self.root / "guardian_mastery_catalog.json").write_text(json.dumps(catalog))
-        village = dict(UserId=1, Buildings=[dict(SpecId=9001, Status=2)])
-        reads = {"/lobby-village/enter": {"value": {"UserLobbyVillage": village}}}
-        with closing(sqlite3.connect(self.root / "server.sqlite3")) as db, db:
-            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY, startup_reads TEXT)")
-            db.execute("INSERT INTO imported_account VALUES(1,?)", (json.dumps(reads),))
-            profile = json.loads(db.execute("SELECT profile FROM local_account").fetchone()[0])
-            user = profile["User"]
-            user.update(
-                GuardianMasteryLevel=96,
-                Options={
-                    "GuardianMastery": {
-                        "GuardianMasterySkill": dict.fromkeys(skills, 12),
-                        "SkillNextResetTime": "2099-01-01T00:00:00+00:00",
-                    }
-                },
-                Assets=[
-                    dict(Id=MASTERY_POINTS, Amount=balance, Spent=719),
-                    dict(Id=70003, Amount=0, Spent=20),
-                ],
-            )
-            db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
-        return profile, dict.fromkeys(skills, 12)
+        return seed_mastery(self.root, balance)
 
     def test_collection_bonuses_are_independent_reversible_and_offline(self):
         path = "/api/game/mastery/collections"

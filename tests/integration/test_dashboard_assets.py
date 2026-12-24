@@ -48,12 +48,12 @@ class DashboardAssetTests(unittest.TestCase):
                 source = path.read_text(encoding="utf-8")
                 # Static imports, lazy import("...") and CSS @import url("...").
                 pattern = (
-                    r"""(?:^import\s+|\bfrom\s+|\bimport\(\s*)["'](/[^"']+)["']"""
+                    r"""(?:^\s*import\s+(?:\{[^}]*\}\s+from\s+)?|\bimport\(\s*)["']([^"']+)["']"""
                     if mime == JS
-                    else r"""@import\s+url\(["'](/[^"']+)["']"""
+                    else r"""@import\s+url\(["']([^"']+)["']"""
                 )
                 dependencies = re.findall(pattern, source, re.MULTILINE)
                 graph[url] = dependencies
                 todo.extend((dep, mime) for dep in dependencies)
         self.assertEqual(set(graph), set(files))
-        tuple(TopologicalSorter(graph).static_order())
+        TopologicalSorter(graph).prepare()  # Raises CycleError on circular imports.

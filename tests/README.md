@@ -68,12 +68,16 @@ publishing a verified change.
 
 ## Optional dashboard browser checks
 
-The [Chromium tests](integration/test_dashboard_browser.py) start disposable
-loopback servers on dynamic ports. They exercise Raid rotation persistence,
-Tower level changes and restoration, equipment filtering and protection,
-canceling a bulk card grant and opening a locked save. They use synthetic
-catalogs and temporary databases. They do not connect to a running dashboard
-or an Android client.
+The default suite checks that rendered pages and their imports resolve to
+registered assets. The optional [Chromium tests](integration/test_dashboard_browser.py)
+open all dashboard tabs and the equipment preview on disposable loopback servers.
+They exercise compact navigation, search, pending edits, Raid rotations, Tower
+bosses and levels, the Colosseum picker, Mastery presets, equipment dialogs,
+card cancellation and inventory access after a lock or connection failure.
+
+The tests use synthetic catalogs and temporary databases. The Colosseum picker
+test supplies a small synthetic roster directly to the browser. These checks
+do not connect to a running dashboard or an Android client.
 
 Install the optional browser tools in a development environment with network
 access. From PowerShell, run

@@ -21,6 +21,7 @@ TITLES = {
 PAGES = {"/" + slug: slug for slug in TITLES}
 PAGES.update({"/": "equipment", "/equipment/preview": "equipment"})
 FILES = {
+    "/mastery-presets.js": (STATIC / "mastery/presets.js", JS),
     "/collection-bonuses.js": (STATIC / "mastery/collections.js", JS),
     "/equipment.css": (STATIC / "shared/inventory.css", CSS),
     "/inventory-dom.js": (STATIC / "shared/inventory-dom.js", JS),
@@ -28,6 +29,7 @@ FILES = {
     "/collectibles.js": (STATIC / "shared/collectibles.js", JS),
     "/quantity-editor.js": (STATIC / "shared/quantity-editor.js", JS),
     "/equipment-options.js": (STATIC / "equipment/options.js", JS),
+    "/equipment-art.js": (STATIC / "equipment/art.js", JS),
     "/equipment-add.js": (STATIC / "equipment/add.js", JS),
     "/custom-weapons.js": (STATIC / "equipment/custom.js", JS),
     "/hero-add.js": (STATIC / "heroes/add.js", JS),

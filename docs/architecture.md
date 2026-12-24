@@ -53,6 +53,34 @@ edit requests. The game mode and inventory handlers choose routes, request
 size limits and validation rules. The equipment preview works on a separate
 SQLite copy in memory. Closing the dashboard discards that copy.
 
+## Dashboard frontend
+
+The [layout](../guardian_tales/panel_common/static/layout.html) loads one editor
+module and the service menu. The browser resolves ES modules directly. Adding
+a script requires an explicit public URL in the [mode](../guardian_tales/web_panel/routes.py)
+or [inventory](../guardian_tales/inventory_panel/routes.py) registry. Both
+servers use the same URLs, including on the equipment preview page.
+
+| Module | Responsibility |
+|---|---|
+| [shell.js](../guardian_tales/web_panel/shared/shell.js) | Navigation, density, search controls and item hints |
+| [backend.js](../guardian_tales/web_panel/shared/backend.js) | Service status, certificate dates and service controls |
+| [ui.js](../guardian_tales/web_panel/shared/ui.js) | Notifications, confirmations, pending edits and saved filter preferences |
+| [api.js](../guardian_tales/web_panel/shared/api.js) | Uncached reads and JSON writes. Editors interpret the HTTP response and decide how to handle conflicts. |
+| [save-access.js](../guardian_tales/inventory_panel/static/shared/save-access.js) | Inventory access checks on focus, timers and visibility changes. Editors can invalidate a pending check when saving or loading a different snapshot. |
+
+The [Tower gallery](../guardian_tales/web_panel/towers/boss-gallery.js) and
+[Colosseum picker](../guardian_tales/web_panel/colosseum/picker.js) read the
+current selection from their editors. Equipment uses [one renderer](../guardian_tales/inventory_panel/static/equipment/art.js)
+for the grid, detail pane and dialogs. [Mastery presets](../guardian_tales/inventory_panel/static/mastery/presets.js)
+store target levels and budget in the browser. The editor previews the resulting
+allocation and submits the same serialized draft only when the user applies it.
+
+The [asset test](../tests/integration/test_dashboard_assets.py) follows registered
+scripts, stylesheets and lazy imports from rendered pages. Run the
+[browser checks](../tests/README.md#optional-dashboard-browser-checks) to
+exercise the controls and verify that modules execute in Chromium.
+
 ## Preparing gameplay catalogs
 
 During content import, [dump_import](../guardian_tales/content/dump_import.py)

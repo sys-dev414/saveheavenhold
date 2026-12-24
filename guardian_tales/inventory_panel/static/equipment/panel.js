@@ -1,9 +1,10 @@
+import { createEquipmentArt } from "/equipment-art.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { confirmAction, confirmDiscard, listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
 import { copyDeletion } from "/delete-copy.js";
-import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, equipmentColor, sizeItemSprite, watchGridPageSize } from "/inventory-dom.js";
+import { $, el, renderTypeFilters, selectTypeFilter, watchGridPageSize } from "/inventory-dom.js";
 import { equipmentOptions, showLimitBreakFact } from "/equipment-options.js";
 import { quantityEditor, quantityFormat } from "/quantity-editor.js";
 
@@ -55,10 +56,6 @@ const types = new Map(Object.entries({
   claw: "Claw", shield: "Shield", accessory: "Accessory",
 }));
 const typeName = key => types.get(key) || key || "Other equipment";
-const ribbonLabels = {
-  "book-complete": "Book complete", exclusive: "Exclusive weapon", "exclusive-collab": "Exclusive collaboration weapon",
-  engraved: "Engraved", "engraved-max": "Maximum engraving bonus", "engraved-collab": "Engraved collaboration weapon",
-};
 const params = location.hash || location.search ? new URLSearchParams(location.hash.slice(1)) : listFilters();
 // Old necklace bookmarks carry the inventory copy ID as a bare fragment.
 const initialSearch = new URLSearchParams(location.search).get("q");
@@ -69,30 +66,12 @@ restoreChoice($("hidden-filter"), params.get("ownership"));
 let pageSize = 24;
 const collator = new Intl.Collator("en", {numeric: true, sensitivity: "base"});
 let items = [], hammers = [], visible = [], page = 0, hasIcons = false, saving = false;
+const {tile, drawEquipmentArt} = createEquipmentArt(types, () => hasIcons);
 let hiddenGear = [];
 let kind = params.get("type") || "all", selected = Number(params.get("id")) || null;
 $("search").value = params.get("q") || initialSearch || "";
 if (["rating", "name", "id"].includes(params.get("sort"))) $("sort").value = params.get("sort");
 
-function art(item, className) {
-  const wrap = el("span", className);
-  const fallback = el("span", "fallback", item.name.split(/\s+/u).slice(0, 2).map(w => w[0]).join("").toUpperCase());
-  wrap.append(fallback);
-  if (hasIcons) {
-    const visual = item.appearance || item.spec;
-    const path = typeof visual === "string" ? "/weapon-sprite/" : "/icon/";
-    const img = image(path + encodeURIComponent(visual) + ".png");
-    img.hidden = true;
-    img.onload = () => {
-      if (types.has(item.kind) || item.kind === "custom") sizeItemSprite(img);
-      fallback.hidden = true;
-      img.hidden = false;
-    };
-    img.onerror = () => img.remove();
-    wrap.append(img);
-  }
-  return wrap;
-}
 function note(text = "", error = false) {
   notify(text, error);
   $("message").hidden = !text;
@@ -154,61 +133,10 @@ function drawTypes() {
 function stars(item) {
   return item.stars >= 1 && item.stars <= 6 ? "★".repeat(item.stars) : "";
 }
-function decorateEquipment(square, item) {
-  const labels = [];
-  const color = equipmentColor(item);
-  if (item.exclusiveHero) {
-    const label = "Exclusive to " + (item.exclusiveHeroName || "hero #" + item.exclusiveHero);
-    const face = image("/hero-face/" + item.exclusiveHero + ".png");
-    face.className = "exclusive-portrait";
-    face.alt = label;
-    face.title = label;
-    face.onerror = () => face.remove();
-    square.append(face);
-    labels.push(label);
-  }
-  if (types.has(item.kind) && color) square.dataset.equipmentColor = color;
-  else delete square.dataset.equipmentColor;
-  if (item.ribbons?.length) {
-    const strip = el("span", "equipment-ribbons");
-    for (const key of item.ribbons) {
-      const icon = image("/type-icon/" + key + ".png");
-      icon.alt = ribbonLabels[key] || key;
-      icon.title = icon.alt;
-      icon.onerror = () => icon.remove();
-      strip.append(icon);
-      labels.push(icon.alt);
-    }
-    square.append(strip);
-  }
-  return labels.join(" · ");
-}
-function tile(item, pressed, idLabel) {
-  const button = inventoryTile({ ...item, idLabel, art: art(item, "tile-art"), selected: pressed,
-    quantity: item.kind === "enhance" ? quantityFormat.format(item.amount) : null });
-  button.dataset.grade = item.grade ?? "";
-  const markers = decorateEquipment(button, item);
-  if (item.appearance) button.querySelector(".tile-header").prepend(el("span","custom-mark","✦"));
-  if (item.missing) {
-    button.classList.add("missing");
-    button.querySelector(".tile-header").prepend(el("span", "", "+"));
-    button.title = item.name + " · Missing · Catalog #" + item.spec;
-    button.setAttribute("aria-label", button.title);
-  }
-  if (markers) {
-    button.title += " · " + markers;
-    button.setAttribute("aria-label", button.title);
-  }
-  return button;
-}
 function fact(label, value) {
   const row = el("div", "fact");
   row.append(el("dt", "", label), el("dd", "", value));
   return row;
-}
-function drawEquipmentArt(target, item) {
-  target.replaceChildren(...art(item, "").childNodes);
-  target.title = decorateEquipment(target, item);
 }
 function drawDetails() {
   const item = visible.find(row => row.id === selected);
