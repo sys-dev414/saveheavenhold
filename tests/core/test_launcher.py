@@ -22,6 +22,52 @@ from guardian_tales.runtime.state_lock import StateLock
 
 @unittest.skipUnless(sys.platform == "win32", "Windows launcher UI")
 class LauncherViewTests(unittest.TestCase):
+    def test_second_launch_raises_only_the_locked_profile_and_keeps_its_lock(self):
+        from guardian_tales.launcher import ui
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        first = Mock()
+        first.state.return_value = "iconic"
+        first.grab_current.return_value = None
+        second = Mock()
+        with (
+            ui.activation_event(home) as active,
+            ui.activation_event(home / "different") as unrelated,
+            StateLock(home, filename=".launcher.lock"),
+            patch.object(ui, "Launcher") as create,
+            patch.object(ui.messagebox, "showinfo") as info,
+        ):
+            self.assertEqual(ui.run_profile(second, home), 0)
+            second.destroy.assert_called_once()
+            info.assert_not_called()
+            create.assert_not_called()
+            ui.poll_activation(first, unrelated)
+            first.lift.assert_not_called()
+            ui.poll_activation(first, active)
+            first.deiconify.assert_called_once()
+            first.lift.assert_called_once()
+            first.focus_force.assert_called_once()
+            ui.poll_activation(first, active)
+            first.lift.assert_called_once()
+            with self.assertRaisesRegex(RuntimeError, "in use"):
+                StateLock(home, filename=".launcher.lock").acquire()
+        with StateLock(home, filename=".launcher.lock"):
+            pass
+
+    def test_unresponsive_legacy_profile_and_backend_errors_are_distinct(self):
+        from guardian_tales.launcher import ui
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with (
+            StateLock(home, filename=".launcher.lock"),
+            patch.object(ui.messagebox, "showinfo") as info,
+        ):
+            self.assertEqual(ui.run_profile(Mock(), home), 0)
+            self.assertIn("Alt+Tab", info.call_args.args[1])
+        with patch.object(ui, "Launcher", side_effect=RuntimeError("backend error")):
+            with self.assertRaisesRegex(RuntimeError, "backend error"):
+                ui.run_profile(Mock(), home)
+
     def apk_update_launcher(self):
         import tkinter as tk
 

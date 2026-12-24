@@ -2,6 +2,8 @@
 
 ## Korean client 3.59.0 (435)
 
+Opening the same Windows profile twice brings its existing launcher window forward. The first launcher keeps exclusive access to the profile. If the running copy predates this feature, switch to it with **Alt+Tab** and restart it once when your session is finished.
+
 Use the Windows launcher built from this fork in its own directory. Keep its **Player data** folder separate from any Global installation. Running from source uses `%LOCALAPPDATA%/Guardian Tales KR Launcher Preview`. Set `GTKR_PROFILE` to an absolute directory to select an independent profile explicitly.
 
 1. Open **Launcher.exe**. If the profile already has verified KR files, keep them. The Play page displays **KR 3.59.0 verified**. A new profile needs matching KR resources and the Google Play package `com.kakaogames.gdtskr`, including `base.apk` and `split_config.arm64_v8a.apk`. See the [Korean client guide](korean-client.md) for preparation and limitations.

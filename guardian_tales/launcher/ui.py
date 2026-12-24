@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Portable Windows setup and session control."""
 
+import hashlib
 import json
 import os
 import queue
@@ -9,6 +10,7 @@ import sys
 import threading
 import tkinter as tk
 import webbrowser
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -51,6 +53,69 @@ from guardian_tales.launcher.setup import (
 from guardian_tales.runtime.state_lock import StateLock
 
 HOST = "Server only"
+
+
+@contextmanager
+def activation_event(home):
+    """Share one auto-reset event between launches of this Windows profile."""
+    if sys.platform != "win32":
+        yield None
+        return
+    import ctypes
+
+    identity = os.path.normcase(str(home.resolve())).encode("utf-8")
+    name = "Local\\GuardianTalesKR-" + hashlib.sha256(identity).hexdigest()
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateEventW.restype = ctypes.c_void_p
+    ctypes.set_last_error(0)
+    handle = ctypes.c_void_p(kernel.CreateEventW(None, False, False, name))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        yield kernel, handle, ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def poll_activation(root, event):
+    kernel, handle, _ = event
+    if kernel.WaitForSingleObject(handle, 0) == 0:
+        if root.state() in ("iconic", "withdrawn"):
+            root.deiconify()
+        target = root.grab_current() or root
+        target.lift()
+        target.focus_force()
+    root.after(250, poll_activation, root, event)
+
+
+def run_profile(root, home):
+    with activation_event(home) as event:
+        lock = StateLock(home, filename=".launcher.lock")
+        try:
+            lock.acquire()
+        except RuntimeError:
+            # Only handle contention on the launcher lock. Backend and account
+            # errors must still reach the normal error handler.
+            if event:
+                kernel, handle, already_open = event
+                if already_open and kernel.SetEvent(handle):
+                    root.destroy()
+                    return 0
+            messagebox.showinfo(
+                "Local launcher",
+                "This profile is already open. Use Alt+Tab to switch to the existing launcher.",
+                parent=root,
+            )
+            root.destroy()
+            return 0
+        try:
+            launcher = Launcher(root, home)
+            if event:
+                poll_activation(root, event)
+            root.mainloop()
+            return 42 if launcher.restart else 0
+        finally:
+            lock.release()
 
 
 def dark_title_bar(root):
@@ -1217,10 +1282,7 @@ def main():
     root = tk.Tk()
     try:
         home.mkdir(parents=True, exist_ok=True)
-        with StateLock(home, filename=".launcher.lock"):
-            launcher = Launcher(root, home)
-            root.mainloop()
-            return 42 if launcher.restart else 0
+        return run_profile(root, home)
     except Exception as error:
         messagebox.showerror("Local launcher", str(error), parent=root)
         root.destroy()
