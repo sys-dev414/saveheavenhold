@@ -590,7 +590,13 @@ class BootstrapSession:
             and not response.result_type
             and b'"UserClaimedReward":' in response.body
         )
-        if not (data or ad_pass or ad_counters):
+        calendars = (
+            self.signed_in
+            and response.body_type == 1
+            and not response.result_type
+            and b'"AttendanceEvents":' in response.body
+        )
+        if not (data or ad_pass or ad_counters or calendars):
             return response
         payload = json.loads(response.body)
         if data:
@@ -605,6 +611,10 @@ class BootstrapSession:
             payload = offline_ads.account_view(payload)
         if ad_counters:
             offline_ad_actions.account_view(payload, self.store.account)
+        if calendars:
+            live_event_rewards.filter_attendance_response(
+                self.store.account, payload, datetime.now(timezone.utc)
+            )
         return json_response(request, payload)
 
     def _operation_id(self, request):

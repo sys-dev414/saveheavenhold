@@ -15,10 +15,25 @@ native apply method consumes 13 event dictionaries and nullable `ReturnEvent`.
 The handler checks the saved owner, revision and dictionary record identities,
 retains additional fields, and leaves absent collections absent. It uses the
 ordinary authenticated account dispatch for fresh and imported accounts. Account
-fetch and event entry also enroll a new local guest in the stock Global
+fetch and event entry also enroll a new local guest in the regional
 new-player attendance calendar when the guest is within its signup period.
 Opening the screen also initializes an active all-player calendar and capsule
 machine for eligible accounts. Existing claims, coins and purchases are preserved.
+
+The server only sends attendance calendars within the active region's claim
+window. This applies to account fetch, event entry and later event responses.
+Switching regions preserves the other region's progress in the save. For
+example, calendar 234 ends on December 24, 2026 in KR 3.59.0 but remains open
+until January 5, 2027 in Global 3.58.0. A host regression test checks that a
+KR import can claim calendar 235 without seeing the expired calendar and
+that switching back to Global still shows the previous claim count.
+An in-memory check with the KR 3.59.0 catalog also exercised all 28 rewards
+in calendar 235 on consecutive simulated dates. Repeating each claim returned
+no additional items. This was a backend check, not an Android playthrough.
+
+On Android KR 3.59.0 (435), an imported save with five days claimed in
+calendar 234 displayed calendar 235 and successfully claimed its first day.
+The save retained all five earlier claims.
 
 The Global 3.58.0 catalog includes the ShigotoNeko collaboration attendance
 calendar (234) and Giant Capsule Machine (18). Account fetch and event entry

@@ -1034,6 +1034,44 @@ class EventClaims(unittest.TestCase):
         self.assertEqual(set(events), {1})
         self.assertEqual(events[1][0].isoformat(), "2027-01-07T00:00:00+00:00")
 
+    def test_import_shows_only_current_regional_calendars_without_losing_claims(self):
+        profile = self.imported(19)
+        old = {
+            "Id": 234,
+            "ClaimedRewardDay": 5,
+            "LastAttendanceDate": (self.now - timedelta(days=8)).isoformat(),
+        }
+        profile["UserEvent"]["AttendanceEvents"] = {"234": old}
+        with self.db:
+            save_profile(self.account, profile)
+        start, end = self.now - timedelta(days=1), self.now + timedelta(days=1)
+        cats = {"Id": 234, "Target": "All", "Days": 28}
+        christmas = {"Id": 235, "Target": "All", "Days": 28}
+        self.account.references.client = {"version": "3.59.0"}
+        kr = claims.definitions(self.account)
+        with (
+            patch.dict(kr["attendance"], {234: (start, start, cats), 235: (start, end, christmas)}),
+            patch.dict(kr["days"], {(235, 1): self.rewards}),
+        ):
+            for route in ("/auth/fetch-account", ROUTE):
+                events = self.call(route)["UserEvent"]
+                self.assertEqual(set(events["AttendanceEvents"]), {"235"})
+            with self.assertRaises(PacketError):
+                self.call(claims.ATTENDANCE, {"EventId": 234, "Day": 6})
+            body = {"EventId": 235, "Day": 1}
+            result = self.call(claims.ATTENDANCE, body)
+            self.assertEqual(set(result["UserEvent"]["AttendanceEvents"]), {"235"})
+            self.assertEqual(result["AddedItems"][0]["Amount"], 4)
+            self.assertFalse(self.call(claims.ATTENDANCE, body)["AddedItems"])
+        self.account.references.client = {"version": "3.58.0"}
+        global_data = claims.definitions(self.account)
+        with patch.dict(global_data["attendance"], {234: (start, end, cats)}):
+            events = self.call("/auth/fetch-account")["UserEvent"]
+            self.assertEqual(events["AttendanceEvents"], {"234": old})
+            saved = self.account.profile()["UserEvent"]
+            self.assertEqual(saved["AttendanceEvents"]["235"]["ClaimedRewardDay"], 1)
+            self.assertEqual(saved["Cas"], result["UserEvent"]["Cas"])
+
     def test_import_gets_current_global_calendar_and_machine_once(self):
         profile = self.imported(19)
         prior = profile["UserEvent"]["Cas"]

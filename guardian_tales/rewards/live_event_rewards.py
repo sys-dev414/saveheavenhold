@@ -221,6 +221,21 @@ def enroll_scheduled_events(account, profile, now=None):
         return profile
 
 
+def filter_attendance_response(account, payload, now):
+    """Keep archived calendars in the save, but never offer an out-of-window claim."""
+    events = payload.get("UserEvent")
+    rows = events.get("AttendanceEvents") if isinstance(events, dict) else None
+    if not isinstance(rows, dict) or not rows:
+        return
+    data = definitions(account)
+    if not data:
+        return
+    active = {
+        str(key) for key, (start, end, _) in data["attendance"].items() if start <= now <= end
+    }
+    events["AttendanceEvents"] = {key: row for key, row in rows.items() if key in active}
+
+
 def award(account, profile, data, rewards):
     result = []
     for reward in rewards:
