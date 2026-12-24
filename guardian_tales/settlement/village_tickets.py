@@ -7,6 +7,7 @@ import time
 from ctypes import c_float
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import service_for
 from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
@@ -152,7 +153,9 @@ def handle(account, route, body, operation_id):
             if prior[:2] != (route, encoded):
                 raise ValueError("Village request identity reused for another action")
             return {"User": user, "UserLobbyVillage": state, "AddedItems": json.loads(prior[2])}
-        data = basecamp_parties.catalog(account.references.read_bytes("static_data_get.bin"))
+        data = basecamp_parties.catalog(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         before = json.dumps(state)
         rewards = []
         if route in (CHANGE, UNLOCK, CAMP):

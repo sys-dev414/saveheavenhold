@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -18,16 +19,16 @@ RESOURCE = "SummonFestivalEvents"
 
 
 @lru_cache(maxsize=2)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
     if "s3summonfestivalevents" not in tables or "seasondate" not in tables:
         return {}
     events = json.loads(tables["s3summonfestivalevents"][1])
     periods = {r["Id"]: r for r in json.loads(tables["seasondate"][1]).get("EventPeriod", [])}
     definitions = {}
-    for spec in events.get(RESOURCE + ".KakaoGlobal", events.get(RESOURCE, [])):
+    for spec in events.get(RESOURCE + "." + service, events.get(RESOURCE, [])):
         dates = periods.get(spec["SeasonId"], {})
-        if not (region(dates.get("From")) and region(dates.get("To"))):
+        if not (region(dates.get("From"), service) and region(dates.get("To"), service)):
             continue
         rewards = sorted(
             (r for r in events["Rewards"] if r["Id"] == spec["RewardSetId"]),
@@ -40,7 +41,12 @@ def catalog(path, stamp, size):
             or len({r["Count"] for r in rewards}) != len(rewards)
         ):
             raise ValueError("Invalid Summon Festival reward catalog")
-        definitions[spec["Id"]] = (timestamp(dates, "From"), timestamp(dates, "To"), spec, rewards)
+        definitions[spec["Id"]] = (
+            timestamp(dates, "From", service),
+            timestamp(dates, "To", service),
+            spec,
+            rewards,
+        )
     return definitions
 
 
@@ -52,7 +58,7 @@ def active(account, now):
     return {
         key: (spec, rewards)
         for key, (start, end, spec, rewards) in catalog(
-            path, stat.st_mtime_ns, stat.st_size
+            path, stat.st_mtime_ns, stat.st_size, service_for(account.references)
         ).items()
         if start <= now <= end
     }

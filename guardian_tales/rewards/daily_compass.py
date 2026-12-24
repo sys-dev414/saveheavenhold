@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes import knight_training
@@ -25,7 +26,7 @@ ROUTES = (DAILY, POINTS, COMPASS, STEP)
 
 
 @lru_cache(maxsize=2)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
 
     def rows(name, default):
@@ -41,11 +42,11 @@ def catalog(path, stamp, size):
     events = []
     for event in extra.get("Event", []):
         period = periods.get(event["SeasonId"])
-        if period and all(dungeons.region(period.get(k)) for k in ("From", "To")):
+        if period and all(dungeons.region(period.get(k), service) for k in ("From", "To")):
             events.append(
                 (
-                    timestamp(period, "From"),
-                    timestamp(period, "To"),
+                    timestamp(period, "From", service),
+                    timestamp(period, "To", service),
                     [bonuses[k] for k in event["RewardSet"]],
                 )
             )
@@ -54,12 +55,12 @@ def catalog(path, stamp, size):
         "daily": {
             r["Id"]: r
             for r in m["DailyMission2"] + m.get("PastureMission", [])
-            if r.get("Enabled", True) and dungeons.available(r)
+            if r.get("Enabled", True) and dungeons.available(r, service)
         },
         "points": list(zip(c["DailyMissionPointReward"], c["DailyMissionReward"], strict=True)),
         "events": events,
-        "compass": {r["Id"]: r for r in m["CompassMission"] if dungeons.available(r)},
-        "steps": dungeons.region(c["Compass"])["Rewards"],
+        "compass": {r["Id"]: r for r in m["CompassMission"] if dungeons.available(r, service)},
+        "steps": dungeons.region(c["Compass"], service)["Rewards"],
         "heroes": {
             r["Id"]: (r["OriginId"], r["Rank"]) for r in rows("heroes", []) if r.get("Playable")
         },
@@ -77,7 +78,7 @@ def rules(account):
     if not path.is_file():
         return None
     stat = path.stat()
-    return catalog(path, stat.st_mtime_ns, stat.st_size)
+    return catalog(path, stat.st_mtime_ns, stat.st_size, service_for(account.references))
 
 
 def hero_for(user, origin, data):

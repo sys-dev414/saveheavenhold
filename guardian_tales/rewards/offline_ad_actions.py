@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from guardian_tales.campaigns import story_interactions
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for, timezone_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
 from guardian_tales.core.validation import integer
@@ -50,9 +51,9 @@ def rules(account):
     return catalog(path, path.stat().st_mtime_ns) if path.is_file() else ({}, {})
 
 
-def enabled(constants, key):
+def enabled(constants, key, service=GLOBAL):
     value = constants.get(key, {})
-    return value.get("KakaoGlobal", value.get("Default")) is True
+    return regional_value(value, service) is True
 
 
 def counter(claimed, kind, now):
@@ -81,9 +82,9 @@ def account_view(profile, account):
     claimed = profile.get("UserClaimedReward")
     if isinstance(claimed, dict) and "Ad" in claimed:
         constants, specs = rules(account)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone_for(account.references))
         for kind, key in ACTIONS.values():
-            if kind in specs and enabled(constants, key):
+            if kind in specs and enabled(constants, key, service_for(account.references)):
                 counter(claimed, kind, now)
     return profile
 
@@ -172,9 +173,9 @@ def handle(account, route, body, operation_id, now=None):
     ident = target(route, body)
     constants, specs = rules(account)
     kind, key = ACTIONS[route]
-    if kind not in specs or not enabled(constants, key):
+    if kind not in specs or not enabled(constants, key, service_for(account.references)):
         raise AdUnavailable("This ad action is unavailable in the installed client data")
-    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone_for(account.references))
     encoded = json.dumps([route, ident], separators=(",", ":"))
     db = account.db
     with hero_transaction(db):

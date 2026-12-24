@@ -7,6 +7,7 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -45,10 +46,11 @@ class BuildingCatalog(NamedTuple):
     constants: dict
     heroes: dict
     features: dict
+    service: str = GLOBAL
 
 
 @lru_cache(maxsize=1)
-def catalog(body):
+def catalog(body, service=GLOBAL):
     tables = source_tables(body)
     rules = json.loads(tables["lobbyvillage"][1])
     groups = {r["Id"]: r for r in rules["SpotGroupList"]}
@@ -59,6 +61,7 @@ def catalog(body):
         rules["Constants"],
         {r["Id"]: r for r in json.loads(tables["heroes"][1])},
         {r["Id"]: r for r in json.loads(tables["unlockfeature"][1])},
+        service,
     )
 
 
@@ -83,7 +86,7 @@ def inn_spec(village, specs):
 def open_section(profile, village, section, data):
     specs, sections = data.buildings, data.sections
     rule = sections.get(section)
-    if not rule or rule["VersionFrom"]["KakaoGlobal"] == "v9.99":
+    if not rule or regional_value(rule["VersionFrom"], data.service) == "v9.99":
         return False
     required = rule["RequirementQuestId"]
     return inn_spec(village, specs)["Level"] >= rule["RequirementInnLevel"] and (
@@ -302,7 +305,9 @@ def handle(account, route, body, operation_id):
         or not all(valid_field(k, v) for k, v in body.items())
     ):
         raise ValueError("Invalid Heavenhold building request or account")
-    data = catalog(account.references.read_bytes("static_data_get.bin"))
+    data = catalog(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     db = account.db
     with hero_transaction(db):
         profile = account.profile()

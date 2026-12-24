@@ -6,6 +6,7 @@ import random
 from datetime import datetime, timedelta
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_date, regional_value
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 
@@ -15,11 +16,12 @@ NEW, ACCEPTED, COMPLETE = 1, 2, 3
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     village = json.loads(tables["lobbyvillage"][1])
     buildings = village["LobbyBuildings"]
     return {
+        "region": service,
         "complaints": {r["Id"]: r for r in village["Complaints"]},
         "events": {r["Id"]: r for r in village["ComplaintEvents"]},
         "choices": {r["Id"]: r for r in village["ComplaintEventchoices"]},
@@ -45,6 +47,7 @@ def deadline(value):
 
 
 def pick(data, level, exclude, count, now):
+    service = data.get("region", GLOBAL)
     pool = []
     for spec in data["complaints"].values():
         if spec["Id"] in exclude or any(
@@ -52,9 +55,11 @@ def pick(data, level, exclude, count, now):
             for rule in spec["UnlockConditions"]
         ):
             continue
-        start = spec.get("From", {}).get("KakaoGlobal")
-        end = spec.get("To", {}).get("KakaoGlobal")
-        if (not start or deadline(start) <= now) and (not end or now <= deadline(end)):
+        start = regional_value(spec.get("From"), service)
+        end = regional_value(spec.get("To"), service)
+        if (not start or regional_date(start, service) <= now) and (
+            not end or now <= regional_date(end, service)
+        ):
             pool.append(spec["Id"])
     if len(pool) < count:
         raise ValueError("Too few eligible Civil Affairs Center requests")

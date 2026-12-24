@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -27,7 +28,7 @@ TRACKS = ("Free", "Gold", "Platinum")
 
 
 @lru_cache(maxsize=2)
-def season_windows(path, modified, size):
+def season_windows(path, modified, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
     if "pass2" not in tables or "seasondate" not in tables:
         return ()
@@ -35,20 +36,24 @@ def season_windows(path, modified, size):
     windows = []
     for row in json.loads(tables["pass2"][1])["Seasons"]:
         dates = periods.get(row.get("SeasonDateId"))
-        if dates and region(dates.get("From")) and region(dates.get("To")):
-            windows.append((timestamp(dates, "From"), timestamp(dates, "To"), row["Id"]))
+        if dates and region(dates.get("From"), service) and region(dates.get("To"), service):
+            windows.append(
+                (timestamp(dates, "From", service), timestamp(dates, "To", service), row["Id"])
+            )
     return tuple(sorted(windows, reverse=True))
 
 
 def pass_view(account, progress):
-    """Offer the active Global season until the first action pins it in the save."""
+    """Offer the active regional season until the first action pins it in the save."""
     if progress["SeasonId"] or account.needs_prologue():
         return progress
     path = account.references.directory / "static_data_get.bin"
     if path.is_file():
         stat = path.stat()
         now = datetime.now(timezone.utc)
-        for start, end, season in season_windows(path, stat.st_mtime_ns, stat.st_size):
+        for start, end, season in season_windows(
+            path, stat.st_mtime_ns, stat.st_size, service_for(account.references)
+        ):
             if start <= now <= end:
                 return dict(progress, SeasonId=season)
     return progress

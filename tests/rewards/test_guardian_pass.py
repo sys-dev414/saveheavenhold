@@ -54,6 +54,30 @@ class GuardianPassProgressTests(VillageFixture, unittest.TestCase):
             parts.append(f"{name}\n{content}\n1\n{digest(content.encode())}\n")
         (self.references / "static_data_get.bin").write_bytes(compress("".join(parts).encode()))
 
+    def test_same_catalog_uses_the_installed_service_for_uninitialized_pass(self):
+        self.tables["pass2"]["Seasons"] = [
+            {"Id": 58, "SeasonDateId": 101},
+            {"Id": 60, "SeasonDateId": 102},
+        ]
+        self.tables["seasondate"] = {
+            "EventPeriod": [
+                {
+                    "Id": ident,
+                    "From": {service: "2002-01-01 0:00:00"},
+                    "To": {service: "2099-12-31 23:59:59"},
+                }
+                for ident, service in ((101, "KakaoKorea"), (102, "KakaoGlobal"))
+            ]
+        }
+        self.write_tables()
+        profile = self.store.account.profile()
+        profile["UserGuardianPass"].update(SeasonId=0)
+        self.save_profile(profile)
+        for version, expected in (("3.58.0", 60), ("3.59.0", 58), ("3.57.0", 60)):
+            self.store.references.client = {"version": version}
+            result = self.call({}, "/guardian-pass/enter")
+            self.assertEqual(result["UserGuardianPass"]["SeasonId"], expected)
+
     def test_calendar_selects_global_season_only_for_uninitialized_pass(self):
         catalog = self.tables["pass2"]
         catalog["Seasons"][0]["SeasonDateId"] = 101

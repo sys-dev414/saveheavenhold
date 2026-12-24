@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_date, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -17,7 +18,7 @@ MILEAGE = 70014
 
 
 @lru_cache(maxsize=2)
-def expiries(data):
+def expiries(data, service=GLOBAL):
     tables = source_tables(data)
     if not {"items", "liveevent", "seasondate"} <= tables.keys():
         raise ValueError("Missing Legacy collaboration mileage dates")
@@ -34,7 +35,10 @@ def expiries(data):
         item = 73000 + event["Id"]
         if item not in items:
             continue
-        deadline = datetime.fromisoformat(periods[event["SeasonId"]]["KakaoGlobal"])
+        end = regional_value(periods[event["SeasonId"]], service)
+        if not end:
+            continue
+        deadline = regional_date(end, service)
         if deadline.utcoffset() is None or item in dates:
             raise ValueError("Invalid or ambiguous Legacy collaboration mileage period")
         dates[item] = deadline
@@ -60,7 +64,9 @@ def handle(account, route, body, operation_id):
             "SELECT 1 FROM collab_mileage_requests WHERE operation_id=?", (operation_id,)
         ).fetchone():
             return result
-        periods = expiries(account.references.read_bytes("static_data_get.bin"))
+        periods = expiries(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         now = current_time()
         assets = {r["Id"]: r for r in user["Assets"]}
         if len(assets) != len(user["Assets"]):

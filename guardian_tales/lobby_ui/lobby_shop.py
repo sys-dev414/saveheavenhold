@@ -6,6 +6,7 @@ import json
 from guardian_tales.campaigns.story_handles import catalog
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
@@ -55,7 +56,7 @@ def validate_offers(rows):
     return [row for row in rows if row["Id"] not in range(2_002_000_000, 2_002_000_036)]
 
 
-def direct_price(offer):
+def direct_price(offer, service=GLOBAL):
     """Only settle unconditional, unlimited offers with a single item and flat price."""
     prices = offer.get("Prices")
     limit = offer.get("PurchasableLimitCount")
@@ -64,8 +65,8 @@ def direct_price(offer):
         or len(prices) != 1
         or not integer(prices[0], minimum=1)
         or not isinstance(limit, dict)
-        or limit.get("Default") != -1
-        or not integer(offer["SortNum"].get("Default"))
+        or regional_value(limit, service) != -1
+        or not integer(regional_value(offer["SortNum"], service))
         or offer.get("PurchasablePeriod") != 0
         or not integer(offer.get("ItemId"), minimum=1)
         or not integer(offer.get("Level"))
@@ -74,11 +75,7 @@ def direct_price(offer):
         raise ValueError("This Shop offer has unsupported purchase terms")
     for key in ("VersionFrom", "SalesTimeFrom", "SalesTimeTo"):
         platforms = offer.get(key) or {}
-        if (
-            not isinstance(platforms, dict)
-            or platforms.get("KakaoGlobal")
-            or platforms.get("Default")
-        ):
+        if not isinstance(platforms, dict) or platforms.get(service) or platforms.get("Default"):
             raise ValueError("This Shop offer has version or time restrictions")
     if any(
         offer.get(key)
@@ -143,7 +140,7 @@ def handle(account, route, body, operation_id):
             return {"User": user, "UserShop": shop, "UserRecord": record, **json.loads(previous[1])}
         if not integer(user.get("Cas"), MAX_REVISION - 1):
             raise ValueError("The account revision is invalid")
-        cost = direct_price(purchase) * quantity
+        cost = direct_price(purchase, service_for(account.references)) * quantity
         currency = currency_name(purchase.get("Currency"))
         if not integer(cost) or not integer(purchase.get("Currency")):
             raise ValueError("Invalid Shop currency or total")

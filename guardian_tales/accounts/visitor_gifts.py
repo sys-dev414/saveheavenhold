@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for, service_timezone
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -20,18 +21,23 @@ ROUTES = (GIFTS, CLAIM)
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     if "visitorevents" not in tables or "seasondate" not in tables:
         raise ValueError("The installed reference lacks the Visitor Event calendar")
     data = json.loads(tables["visitorevents"][1])
     periods = {r["Id"]: r for r in json.loads(tables["seasondate"][1])["EventPeriod"]}
     windows = {}
-    for row in data.get("VisitorEvents.KakaoGlobal", data.get("VisitorEvents", [])):
+    for row in data.get("VisitorEvents." + service, data.get("VisitorEvents", [])):
         period = periods.get(row["SeasonId"])
-        if period and not row.get("Expired") and solo_dungeons.region(period.get("From")):
-            end = "RewardUntil" if solo_dungeons.region(period.get("RewardUntil")) else "To"
-            windows[row["Id"]] = (timestamp(period, "From"), timestamp(period, end))
+        if period and not row.get("Expired") and solo_dungeons.region(period.get("From"), service):
+            end = (
+                "RewardUntil" if solo_dungeons.region(period.get("RewardUntil"), service) else "To"
+            )
+            windows[row["Id"]] = (
+                timestamp(period, "From", service),
+                timestamp(period, end, service),
+            )
     levels = {}
     for row in data["FriendshipLevel"]:
         levels.setdefault(row["EventId"], []).append(row)
@@ -133,7 +139,9 @@ def claim(account, profile, friendship, rows, data):
 
 def apply(account, profile, route, body, args):
     data, now = args
-    windows, presents, levels = catalog(data["source"])
+    service = service_for(account.references)
+    now = now.astimezone(service_timezone(service))
+    windows, presents, levels = catalog(data["source"], service)
     ident = body["eventId"]
     events = profile["UserEvent"]
     window = windows.get(ident)

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -55,16 +56,16 @@ CLEAR_COUNTERS = {
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     if "achievements" not in tables or "seasondate" not in tables:
         raise ValueError("Seasonal Achievement claims require the installed calendar")
     data = json.loads(tables["achievements"][1])
     periods = json.loads(tables["seasondate"][1]).get("EventPeriod", [])
     ranges = {
-        r["Id"]: (timestamp(r, "From"), timestamp(r, "To"))
+        r["Id"]: (timestamp(r, "From", service), timestamp(r, "To", service))
         for r in periods
-        if region(r.get("From")) and region(r.get("To"))
+        if region(r.get("From"), service) and region(r.get("To"), service)
     }
     return (
         {r["Id"]: ranges[r["SeasonId"]] for r in data["Seasons"] if r["SeasonId"] in ranges},
@@ -271,7 +272,11 @@ def handle(account, route, body, operation_id, now=None):
         body,
         operation_id,
         claim,
-        (catalog(data["source"]), data, now or datetime.now(timezone.utc)),
+        (
+            catalog(data["source"], service_for(account.references)),
+            data,
+            now or datetime.now(timezone.utc),
+        ),
     )
     if result.get("GuildMember"):
         result["Guild"] = local_guild(result["GuildMember"], account.db)

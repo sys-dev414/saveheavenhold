@@ -98,6 +98,25 @@ class VillageShopTests(VillageFixture, unittest.TestCase):
                 self.call({"ShopItemId": ident, "Amount": 1}, lobby_shop.BUY)
         self.assertEqual(before, list(self.db.iterdump()))
 
+    def test_korean_shop_checks_service_caps_and_restrictions(self):
+        offer = {
+            "ItemId": 70001,
+            "Amount": 5,
+            "Level": 0,
+            "Prices": [9],
+            "SortNum": {"Default": 8},
+            "PurchasableLimitCount": {"Default": -1, "KakaoKorea": 2},
+            "PurchasablePeriod": 0,
+        }
+        self.assertEqual(lobby_shop.direct_price(offer), 9)
+        with self.assertRaises(ValueError):
+            lobby_shop.direct_price(offer, "KakaoKorea")
+        offer["PurchasableLimitCount"] = {"Default": -1}
+        offer["VersionFrom"] = {"KakaoGlobal": "v9.99"}
+        self.assertEqual(lobby_shop.direct_price(offer, "KakaoKorea"), 9)
+        with self.assertRaises(ValueError):
+            lobby_shop.direct_price(offer)
+
     def test_main_shop_replays_external_rows_and_settles_only_supported_orders(self):
         self.stock()
         offer = {

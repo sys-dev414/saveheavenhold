@@ -3,9 +3,10 @@
 
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import service_for, service_timezone
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
@@ -169,8 +170,9 @@ def handle(account, route, body, operation_id):
                 raise ValueError("Civil Affairs request identity reused for another operation")
             extras = json.loads(prior[1])
         else:
-            data = board.catalog(account.references.read_bytes("static_data_get.bin"))
-            now = datetime.fromtimestamp(time.time(), timezone.utc)
+            service = service_for(account.references)
+            data = board.catalog(account.references.read_bytes("static_data_get.bin"), service)
+            now = datetime.fromtimestamp(time.time(), service_timezone(service))
             before = encode(state)
             before_inventory = encode([user["Assets"], user["ItemStackables"]])
             rewards, refreshed = advance(profile, state, data, route, body, ids, now)

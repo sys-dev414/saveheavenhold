@@ -15,6 +15,7 @@ from guardian_tales.campaigns.campaign import (
 from guardian_tales.campaigns.story_data import load as native_story
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -87,7 +88,9 @@ def claim_beginner(account, request):
     path = account.references.directory / "static_data_get.bin"
     if path.is_file():
         stat = path.stat()
-        specs = native_missions(path, stat.st_mtime_ns, stat.st_size)
+        specs = native_missions(
+            path, stat.st_mtime_ns, stat.st_size, service_for(account.references)
+        )
         if specs:
             return claim_native(account, request, specs)
     catalog = load_beginner_catalog(account.references)
@@ -187,14 +190,14 @@ def claim_beginner(account, request):
 
 
 @lru_cache(maxsize=2)
-def native_missions(path, stamp, size):
+def native_missions(path, stamp, size, service=GLOBAL):
     table = source_tables(path.read_bytes()).get("missions")
     if not table:
         return {}
     return {
         row["Id"]: row
         for row in json.loads(table[1]).get("BeginnerMission", [])
-        if row.get("TabId", 0) > 0 and row.get("VersionFrom", {}).get("KakaoGlobal") != "v9.99"
+        if row.get("TabId", 0) > 0 and regional_value(row.get("VersionFrom"), service) != "v9.99"
     }
 
 

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from guardian_tales.accounts import my_room
 from guardian_tales.accounts import visitor_gifts as visitor
+from guardian_tales.content.regions import KOREA, regional_date
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
 from tests.village.test_village_harvest import VillageFixture
@@ -87,6 +88,37 @@ class VisitorGiftTests(VillageFixture, unittest.TestCase):
         with self.assertRaises(PacketError):
             self.send(route, seq, now, **args)
         self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_korean_legacy_dates_keep_their_explicit_offset(self):
+        self.assertEqual(
+            regional_date("2022-1-27T10:10:00+09", KOREA),
+            datetime(2022, 1, 27, 1, 10, tzinfo=timezone.utc),
+        )
+        with self.assertRaises(ValueError):
+            regional_date("2022-2-29T10:10:00+09", KOREA)
+
+    def test_korean_calendar_uses_the_local_period_and_midnight(self):
+        periods = [
+            {
+                "Id": 2,
+                "From": {"KakaoKorea": "2026-12-26 0:00:00"},
+                "To": {"KakaoKorea": "2027-01-01 23:59:59"},
+            }
+        ]
+        events = {
+            "VisitorEvents.KakaoKorea": [{"Id": 9, "SeasonId": 2}],
+            "Presents": [],
+            "FriendshipLevel": [],
+            "Constants": {"BonusDayScale": 0},
+        }
+        source = []
+        for key, value in (("seasondate", {"EventPeriod": periods}), ("visitorevents", events)):
+            raw = json.dumps(value)
+            source.extend([key, raw, "1", digest(raw.encode())])
+        packed = compress(("\n".join(source) + "\n").encode())
+        self.assertEqual(visitor.catalog(packed)[0], {})
+        windows, _, _ = visitor.catalog(packed, "KakaoKorea")
+        self.assertEqual(windows[9][0], datetime(2026, 12, 25, 15, tzinfo=timezone.utc))
 
     def test_weekday_limit_resets_and_original_gift_retries_are_idempotent(self):
         self.reject(visitor.GIFTS, 59, presentsId=10001, buyCount=1)

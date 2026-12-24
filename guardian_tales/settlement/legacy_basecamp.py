@@ -6,6 +6,7 @@ import time
 from math import isfinite
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import service_for
 from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
@@ -84,7 +85,9 @@ def handle(account, route, body, operation_id):
         if len(portals) != 1 or portals[0].get("WorkType", 0) != 0:
             raise ValueError("Open the Legacy Guardian Base Camp first")
         portal = portals[0]
-        data = basecamp_parties.catalog(account.references.read_bytes("static_data_get.bin"))
+        data = basecamp_parties.catalog(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         party_view = {"BaseCampParties": state["Parties"]}
         rewards = []
         if route in (UNLOCK, CHANGE):
