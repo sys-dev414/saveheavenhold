@@ -4,9 +4,10 @@
 import re
 import time
 
-from guardian_tales.content.versions import DEFAULT_VERSION
+from guardian_tales.content.versions import DEFAULT_VERSION, master_path, package_name
 
-from .android_bridge import CERTS, HOSTS, HOSTS_FILE, PACKAGE, Bridge, command
+from .android_bridge import CERTS, HOSTS_FILE, Bridge, command
+from .client_cert import client_hosts
 from .mac_bridge import port_pairs
 
 FIREWALL_TABLE = "mangle"
@@ -64,7 +65,7 @@ class MacMuMuDevice:
         if self.connection.inspect(version) != "12":
             raise ValueError("Stock-client play requires a dedicated MuMu Android 12 instance")
         self.set_root(True)
-        paths = self.connection.call("shell", "pm", "path", PACKAGE)
+        paths = self.connection.call("shell", "pm", "path", package_name(version))
         if not any(path.endswith(b"/split_config.arm64_v8a.apk") for path in paths.splitlines()):
             raise ValueError("Install the matching Guardian Tales ARM64 split on this instance")
         wifi = self.connection.call("shell", "cmd", "wifi", "status")
@@ -117,7 +118,7 @@ class MacPlayBridge(Bridge):
             raise ValueError("Android is missing a local forwarding port")
 
         root = self.device.root
-        for host in HOSTS[1:]:
+        for host in client_hosts(self.version)[1:]:
             if not root(f"ping -c 1 -W 1 {host}").startswith(f"PING {host} (127.0.0.1)".encode()):
                 raise ValueError(f"Android did not resolve {host} to loopback")
         trust = f"{CERTS}/{ca.name}"
@@ -138,7 +139,7 @@ class MacPlayBridge(Bridge):
         connection.check_health(self.version)
         response = connection.call(
             "exec-out",
-            rf"{{ printf 'HEAD /master-global-v{self.version}/Android.index HTTP/1.0\r\nHost: localhost\r\n\r\n'; "
+            rf"{{ printf 'HEAD /{master_path(self.version)}/Android.index HTTP/1.0\r\nHost: localhost\r\n\r\n'; "
             "sleep 2; } | toybox nc -w 5 -W 4 127.0.0.1 18080",
         )
         header, separator, _ = response.partition(b"\r\n\r\n")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Select a preserved Global Kama-ZONE season for the Events menu."""
+"""Select a preserved regional Kama-ZONE season for the Events menu."""
 
 import argparse
 import hashlib
@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.regions import service_for, service_timezone
 from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
 from guardian_tales.core.atomic import atomic_write
@@ -32,15 +33,15 @@ def utc_now():
 
 
 @lru_cache(maxsize=2)
-def old_seasons(source):
-    return kamazone_legacy.catalog(source_tables(source))
+def old_seasons(source, service=REGION):
+    return kamazone_legacy.catalog(source_tables(source), service)
 
 
 @lru_cache(maxsize=3)
-def mode_data(source, season_id=None):
+def mode_data(source, season_id=None, service=REGION):
     tables = source_tables(source)
-    if season_id is not None and season_id in old_seasons(source):
-        return kamazone_legacy.event_mode(tables, season_id)
+    if season_id is not None and season_id in old_seasons(source, service):
+        return kamazone_legacy.event_mode(tables, season_id, service)
     return json.loads(tables["kamazonland2"][1])
 
 
@@ -58,7 +59,7 @@ def artifact_specs(source, season_id=None):
 
 
 @lru_cache(maxsize=2)
-def catalog(body):
+def catalog(body, service=REGION):
     tables = source_tables(body)
     if not {"kamazonland2", "seasondate", "__checksum__"} <= tables.keys():
         raise ValueError("Kama-ZONE requires matching event-season and calendar tables")
@@ -79,34 +80,34 @@ def catalog(body):
         period = one(periods, "Id", season["SeasonDateId"])
         if not isinstance(period.get("From"), dict):
             raise ValueError("Invalid Kama-ZONE regional calendar")
-        if REGION not in period["From"]:
+        if service not in period["From"]:
             continue
-        if any(not isinstance(period.get(k), dict) or REGION not in period[k] for k in FIELDS):
-            raise ValueError("Incomplete Global Kama-ZONE calendar")
-        dates = tuple(timestamp(period[k][REGION]) for k in FIELDS)
+        if any(not isinstance(period.get(k), dict) or service not in period[k] for k in FIELDS):
+            raise ValueError("Incomplete regional Kama-ZONE calendar")
+        dates = tuple(timestamp(period[k][service]) for k in FIELDS)
         if not dates[0] < dates[1] <= dates[2]:
-            raise ValueError("Invalid Global Kama-ZONE date ordering")
+            raise ValueError("Invalid regional Kama-ZONE date ordering")
         name = season.get("SeasonName")
         if not isinstance(name, str) or not 1 <= len(name) <= 128 or season["Id"] in result:
-            raise ValueError("Invalid or duplicate Global Kama-ZONE season")
+            raise ValueError("Invalid or duplicate regional Kama-ZONE season")
         result[season["Id"]] = dict(
             season_id=season["Id"],
             name=NAMES.get(name, name),
             name_key=name,
             calendar_id=season["SeasonDateId"],
-            original_period={k: period[k][REGION] for k in FIELDS},
+            original_period={k: period[k][service] for k in FIELDS},
         )
     if (
         not result
         or len(result) > 64
         or len({r["calendar_id"] for r in result.values()}) != len(result)
     ):
-        raise ValueError("Global Kama-ZONE seasons need distinct calendars")
+        raise ValueError("regional Kama-ZONE seasons need distinct calendars")
     return result
 
 
-def playable_season(source, season_id):
-    return season_id in catalog(source) or season_id in old_seasons(source)
+def playable_season(source, season_id, service=REGION):
+    return season_id in catalog(source, service) or season_id in old_seasons(source, service)
 
 
 def validate_window(value):
@@ -163,19 +164,19 @@ def load(references):
 
 
 @lru_cache(maxsize=2)
-def prepare(body, generation, season_id, period):
+def prepare(body, generation, season_id, period, service=REGION):
     lines, tables = records(decode(body))
     if not integer(generation, minimum=1) or not {"seasondate", "__checksum__"} <= tables.keys():
         raise ValueError("Invalid Kama-ZONE static generation or calendar")
     content = tables["seasondate"][1]
     if season_id is not None:
-        eligible = catalog(body)
+        eligible = catalog(body, service)
         if season_id not in eligible:
-            archive = old_seasons(body)
+            archive = old_seasons(body, service)
             if season_id in archive:
                 eligible = {**eligible, season_id: archive[season_id]}
         if not integer(season_id, minimum=1) or season_id not in eligible:
-            raise ValueError("Select a Global Kama-ZONE season ID from kamazone list")
+            raise ValueError("Select a regional Kama-ZONE season ID from kamazone list")
         window = (
             dict(zip(FIELDS, period)) if isinstance(period, tuple) and len(period) == 3 else None
         )
@@ -186,14 +187,14 @@ def prepare(body, generation, season_id, period):
             row = one(calendar["EventPeriod"], "Id", season["calendar_id"])
             values = period if ident == season_id else INACTIVE
             # Other expired seasons already stay hidden. Suppress only an
-            # overlapping original season, and only its Global calendar fields.
+            # overlapping original season, and only the selected service fields.
             if ident != season_id and not (
-                timestamp(row["From"][REGION]) <= reward
-                and timestamp(row["RewardUntil"][REGION]) >= start
+                timestamp(row["From"][service]) <= reward
+                and timestamp(row["RewardUntil"][service]) >= start
             ):
                 continue
             for key, value in zip(FIELDS, values):
-                row[key][REGION] = value
+                row[key][service] = value
         content = json.dumps(calendar, ensure_ascii=False, separators=(",", ":"))
     elif period is not None:
         raise ValueError("Disabled Kama-ZONE overlay cannot set a period")
@@ -240,6 +241,7 @@ def bootstrap_seed(references, filename, request, parent):
         selected["generation"],
         selected["season_id"],
         window,
+        service_for(references),
     )
     if filename == "static_data_get.bin":
         return body
@@ -284,7 +286,7 @@ def selection_status(selected, seasons, source_hash, now, *, archive=None, chang
         old_seasons=list((archive or {}).values()),
         old_active=season_id in (archive or {}),
         previous_event_season_id=((selected or {}).get("event_calendar") or {}).get("season_id"),
-        scope="Global Kama-ZONE season calendar for the Events menu",
+        scope="regional Kama-ZONE season calendar for the Events menu",
         saved_account_modified=False,
         restart_backend_and_game_required=changed,
     )
@@ -294,10 +296,10 @@ def status(references):
     source = references.read_bytes("static_data_get.bin")
     return selection_status(
         load(references),
-        catalog(source),
+        catalog(source, service_for(references)),
         hashlib.sha256(source).hexdigest(),
         utc_now(),
-        archive=old_seasons(source),
+        archive=old_seasons(source, service_for(references)),
     )
 
 
@@ -306,12 +308,13 @@ def change_season(references, season_id, *, expected_generation=None, old=False,
     if old and season_id is None or leave_old and (old or season_id is not None):
         raise ValueError("Choose an archived season to activate, or turn Old Kamazone off.")
     source = references.read_bytes("static_data_get.bin")
-    seasons = catalog(source)
+    service = service_for(references)
+    seasons = catalog(source, service)
     sha = hashlib.sha256(source).hexdigest()
-    archive = old_seasons(source)
+    archive = old_seasons(source, service)
     options = archive if old else seasons
     if season_id is not None and (not integer(season_id, minimum=1) or season_id not in options):
-        raise ValueError("Choose a season from the selected Global Kama-ZONE catalog")
+        raise ValueError("Choose a season from the selected regional Kama-ZONE catalog")
 
     # Restoring an unconfigured installation is a read-only no-op.
     if season_id is None and not (references.directory / SELECTION).exists():
@@ -342,7 +345,10 @@ def change_season(references, season_id, *, expected_generation=None, old=False,
         if leave_old and season_id is not None:
             period = previous["period"]
         elif season_id is not None:
-            start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            local = now.astimezone(service_timezone(service))
+            start = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(
+                timezone.utc
+            )
             dates = (start, start + timedelta(days=14), start + timedelta(days=21))
             period = {key: date.isoformat() for key, date in zip(FIELDS, dates)}
         candidate = dict(
@@ -357,9 +363,9 @@ def change_season(references, season_id, *, expected_generation=None, old=False,
                 previous = dict(season_id=selected["season_id"], period=selected["period"])
             candidate.update(version=2, event_calendar=previous)
             # Resolve the converted table before publishing the selection.
-            mode_data(source, season_id)
+            mode_data(source, season_id, service)
         window = tuple(period[k] for k in FIELDS) if period else None
-        prepare(source, candidate["generation"], season_id, window)
+        prepare(source, candidate["generation"], season_id, window, service)
         atomic_write(
             references.directory / SELECTION, json.dumps(candidate, indent=2).encode() + b"\n"
         )

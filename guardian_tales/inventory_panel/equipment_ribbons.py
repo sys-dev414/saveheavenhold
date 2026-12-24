@@ -4,22 +4,24 @@
 import json
 from datetime import datetime, timezone
 
-from guardian_tales.accounts.snapshots import CLIENT, preserved_read
-from guardian_tales.content.release import available_in_client
+from guardian_tales.accounts.snapshots import preserved_read
+from guardian_tales.content.regions import regional_value, service_for
+from guardian_tales.content.release import available_in_client, client_version
 
 
-def completed_weapon_books(specs, knowledge, saved):
+def completed_weapon_books(specs, knowledge, saved, references=None):
     """Mark a family only once every tracked evolution and linked collection is recorded."""
     acquired = {int(key) for key, level in saved.get("ItemCollections", {}).items() if level >= 0}
     if not acquired:
         return set()
-    version = tuple(map(int, CLIENT["version"].split(".")))
+    version = client_version(references)
+    service = service_for(references)
     now = datetime.now(timezone.utc)
     claimed = set(saved.get("CustomCollections", []))
     missing_sets = {
         item
         for entry in knowledge.get("Collection", [])
-        if entry["Id"] not in claimed and available_in_client(entry, version, now)
+        if entry["Id"] not in claimed and available_in_client(entry, version, now, service)
         for item in entry["ItemId"]
     }
     categories = {key.lower() for key in knowledge.get("ItemMastery", {})}
@@ -28,7 +30,7 @@ def completed_weapon_books(specs, knowledge, saved):
         for ident, spec in specs.items()
         if spec.get("Type") == "weapon"
         and spec.get("WeaponType") in categories
-        and available_in_client(spec, version, now)
+        and available_in_client(spec, version, now, service)
     }
     origins = {
         ident - spec["Rarity"] + spec["OriginRarity"]
@@ -41,14 +43,14 @@ def completed_weapon_books(specs, knowledge, saved):
         while ident in weapons and ident not in family:
             family.add(ident)
             next_ids = weapons[ident].get("EvolveTo", {})
-            ident = next_ids.get("KakaoGlobal", next_ids.get("Default"))
+            ident = regional_value(next_ids, service)
         tracked = {i for i in family if weapons[i].get("SortingNumber") != -1}
         if tracked and tracked <= acquired and family.isdisjoint(missing_sets):
             completed.update(family)
     return completed
 
 
-def read_completed_books(db, specs, tables):
+def read_completed_books(db, specs, tables, references):
     if (
         "knowledgecollection" not in tables
         or not db.execute(
@@ -59,7 +61,9 @@ def read_completed_books(db, specs, tables):
     saved = preserved_read(db, "/collection/list-all")
     if not saved:
         return set()
-    return completed_weapon_books(specs, json.loads(tables["knowledgecollection"][1]), saved)
+    return completed_weapon_books(
+        specs, json.loads(tables["knowledgecollection"][1]), saved, references
+    )
 
 
 def equipment_ribbons(item, spec, completed):

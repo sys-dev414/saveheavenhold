@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.campaigns.campaign import STAGE_CLEARED, STAGE_OPENED
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import hero_transaction
@@ -17,7 +18,7 @@ INN_POSITION = (17, 28)
 
 
 @lru_cache(maxsize=2)
-def catalog(data):
+def catalog(data, service=GLOBAL):
     tables = source_tables(data)
     if not {"heavenholddeploydata", "heavenholdspot", "unlockfeature"} <= tables.keys():
         raise ValueError("Legacy Heavenhold needs its original deployment and unlock tables")
@@ -36,7 +37,7 @@ def catalog(data):
     for feat, kind in ((6, "StageClear"), (96, "StageOpen")):
         feature = features.get(feat, {})
         regions = feature.get("Value", {})
-        stage = regions.get("KakaoGlobal", regions.get("Default"))
+        stage = regional_value(regions, service)
         if feature.get("Type") != kind or not integer(stage, minimum=1):
             raise ValueError("Missing Legacy Heavenhold story gates")
         requirements.append(str(stage))
@@ -44,7 +45,9 @@ def catalog(data):
 
 
 def available(account):
-    _, _, _, opens_at, switches_at = catalog(account.references.read_bytes("static_data_get.bin"))
+    _, _, _, opens_at, switches_at = catalog(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     stages = account.profile()["UserProgress"]["StageStates"]
     return bool(stages.get(opens_at, 0) & STAGE_CLEARED) and not (
         stages.get(switches_at, 0) & (STAGE_OPENED | STAGE_CLEARED)
@@ -53,7 +56,7 @@ def available(account):
 
 def initial(account, now):
     data = account.references.read_bytes("static_data_get.bin")
-    spots, inn_spot, inn, *_ = catalog(data)
+    spots, inn_spot, inn, *_ = catalog(data, service_for(account.references))
     tables = source_tables(data)
     preset = {inn_spot: inn}
     if "heavenholdpreset2" in tables:

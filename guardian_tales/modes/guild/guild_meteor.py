@@ -6,6 +6,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.content.regions import timezone_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 
@@ -117,7 +118,7 @@ def view(account):
     saved = profile.get("UserRaid") or {}
     if not isinstance(saved, dict):
         raise ValueError("Invalid saved meteor progress")
-    now = utc_now()
+    now = utc_now().astimezone(timezone_for(account.references))
     season = current_season(account.references, now)
     if season is None:
         raise ValueError("No local meteor season has started")
@@ -196,7 +197,7 @@ def attendance(account):
         return {}
     if account.needs_prologue() or own_guild(account, None)["Guild"] is None:
         return {}
-    now = utc_now()
+    now = utc_now().astimezone(timezone_for(account.references))
     season_id = current_season(account.references, now)
     if season_id is None:
         return {}

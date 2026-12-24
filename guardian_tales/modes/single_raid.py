@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_date, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.modes import single_raid_challenge as scored
@@ -33,16 +34,12 @@ def current_time():
     return datetime.now(timezone.utc)
 
 
-def date(stamp):
-    if " " in stamp:
-        value = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
-    else:
-        value = datetime.fromisoformat(stamp)
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+def date(stamp, service=GLOBAL):
+    return regional_date(stamp, service)
 
 
 @lru_cache(maxsize=1)
-def catalog(body):
+def catalog(body, service=GLOBAL):
     tables = source_tables(body)
     try:
         periods = {r["Id"]: r for r in json.loads(tables["seasondate"][1])["EventPeriod"]}
@@ -58,10 +55,10 @@ def catalog(body):
             enabled = {}
             for season in table["Seasons"]:
                 period = periods[season["SeasonId"]]
-                start = period["From"].get("KakaoGlobal")
-                end = period["To"].get("KakaoGlobal")
+                start = period["From"].get(service)
+                end = period["To"].get(service)
                 if start and end:
-                    until = (period.get("RewardUntil") or {}).get("KakaoGlobal") or end
+                    until = (period.get("RewardUntil") or {}).get(service) or end
                     rewards = {
                         row["Step"]: row
                         for row in table.get("Rewards", [])
@@ -69,7 +66,12 @@ def catalog(body):
                     }
                     seasons.append(
                         Season(
-                            season["Id"], date(start), date(end), date(until), rewards, trial_groups
+                            season["Id"],
+                            date(start, service),
+                            date(end, service),
+                            date(until, service),
+                            rewards,
+                            trial_groups,
                         )
                     )
                     enabled[season["Id"]] = season["RuleId"]
@@ -82,7 +84,7 @@ def catalog(body):
                     }
                     challenges[spec["Id"]] = (spec, stages[spec["StageId"]]["TimeLimit"], allowed)
     except (KeyError, TypeError) as exc:
-        raise ValueError("Missing Single Raid challenges, rules or dates for Global") from exc
+        raise ValueError("Missing Single Raid challenges, rules or dates for this service") from exc
     return seasons, challenges
 
 
@@ -94,7 +96,9 @@ def handle(account, route, body, operation_id=None):
             raise ValueError("Single Raid rankings accept no parameters")
         if not (account.profile().get("UserSingleRaid") or {}).get("ScoreRecord"):
             return {"Rankings": [], "MyRank": None}
-    seasons, challenges = catalog(account.references.read_bytes("static_data_get.bin"))
+    seasons, challenges = catalog(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     now = current_time()
     season = max(
         (s for s in seasons if s.start <= now <= s.reward_until),
@@ -126,7 +130,7 @@ def handle(account, route, body, operation_id=None):
         raise ValueError("Invalid Single Raid practice request")
     match = challenges.get(body["ChallengeId"])
     if not match:
-        raise ValueError("Choose a preserved Global Single Raid challenge")
+        raise ValueError("Choose a preserved Single Raid challenge")
     if route == START:
         return {}
     return {"Result": score(match, body["ElapsedMilliseconds"], body["Rules"], body["Damages"])}

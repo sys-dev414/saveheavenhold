@@ -5,6 +5,7 @@ import json
 import re
 from functools import lru_cache
 
+from guardian_tales.content.regions import regional_value, service_for
 from guardian_tales.core.validation import integer
 
 TABLE = "custom_weapon_copies"
@@ -147,7 +148,7 @@ def catalog_definitions(pairs, items, references):
                 or previous.get("WeaponType") != spec["WeaponType"]
                 or previous.get("OriginRarity") != origin
                 or previous.get("Rarity") != rarity - offset
-                or link.get("KakaoGlobal", link.get("Default")) != base - offset + 1
+                or regional_value(link, service_for(references)) != base - offset + 1
             ):
                 # Never link into another weapon if the installed catalog changes.
                 family.clear()

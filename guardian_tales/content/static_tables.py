@@ -27,9 +27,15 @@ def record_bytes(name, content):
 
 
 def compress(data):
-    """Encode a bounded raw LZ4 block with a fixed-size match table."""
+    """Encode a bounded block, using native LZ4 for full-size startup tables."""
     if not 0 < len(data) <= MAX_STATIC:
         raise ValueError("Static table text exceeds its preparation limit")
+    if native_lz4 is not None and len(data) > MAX_PACKET:
+        # A cold start can transform the 55 MB Korean table multiple times.
+        block = native_lz4.compress(data, mode="high_compression", compression=3, store_size=False)
+        if len(block) + 4 > MAX_PACKET - 1024:
+            raise ValueError("Prepared static tables exceed the existing packet limit")
+        return block + struct.pack("<I", len(data))
     out = bytearray()
     positions = array("i", [-1]) * 65536
     anchor = at = 0
@@ -81,6 +87,17 @@ def compress(data):
     if len(out) > MAX_PACKET - 1024:
         raise ValueError("Prepared static tables exceed the existing packet limit")
     return bytes(out)
+
+
+@lru_cache(maxsize=1)
+def korean_wire_body(body):
+    """Restore the blank record separators and final empty record from KR 3.59."""
+    lines, entries = records(decode(body))
+    if not entries or "__checksum__" not in entries:
+        raise ValueError("Missing overall KR static table checksum")
+    # Keep revisions and checksums from the final offline overrides intact.
+    blocks = ("".join(lines[i : i + 4]).rstrip("\r\n") for i, _, _ in entries.values())
+    return compress(("\n\n".join(blocks) + "\n\n\n\n").encode())
 
 
 def decode(body):

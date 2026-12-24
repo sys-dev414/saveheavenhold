@@ -15,10 +15,18 @@ import zipfile
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
-from guardian_tales.content.versions import DEFAULT_VERSION, GLOBAL_BUILDS, installed_version
+from guardian_tales.content.versions import (
+    BUILDS,
+    DEFAULT_VERSION,
+    installed_version,
+    is_kr,
+    package_name,
+)
 from guardian_tales.launcher.setup import content_status
 from guardian_tales.runtime.android_bridge import (
-    PACKAGE,
+    PACKAGE as PACKAGE,
+)
+from guardian_tales.runtime.android_bridge import (
     Device,
     matches_game_build,
     preflight,
@@ -45,7 +53,7 @@ class GameUpdateRequired(SessionIssue):
         self.version = version
         super().__init__(
             f"This instance has Guardian Tales {installed_version}. "
-            f"The selected game files require {version} (build {GLOBAL_BUILDS[version]}).",
+            f"The selected game files require {version} (build {BUILDS[version]}).",
             "Update game",
         )
 
@@ -112,7 +120,9 @@ def connect_device(cli, target):
 
 
 def check_build(device, version=DEFAULT_VERSION):
-    package = device.adb("shell", "dumpsys", "package", PACKAGE).decode(errors="replace")
+    package = device.adb("shell", "dumpsys", "package", package_name(version)).decode(
+        errors="replace"
+    )
     check_package_build(package, version)
 
 
@@ -123,11 +133,16 @@ def check_package_build(package, version):
         )
     if matches_game_build(package, version):
         return
-    for installed, code in GLOBAL_BUILDS.items():
-        if code < GLOBAL_BUILDS[version] and matches_game_build(package, installed):
+    for installed, code in BUILDS.items():
+        if (
+            package_name(installed) == package_name(version)
+            and code < BUILDS[version]
+            and matches_game_build(package, installed)
+        ):
             raise GameUpdateRequired(installed, version)
+    edition = "Korean" if is_kr(version) else "Global"
     raise SessionIssue(
-        f"The selected game files require Global Google Play {version} (build {GLOBAL_BUILDS[version]}). Select a dedicated instance with that build.",
+        f"The selected game files require {edition} Google Play {version} (build {BUILDS[version]}). Select a dedicated instance with that build.",
         "Refresh MuMu",
     )
 
@@ -198,7 +213,8 @@ def install_apks(cli, target, files, *, version=DEFAULT_VERSION, allow_update=Fa
 
     device = connect_device(cli, target)
     flags = []
-    if device.adb("shell", "pm", "path", PACKAGE, check=False).startswith(b"package:"):
+    app = package_name(version)
+    if device.adb("shell", "pm", "path", app, check=False).startswith(b"package:"):
         try:
             check_build(device, version)
         except GameUpdateRequired:
@@ -211,9 +227,7 @@ def install_apks(cli, target, files, *, version=DEFAULT_VERSION, allow_update=Fa
         inspect_apks(packages, expected_version=version)
         action = "install-multiple" if len(packages) > 1 else "install"
         try:
-            output = device.adb(action, *flags, "--pkg", PACKAGE, *packages).decode(
-                errors="replace"
-            )
+            output = device.adb(action, *flags, "--pkg", app, *packages).decode(errors="replace")
         except subprocess.TimeoutExpired as error:
             raise ValueError(
                 "Android is taking longer than expected. Wait a moment, then try Play again."
@@ -256,20 +270,19 @@ def imported_apks(content):
     return paths
 
 
-def open_game_activity(name, adb):
+def open_game_activity(name, adb, version=DEFAULT_VERSION):
+    app = package_name(version)
     with startup_step(
         f"The session is ready, but Android could not open Guardian Tales on {name}.",
         "Retry opening game",
     ):
         intent = ("-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER")
-        output = adb(
-            "shell", "cmd", "package", "resolve-activity", "--brief", *intent, "-p", PACKAGE
-        )
+        output = adb("shell", "cmd", "package", "resolve-activity", "--brief", *intent, "-p", app)
         component = next(
             (
                 line
                 for line in output.decode().splitlines()
-                if re.fullmatch(re.escape(PACKAGE) + r"/[\w.$]+", line)
+                if re.fullmatch(re.escape(app) + r"/[\w.$]+", line)
             ),
             None,
         )
@@ -317,7 +330,7 @@ class Session:
         self.local = profile / "local"
         self.content = self.local / "client-data"
         self.state = self.local / "state"
-        self.cert = self.local / "client-tls"
+        self.client_version = DEFAULT_VERSION
         self.bridge = self.local / "android-bridge"
         self.workers = {}
         self.panel_port = None
@@ -365,9 +378,13 @@ class Session:
         record = self.bridge / "session.json"
         return json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
 
+    @property
+    def cert(self):
+        return self.local / ("client-tls-kr" if is_kr(self.client_version) else "client-tls")
+
     def prepare_cert(self):
         # Both launchers hold the profile lock. Restore a swap interrupted between renames.
-        previous = self.local / ".client-tls-previous"
+        previous = self.local / f".{self.cert.name}-previous"
         if previous.exists() and not self.cert.exists():
             previous.rename(self.cert)
         replacing = self.cert.exists()
@@ -381,7 +398,7 @@ class Session:
         self.local.mkdir(exist_ok=True, parents=True)
         with tempfile.TemporaryDirectory(dir=self.local) as folder:
             # Generate and verify the whole chain before moving the old keys or Android CA.
-            staged = generate(Path(folder) / "cert")
+            staged = generate(Path(folder) / "cert", version=self.client_version)
             if replacing:
                 self.cert.rename(previous)
             try:
@@ -399,7 +416,7 @@ class Session:
         with startup_step("Check the content pack and local account in Setup.", "Open Setup"):
             if not content_status(self.content) or not (self.state / "server.sqlite3").is_file():
                 raise ValueError("Import the content pack and account before starting.")
-            version = installed_version(self.content)
+            version = self.client_version = installed_version(self.content)
         if target:
             if not Path(cli).is_file():
                 raise SessionIssue("The configured MuMu tool could not be found.", "Locate MuMu")
@@ -543,7 +560,7 @@ class Session:
         if not device or not self.panel_port:
             raise RuntimeError("Start a local MuMu session first.")
         self.ensure_alive()
-        open_game_activity(device.name, device.adb)
+        open_game_activity(device.name, device.adb, self.client_version)
 
     def wait_for(self, condition, deadline):
         while time.monotonic() < deadline:
@@ -585,6 +602,8 @@ class Session:
             self.bridge,
             "--cert-dir",
             self.cert,
+            "--client-version",
+            self.client_version,
         ]
         self.spawn("restore", args)
         process = self.workers["restore"]

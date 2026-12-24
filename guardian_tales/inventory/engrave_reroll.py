@@ -8,6 +8,7 @@ from functools import lru_cache
 from secrets import randbelow
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_date, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -46,13 +47,13 @@ def catalog(source):
     return items, levels, thresholds, weights, constants, gate, forge.get("DiscountEvents", [])
 
 
-def gold_price(constants, events):
+def gold_price(constants, events, service=GLOBAL):
     now = datetime.now(timezone.utc)
     for event in events:
         if event.get("Category") != "Engrave":
             continue
-        start, end = [event.get(k, {}).get("KakaoGlobal") for k in ("From", "To")]
-        if start and end and datetime.fromisoformat(start) <= now <= datetime.fromisoformat(end):
+        start, end = [regional_value(event.get(k), service) for k in ("From", "To")]
+        if start and end and regional_date(start, service) <= now <= regional_date(end, service):
             return constants["WeaponEngravingDiscountGoldCost"]
     return constants["WeaponEngravingGoldCost"]
 
@@ -61,19 +62,19 @@ def stage_fingerprint(target):
     return encode([target["ItemId"], target.get("EngraveOptions"), target.get("EngraveCeiling")])
 
 
-def last_evolution(items, spec):
+def last_evolution(items, spec, service=GLOBAL):
     seen = set()
-    while (spec.get("EvolveTo") or {}).get("Default"):
+    while target := regional_value(spec.get("EvolveTo"), service):
         if spec["Id"] in seen:
             raise ValueError("Invalid engraving material evolution chain")
         seen.add(spec["Id"])
-        spec = items.get(spec["EvolveTo"]["Default"], {})
+        spec = items.get(target, {})
         if not spec:
             raise ValueError("Engraving material evolution is missing from this catalog")
     return spec["Id"]
 
 
-def selected_materials(target, material, sources, owned, rules):
+def selected_materials(target, material, sources, owned, rules, service=GLOBAL):
     items, levels, thresholds = rules[:3]
     direct = {str(material): 1, **sources}
     if target["Id"] == material or str(material) in sources or str(target["Id"]) in sources:
@@ -97,8 +98,8 @@ def selected_materials(target, material, sources, owned, rules):
             hammer = (
                 kind == "limitbreakhammer" and spec.get("Rarity") == target_spec["OriginRarity"]
             )
-            duplicate = kind == "weapon" and last_evolution(items, spec) == last_evolution(
-                items, target_spec
+            duplicate = kind == "weapon" and last_evolution(items, spec, service) == last_evolution(
+                items, target_spec, service
             )
             if not (hammer or duplicate):
                 raise ValueError("Choose a matching limit break hammer or a duplicate weapon")
@@ -142,8 +143,9 @@ def preview(account, profile, target, request):
     owned = {r["Id"]: r for r in rows}
     if len(owned) != len(rows):
         raise ValueError("Ambiguous owned material IDs")
+    service = service_for(account.references)
     direct, xp = selected_materials(
-        target, request["MaterialWeaponId"], request["SourceItems"], owned, rules
+        target, request["MaterialWeaponId"], request["SourceItems"], owned, rules, service
     )
     brackets = chances.get(ceiling, {})
     threshold = max((minimum for minimum in brackets if minimum <= xp), default=None)
@@ -162,7 +164,7 @@ def preview(account, profile, target, request):
             raise ValueError("The free engraving catalog does not cover this weapon")
         user["Cas"] += 1
     else:
-        cost = gold_price(constants, events)
+        cost = gold_price(constants, events, service)
         gold = next((r for r in user["Assets"] if r["Id"] == GOLD), {})
         if (
             not integer(cost, minimum=1)

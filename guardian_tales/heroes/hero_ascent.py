@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Ascend an owned rare hero to its installed Global form."""
+"""Ascend an owned rare hero to its installed regional form."""
 
 import json
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 
@@ -14,9 +15,9 @@ from .hero_catalog import growth_tables
 ROUTE = "/user/ascend-character"
 
 
-def ascended_form(specs, source, rank, categories):
+def ascended_form(specs, source, rank, categories, service=GLOBAL):
     link = source.get("AscendTo") or {}
-    ident = link.get("KakaoGlobal", link.get("Default"))
+    ident = regional_value(link, service)
     target = specs.get(ident)
     if (
         target
@@ -31,7 +32,7 @@ def ascended_form(specs, source, rank, categories):
 
 
 @lru_cache(maxsize=1)
-def rules(body):
+def rules(body, service=GLOBAL):
     tables = growth_tables(body)
     try:
         rank = json.loads(tables["constants"])["AscentCharacterRank"]
@@ -43,7 +44,7 @@ def rules(body):
         specs = {r["Id"]: r for r in json.loads(tables["heroes"]) if r.get("Playable") is True}
         forms = {}
         for ident, source in specs.items():
-            target = ascended_form(specs, source, rank, costs)
+            target = ascended_form(specs, source, rank, costs, service)
             if target:
                 price = costs[source["SummonCategory"]]
                 if not price or any(
@@ -85,7 +86,9 @@ def handle(account, route, body, operation_id):
                 raise ValueError("Ascension request identity belongs to another hero")
             return {"User": hero_resource(user, "Assets")}
         hero = owned_character(user, ident)
-        forms, maximum = rules(account.references.read_bytes("static_data_get.bin"))
+        forms, maximum = rules(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         form = forms.get(hero["CharacterId"])
         if not form or hero.get("LimitBreaks") != maximum:
             raise ValueError("Fully limit break a hero with an available ascended form first")

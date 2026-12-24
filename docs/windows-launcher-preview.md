@@ -1,5 +1,7 @@
 # Windows launcher
 
+The launcher reads the version from the game folder or prepared manifest and selects Global or [Korean 3.59.0](korean-client.md) automatically. **Change game files** updates the detected region or installs it alongside the existing one. Global 3.57 and 3.58 use the same profile. The selector next to Setup appears only when both Global and KR game files are installed. Stop the session and finish any Android recovery before switching. Use **Open data folder** to check the active profile before exporting a save. The same Update button covers both regions.
+
 Extract the complete Windows x64 ZIP into a writable folder and double-click **Launcher.exe**. Python, OpenSSL and the dashboard readers are included. Keep the emulator installation and your downloaded game files separate. The launcher stores your profile in **Player data**, next to **Application**.
 
 **First use with your own files.** In **Setup → Game files → Select game folder**, choose your raw device dump. Then select **base.apk and all its matching splits together**, or one complete `.apks` archive. The launcher recognizes `game/com.kakaogames.gdts/files`, `Android/data/com.kakaogames.gdts/files`, and the `files` directory itself. Use the ARM64 Google Play files for **Global 3.57.0 (431)** or **Global 3.58.0 (433)**. The base APK, splits and resource version must all match.

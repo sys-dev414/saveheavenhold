@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import timezone_for
 from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.rewards.beginner import CHARGED_STAMINA, RESERVE_STAMINA
 
@@ -67,7 +68,7 @@ def begin_day(account, now):
     # Sign-in should never load/decode the game's static catalog.
     if not (account.references.directory / "static_data_get.bin").is_file():
         return
-    day = now.date().toordinal()
+    day = now.astimezone(timezone_for(account.references)).date().toordinal()
     if dungeons.active(account.db, MODE, day) is not None:
         return
     with account.db:
@@ -123,6 +124,7 @@ def recent(db, before, after):
 
 
 def refresh(account, profile, data, now, guild_attendance=False):
+    now = now.astimezone(timezone_for(account.references))
     mission = profile["UserMission"]
     daily = mission.get("Daily") or {}
     date = now.date()

@@ -5,6 +5,7 @@ import json
 from secrets import randbelow
 
 from guardian_tales.administration.test_item_static import item_definitions
+from guardian_tales.content.regions import regional_value, service_for
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 
@@ -110,7 +111,7 @@ def engraving_spec(references, catalog, item_id):
             row.get("Type") == "weapon"
             and row.get("Rarity") == 4
             and isinstance(links, dict)
-            and links.get("KakaoGlobal", links.get("Default")) == item_id
+            and regional_value(links, service_for(references)) == item_id
         ):
             sources.append(row)
     if len(sources) != 1:

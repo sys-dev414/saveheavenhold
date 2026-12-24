@@ -4,12 +4,13 @@
 import json
 from bisect import bisect_right
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime
 from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.campaigns.story_quests import save_profile
-from guardian_tales.content.release import available_in_client
+from guardian_tales.content.regions import timezone_for
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -102,8 +103,10 @@ def selected_rules(account):
     path = account.references.directory / "static_data_get.bin"
     if not path.is_file():
         return None
-    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    version = tuple(map(int, account.references.client["version"].split(".")))
+    today = datetime.now(timezone_for(account.references)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    version = client_version(account.references)
     return catalog(path, path.stat().st_mtime_ns, today, version)
 
 

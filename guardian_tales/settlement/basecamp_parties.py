@@ -6,6 +6,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import NamedTuple
 
+from guardian_tales.content.regions import GLOBAL, regional_value
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.guardian_level import current_index
@@ -23,10 +24,11 @@ class CampCatalog(NamedTuple):
     guardian: dict
     village: dict
     slide_limit: int
+    service: str = GLOBAL
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     rules = json.loads(tables["guardianlevel"][1])
     village = json.loads(tables["lobbyvillage"][1])
@@ -52,6 +54,7 @@ def catalog(source):
         rules["Constants"],
         village["Constants"],
         json.loads(tables["constants"][1])["NumSlideMaxCount"],
+        service,
     )
 
 
@@ -62,7 +65,7 @@ def matches(hero, role, data):
     if role in ("None", element) or role.lower() == hero["CoopClass"].lower():
         return True
     classes = hero["BattleClass"]
-    styles = classes.get("KakaoGlobal", classes.get("default", []))
+    styles = regional_value(classes, data.service) or []
     return any(data.classes.get(style) == role.lower() for style in styles)
 
 

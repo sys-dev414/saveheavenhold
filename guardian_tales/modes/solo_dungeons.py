@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.content.regions import GLOBAL, KOREA, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 
@@ -25,35 +26,34 @@ def create_tables(db):
     )
 
 
-def region(value):
-    if isinstance(value, dict):
-        return value.get("KakaoGlobal", value.get("Default"))
-    return value
+def region(value, service=GLOBAL):
+    return regional_value(value, service)
 
 
-def available(row):
-    version = region(row.get("VersionFrom"))
-    if version and tuple(int(part) for part in version.lstrip("v").split(".")) > (3, 57, 0):
+def available(row, service=GLOBAL):
+    version = region(row.get("VersionFrom"), service)
+    highest = (3, 59, 0) if service == KOREA else (3, 57, 0)
+    if version and tuple(int(part) for part in version.lstrip("v").split(".")) > highest:
         return False
-    return region(row.get("IsBlocked ", row.get("IsBlocked", False))) is not True
+    return region(row.get("IsBlocked ", row.get("IsBlocked", False)), service) is not True
 
 
 @lru_cache(maxsize=2)
-def _stages(path, stamp, size):
+def _stages(path, stamp, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
     rows = json.loads(tables["stages"][1])
     towers = json.loads(tables["tower2"][1]) if "tower2" in tables else {}
     caps = {}
     for family, offset in (("Towers", 20000), ("ElementalTowers", 23000), ("HeroTowers", 29000)):
         for row in towers.get(family, []):
-            if available(row):
+            if available(row, service):
                 caps[offset + row["ChapterId"]] = region(
-                    row.get("Floors", row.get("TotalFloors", row.get("TotalFloor")))
+                    row.get("Floors", row.get("TotalFloors", row.get("TotalFloor"))), service
                 )
     return {
         row["Id"]: row
         for row in rows
-        if available(row)
+        if available(row, service)
         and (
             "Tower" in (row.get("Event") or [])
             and 1 <= row["StageNo"] <= (caps.get(row["Id"] // 10000) or 0)
@@ -67,7 +67,7 @@ def stages(account):
     if not path.is_file():
         raise ValueError("Dungeon stages require the matching client static data")
     stat = path.stat()
-    return _stages(path, stat.st_mtime_ns, stat.st_size)
+    return _stages(path, stat.st_mtime_ns, stat.st_size, service_for(account.references))
 
 
 def save_run(db, mode, stage, state):

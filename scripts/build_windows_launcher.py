@@ -95,8 +95,16 @@ def build(output, git_prefix, build_number=0, release_version=None, vc_crt_dir=N
     ignore = shutil.ignore_patterns(
         "__pycache__", "*.pyc", "*.pdb", "test", "tests", "site-packages", "idlelib", "ensurepip"
     )
-    for folder in ("DLLs", "Lib", "tcl"):
+    for folder in ("DLLs", "Lib"):
         shutil.copytree(base / folder, rt / folder, ignore=ignore)
+    if (base / "tcl").is_dir():
+        shutil.copytree(base / "tcl", rt / "tcl", ignore=ignore)
+    else:
+        # Some Windows CPython distributions embed Tcl/Tk in the runtime DLLs.
+        import tkinter
+
+        if not tkinter.Tcl().eval("info library").startswith("//zipfs:"):
+            raise ValueError("This Python runtime has no portable Tcl/Tk libraries.")
     site = rt / "Lib/site-packages"
     bundle_modules(site)
     shutil.copytree(

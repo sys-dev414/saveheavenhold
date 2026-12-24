@@ -4,10 +4,11 @@
 import json
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for, service_timezone
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -28,18 +29,18 @@ FEATURE = 35
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     materials = {s["Id"]: s for s in json.loads(tables["items"][1]) if s.get("Type") == "material"}
     feature = next((f for f in json.loads(tables["unlockfeature"][1]) if f["Id"] == FEATURE), {})
     region = feature.get("Value", {})
-    quest = region.get("KakaoGlobal", region.get("Default"))
+    quest = regional_value(region, service)
     if feature.get("Type") != "QuestClear" or not integer(quest, minimum=1):
         raise ValueError("Missing Material Conversion unlock quest")
     return materials, quest
 
 
-def use_limit(user, operation, target, amount):
+def use_limit(user, operation, target, amount, service=GLOBAL):
     maximum = target[operation + "LimitCount"]
     if not integer(maximum, minimum=amount):
         raise ValueError("The target material does not allow this quantity")
@@ -48,7 +49,7 @@ def use_limit(user, operation, target, amount):
     if len(matches) > 1:
         raise ValueError("Duplicate Awakening Stone limiters")
     row = matches[0] if matches else {}
-    now = datetime.fromtimestamp(time.time(), timezone.utc)
+    now = datetime.fromtimestamp(time.time(), service_timezone(service))
     reset = row.get("NextResetTime")
     used = 0
     if reset:
@@ -68,7 +69,7 @@ def use_limit(user, operation, target, amount):
         rows.append(row)
 
 
-def convert(user, route, body, materials, assets):
+def convert(user, route, body, materials, assets, service=GLOBAL):
     operation = "Evolve" if route == EVOLVE else "Exchange"
     count = body[operation + "Amount"]
     owned = target_row(user, owned_inventory(user), body["SourceItemId"], "ItemStackables")
@@ -91,7 +92,7 @@ def convert(user, route, body, materials, assets):
         pay(user, [dict(ItemId=GOLD, Amount=gold)])
     if not integer(cost, minimum=1) or owned["Amount"] < cost * count:
         raise ValueError("Insufficient Awakening Stones for this conversion")
-    use_limit(user, operation, target, count)
+    use_limit(user, operation, target, count, service)
     owned["Amount"] -= cost * count
     if not owned["Amount"]:
         user["ItemStackables"].remove(owned)
@@ -147,7 +148,8 @@ def handle(account, route, body, operation_id):
             if previous != (request,):
                 raise ValueError("Awakening Stone identity reused with different materials")
             return {"User": user, "AddedItems": []}
-        materials, quest = catalog(account.references.read_bytes("static_data_get.bin"))
+        service = service_for(account.references)
+        materials, quest = catalog(account.references.read_bytes("static_data_get.bin"), service)
         assets = {r["Id"]: r for r in user["Assets"]}
         if len(assets) != len(user["Assets"]):
             raise ValueError("Duplicate Awakening Stone currency balances")
@@ -159,7 +161,7 @@ def handle(account, route, body, operation_id):
                 for q in profile["UserProgress"]["QuestProgresses"]
             ):
                 raise ValueError("Complete the Material Conversion unlock quest first")
-            counts = convert(user, route, body, materials, assets)
+            counts = convert(user, route, body, materials, assets, service)
         added = []
         for item, amount in sorted(counts.items()):
             if not integer(amount, minimum=1):

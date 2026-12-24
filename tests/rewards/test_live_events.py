@@ -1002,6 +1002,38 @@ class EventClaims(unittest.TestCase):
             self.call(claims.ATTENDANCE, {"EventId": 2, "Day": 1})
         self.assertEqual(before, self.account.profile())
 
+    def test_korean_schedule_selects_the_localized_event_and_kst_calendar(self):
+        tables = {
+            "liveevent": {
+                "AttendanceEvents": [{"Id": 1, "SeasonId": 22}],
+                "AttendanceEvents.KakaoKorea": [{"Id": 2, "SeasonId": 22}],
+            },
+            "seasondate": {
+                "EventPeriod": [
+                    {
+                        "Id": 22,
+                        "From": {"KakaoKorea": "2026-12-26 0:00:00", "KakaoGlobal": "2027-01-07"},
+                        "To": {"KakaoKorea": "2027-01-01 23:59:59", "KakaoGlobal": "2027-01-13"},
+                    }
+                ]
+            },
+        }
+        source = []
+        for key, value in tables.items():
+            raw = json.dumps(value)
+            source.extend([key, raw, "1", digest(raw.encode())])
+        (self.account.references.directory / "static_data_get.bin").write_bytes(
+            compress(("\n".join(source) + "\n").encode())
+        )
+        self.account.references.client = {"version": "3.59.0"}
+        events = claims.definitions(self.account)["attendance"]
+        self.assertEqual(set(events), {2})
+        self.assertEqual(events[2][0].isoformat(), "2026-12-26T00:00:00+09:00")
+        self.account.references.client = {"version": "3.58.0"}
+        events = claims.definitions(self.account)["attendance"]
+        self.assertEqual(set(events), {1})
+        self.assertEqual(events[1][0].isoformat(), "2027-01-07T00:00:00+00:00")
+
     def test_import_gets_current_global_calendar_and_machine_once(self):
         profile = self.imported(19)
         prior = profile["UserEvent"]["Cas"]

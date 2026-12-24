@@ -16,12 +16,19 @@ import uuid
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from guardian_tales.content.versions import DEFAULT_VERSION, GLOBAL_BUILDS
+from guardian_tales.content.versions import (
+    BUILDS,
+    DEFAULT_VERSION,
+    cdn_path,
+    master_path,
+    package_name,
+)
 
-from .client_cert import HOSTS
+from .client_cert import HOSTS as HOSTS
+from .client_cert import client_hosts
 from .state_lock import StateLock
 
-PACKAGE = "com.kakaogames.gdts"
+PACKAGE = package_name(DEFAULT_VERSION)
 CERTS = "/system/etc/security/cacerts"
 HOSTS_FILE = "/system/etc/hosts"
 
@@ -66,16 +73,17 @@ def staging_path(value):
     return value
 
 
-def local_hosts(original):
+def local_hosts(original, version=DEFAULT_VERSION):
+    hosts = client_hosts(version)[1:]
     for row in original.decode("utf-8").splitlines():
-        if set(row.split("#", 1)[0].split()[1:]).intersection(HOSTS[1:]):
+        if set(row.split("#", 1)[0].split()[1:]).intersection(hosts):
             raise ValueError(
                 "Hosts already contain a game hostname; restore the previous routing first"
             )
     return (
         original.rstrip(b"\n")
         + b"\n# Guardian Tales local development\n"
-        + b"".join(b"127.0.0.1 " + host.encode() + b"\n" for host in HOSTS if host != "localhost")
+        + b"".join(b"127.0.0.1 " + host.encode() + b"\n" for host in hosts)
     )
 
 
@@ -145,7 +153,7 @@ class Device:
 def matches_game_build(package, version):
     return bool(
         re.search(rf"\bversionName={re.escape(version)}(?=\s|$)", package)
-        and re.search(rf"\bversionCode={GLOBAL_BUILDS[version]}(?=\s|$)", package)
+        and re.search(rf"\bversionCode={BUILDS[version]}(?=\s|$)", package)
     )
 
 
@@ -159,7 +167,8 @@ def preflight(directory, cdn_port, version=DEFAULT_VERSION):
     leaf = (directory / "localhost-cert.pem").read_text().split("-----END CERTIFICATE-----", 1)[0]
     expected = ssl.PEM_cert_to_DER_cert(leaf + "-----END CERTIFICATE-----\n")
     context = ssl.create_default_context(cafile=str(directory / "ca.pem"))
-    for port, host in ((10100, HOSTS[1]), (10500, HOSTS[2])):
+    _, api_host, auth_host = client_hosts(version)
+    for port, host in ((10100, api_host), (10500, auth_host)):
         with socket.create_connection(("127.0.0.1", port), timeout=5) as transport:
             with context.wrap_socket(transport, server_hostname=host) as connection:
                 if connection.getpeercert(binary_form=True) != expected:
@@ -170,7 +179,8 @@ def preflight(directory, cdn_port, version=DEFAULT_VERSION):
         if json.load(response).get("service") != f"Guardian Tales {version} local":
             raise ValueError("The local backend is not ready")
     request = Request(
-        f"http://127.0.0.1:{cdn_port}/master-global-v{version}/Android.index", method="HEAD"
+        f"http://127.0.0.1:{cdn_port}{cdn_path(version)}/{master_path(version)}/Android.index",
+        method="HEAD",
     )
     with urlopen(request, timeout=5) as response:
         if response.status != 200 or int(response.headers["Content-Length"]) <= 0:
@@ -211,10 +221,11 @@ class Bridge:
         command([d.adb_path, "connect", serial(d.info())])
         if d.adb("shell", "getprop", "ro.build.version.release").strip() != b"12":
             raise ValueError("This bridge currently supports Android 12 only")
-        package = d.adb("shell", "dumpsys", "package", PACKAGE).decode(errors="replace")
+        app = package_name(self.version)
+        package = d.adb("shell", "dumpsys", "package", app).decode(errors="replace")
         if not matches_game_build(package, self.version):
             raise ValueError(
-                f"Install Guardian Tales {self.version} ({GLOBAL_BUILDS[self.version]}) to match the selected game files."
+                f"Install Guardian Tales {self.version} ({BUILDS[self.version]}) to match the selected game files."
             )
         mappings = d.adb("reverse", "--list").decode().split()
         if any("tcp:" + str(port) in mappings for port in (10100, 10500, 17657, 18080)):
@@ -224,6 +235,7 @@ class Bridge:
         self.record = {
             "active": True,
             "identity": list(d.expected),
+            "client_version": self.version,
             "root_was_enabled": rooted,
             "base": base,
             "chain": "GT357_" + base.rsplit("_", 1)[1],
@@ -234,7 +246,7 @@ class Bridge:
         d.set_root(True)
         if b"uid=0" not in d.root("id"):
             raise ValueError("MuMu did not enable root access")
-        d.adb("shell", "am", "force-stop", PACKAGE)
+        d.adb("shell", "am", "force-stop", app)
         mounts = d.root("cat /proc/mounts").decode().splitlines()
         if any(row.split()[1] in (HOSTS_FILE, CERTS) for row in mounts):
             raise ValueError("Hosts/trust already have an overlay; restore the other lab first")
@@ -245,7 +257,7 @@ class Bridge:
         self.save()
         d.adb("shell", "mkdir", "-p", base)
         (self.directory / "hosts.original").write_bytes(original)
-        (self.directory / "hosts.local").write_bytes(local_hosts(original))
+        (self.directory / "hosts.local").write_bytes(local_hosts(original, self.version))
         d.adb("push", str(self.directory / "hosts.local"), base + "/hosts")
         d.adb("push", str(ca), base + "/ca.pem")
         d.root("cp -a " + CERTS + " " + base + "/cacerts")
@@ -258,7 +270,7 @@ class Bridge:
         self.save()
         d.root("mount --bind " + base + "/hosts " + HOSTS_FILE)
         d.root("mount --bind " + base + "/cacerts " + CERTS)
-        if d.root("cat " + HOSTS_FILE) != local_hosts(original):
+        if d.root("cat " + HOSTS_FILE) != local_hosts(original, self.version):
             raise ValueError("Hosts overlay did not take effect")
         for port, target in (
             (10100, 10100),
@@ -296,6 +308,11 @@ class Bridge:
         info = d.check()
         if list(d.expected) != self.record["identity"]:
             raise ValueError("Session belongs to a different emulator")
+        # Legacy records predate the KR port and always targeted the Global package.
+        version = self.record.get("client_version", DEFAULT_VERSION)
+        if not isinstance(version, str) or version not in BUILDS:
+            raise ValueError("Invalid saved game version")
+        app = package_name(version)
         base = staging_path(self.record["base"])
         chain = self.record["chain"]
         if chain != "GT357_" + base.rsplit("_", 1)[1]:
@@ -318,7 +335,7 @@ class Bridge:
             return
         command([d.adb_path, "connect", serial(info)])
         d.set_root(True)
-        d.adb("shell", "am", "force-stop", PACKAGE)
+        d.adb("shell", "am", "force-stop", app)
         errors = []
 
         def attempt(function):
@@ -404,7 +421,7 @@ def main(argv=None):
     parser.add_argument("--cert-dir", type=Path, default=Path("local/client-tls"))
     parser.add_argument("--session-dir", type=Path, default=Path("local/android-bridge"))
     parser.add_argument("--cdn-port", type=int, default=18080)
-    parser.add_argument("--client-version", choices=GLOBAL_BUILDS, default=DEFAULT_VERSION)
+    parser.add_argument("--client-version", choices=BUILDS, default=DEFAULT_VERSION)
     parser.add_argument("--minutes", type=float, default=500)
     args = parser.parse_args(argv)
     if not 1 <= args.cdn_port <= 65535 or not 0 < args.minutes <= 500:

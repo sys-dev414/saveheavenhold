@@ -6,6 +6,12 @@ from datetime import datetime, time, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts import my_room
+from guardian_tales.content.regions import (
+    GLOBAL,
+    KOREA,
+    service_for,
+    timezone_for,
+)
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.core.validation import integer
@@ -33,17 +39,19 @@ def now_utc():
 
 
 @lru_cache(maxsize=1)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
     if "deathmatch" not in tables or "stages" not in tables:
         raise ValueError("Install the matching Death Match reference")
     data = json.loads(tables["deathmatch"][1])
     constants = data["Constants"]
-    first = solo_dungeons.region(constants["RotationStartSeasonId"])
+    first = solo_dungeons.region(constants["RotationStartSeasonId"], service)
+    # KR and Europe start the archived rotation on different season IDs.
+    season = first + 1 if service == KOREA and first is not None else SEASON
     rotation = constants["RotationMapModeId"]
-    if not rotation or first is None or SEASON < first:
+    if not rotation or first is None or season < first:
         raise ValueError("Death Match's archived rotation is unavailable")
-    row = rotation[(SEASON - first) % len(rotation)]
+    row = rotation[(season - first) % len(rotation)]
     stage = row["MapId"]
     if not (
         row["OpenedMode"] == "FreeForAll"
@@ -51,7 +59,7 @@ def catalog(path, stamp, size):
         and any(
             s["Id"] == stage
             and "DeathMatch" in (s.get("Event") or [])
-            and solo_dungeons.available(s)
+            and solo_dungeons.available(s, service)
             for s in json.loads(tables["stages"][1])
         )
     ):
@@ -62,9 +70,9 @@ def catalog(path, stamp, size):
     windows = [
         tuple(time.fromisoformat(r[key].zfill(8)) for key in ("ValidFrom", "ValidTo"))
         for r in data["OpenTime"]
-        if r["Region"] == "Europe"
+        if r["Region"] == ("Korea" if service == KOREA else "Europe")
     ]
-    return dict(roster, stage=stage, windows=windows)
+    return dict(roster, stage=stage, windows=windows, season=season)
 
 
 def definitions(account):
@@ -72,7 +80,7 @@ def definitions(account):
     if not path.is_file():
         raise ValueError("Install the matching Death Match reference")
     stat = path.stat()
-    return catalog(path, stat.st_mtime_ns, stat.st_size)
+    return catalog(path, stat.st_mtime_ns, stat.st_size, service_for(account.references))
 
 
 def selected(account, profile):
@@ -103,7 +111,7 @@ def entry(user, items, team):
 
 def offer(account, profile, data, now):
     if not any(start <= now.time().replace(microsecond=0) <= end for start, end in data["windows"]):
-        raise ValueError("Death Match is outside its Europe entry hours")
+        raise ValueError("Death Match is outside its regional entry hours")
     host = multiplayer_rosters.host_party(profile, selected(account, profile))
     owner = host["Id"]
     db = account.db
@@ -217,7 +225,7 @@ def respond(account, route, body, operation_id):
     if not isinstance(body, dict):
         raise ValueError("Expected a Death Match request")
     data = definitions(account)
-    now = now_utc()
+    now = now_utc().astimezone(timezone_for(account.references))
     if route in (RANK, RANKINGS):
         if body:
             raise ValueError("Death Match ranking lookups take no parameters")
@@ -240,7 +248,7 @@ def respond(account, route, body, operation_id):
             profile.get("UserArena") or {},
             UserId=profile["User"]["Id"],
             DeathMatchParty=[m["Id"] for m in selected(account, profile)],
-            DeathMatchSeasonId=SEASON,
+            DeathMatchSeasonId=data["season"],
             DeathMatchTicket=ticket,
             DeathMatchTrophy=0,
             DeathMatchRanking=None,

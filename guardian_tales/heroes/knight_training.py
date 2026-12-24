@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.content.regions import regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -123,7 +124,7 @@ def handle(account, route, body, operation_id):
             spec = worlds[world]
             selection = body["RewardId"]
             if spec.get("RewardSlotId"):
-                slot = spec["RewardSlotId"]["Default"]
+                slot = regional_value(spec["RewardSlotId"], service_for(account.references))
                 choice = choices.get(selection)
                 if not choice or choice["SlotId"] != slot:
                     raise ValueError("Choose a reward offered for this Knight Training world")

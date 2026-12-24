@@ -256,6 +256,34 @@ class WeaponSummonTests(unittest.TestCase):
                     self.assertEqual(pickup.pick(pools, kind, False), normal)
                     self.assertEqual(pickup.pick(pools, kind, True), tenth)
 
+    def test_korean_festival_does_not_enable_global_collaboration(self):
+        from guardian_tales.summons import summon_pickup
+
+        self.static["seasondate"] = {
+            "EventPeriod": [
+                {
+                    "Id": 89,
+                    "From": {"KakaoKorea": "2026-12-26 0:00:00"},
+                    "To": {"KakaoKorea": "2027-01-01 23:59:59"},
+                }
+            ]
+        }
+        self.static["s3summonfestivalevents"] = {
+            "SummonFestivalEvents.KakaoKorea": [
+                {"Id": 3, "SeasonId": 89, "RewardSetId": 10, "RewardLoop": 1}
+            ],
+            "Rewards": [{"Id": 10, "Count": 1, "Rewards": [{"ItemId": 70001, "Amount": 1}]}],
+        }
+        self.write_static()
+        account = self.store.account
+        start = datetime(2026, 12, 25, 15, tzinfo=timezone.utc)
+        account.references.client = {"version": "3.59.0"}
+        self.assertFalse(summon_festival.active(account, start - timedelta(seconds=1)))
+        self.assertEqual(set(summon_festival.active(account, start)), {3})
+        self.assertEqual(summon_pickup.active_pickup(account.references, start), {})
+        account.references.client = {"version": "3.58.0"}
+        self.assertEqual(summon_festival.active(account, start), {})
+
     def test_summon_festival_tracks_selected_draws_and_redeems_each_milestone_once(self):
         now = datetime.now(timezone.utc)
         self.static["items"].append({"Id": 70001, "Type": "asset"})

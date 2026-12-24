@@ -116,6 +116,16 @@ class VillageBuildingTests(unittest.TestCase):
         packet["sequence_id"] = seq
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
 
+    def test_region_controls_section_availability_and_ad_rules(self):
+        state = {"Buildings": [{"SpecId": 10001}]}
+        self.data.sections[1]["VersionFrom"]["KakaoKorea"] = "v9.99"
+        kr = self.data._replace(service="KakaoKorea")
+        self.assertTrue(village.open_section({}, state, 1, self.data))
+        self.assertFalse(village.open_section({}, state, 1, kr))
+        constants = {"AdBuildingUpgrade": {"Default": False, "KakaoKorea": True}}
+        self.assertFalse(ads.enabled(constants, "AdBuildingUpgrade"))
+        self.assertTrue(ads.enabled(constants, "AdBuildingUpgrade", kr.service))
+
     def test_village_ad_shortens_active_job_and_preserves_costs(self):
         self.data.buildings[31001]["Time"] = 1200
         before = self.call(jobs.START, {"buildingId": 10, "buildingSpecId": 31001}, 60)

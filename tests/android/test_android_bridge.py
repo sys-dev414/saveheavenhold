@@ -1,19 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Guard the device identity, routing boundary and interrupted-session restoration."""
 
+import io
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from guardian_tales.runtime.android_bridge import (
     Bridge,
     Device,
     identity,
     local_hosts,
+    preflight,
     serial,
     staging_path,
 )
@@ -114,6 +116,44 @@ class AndroidBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             local_hosts(original + b"192.0.2.2 eu-auth.live.guardiantales.com\n")
 
+    def test_kr_hosts_and_preflight_use_only_the_korean_service(self):
+        original = b"127.0.0.1 localhost\n"
+        hosts = local_hosts(original, "3.59.0")
+        self.assertIn(b"127.0.0.1 kr-auth.live.guardiantales.com\n", hosts)
+        self.assertIn(b"127.0.0.1 kr-api.live.guardiantales.com\n", hosts)
+        self.assertNotIn(b"eu-", hosts)
+        with self.assertRaises(ValueError):
+            local_hosts(hosts, "3.59.0")
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("ca.pem", "1234abcd.0"):
+            (folder / name).write_bytes(b"synthetic ca")
+        (folder / "localhost-cert.pem").write_text(
+            "-----BEGIN CERTIFICATE-----\nbGVhZg==\n-----END CERTIFICATE-----\n"
+        )
+        head = MagicMock()
+        head.__enter__.return_value = SimpleNamespace(status=200, headers={"Content-Length": "1"})
+        with (
+            patch("guardian_tales.runtime.android_bridge.socket.create_connection"),
+            patch("guardian_tales.runtime.android_bridge.ssl.create_default_context") as context,
+            patch(
+                "guardian_tales.runtime.android_bridge.urlopen",
+                side_effect=[io.BytesIO(b'{"service":"Guardian Tales 3.59.0 local"}'), head],
+            ) as urlopen,
+        ):
+            wrapped = context.return_value.wrap_socket
+            wrapped.return_value.__enter__.return_value.getpeercert.return_value = b"leaf"
+            self.assertEqual(preflight(folder, 18081, "3.59.0"), folder / "1234abcd.0")
+            self.assertEqual(
+                [c.kwargs["server_hostname"] for c in wrapped.call_args_list],
+                ["kr-api.live.guardiantales.com", "kr-auth.live.guardiantales.com"],
+            )
+            request = urlopen.call_args.args[0]
+            self.assertEqual(request.method, "HEAD")
+            self.assertEqual(
+                request.full_url,
+                "http://127.0.0.1:18081/live/kr/03476/master-kr-v3.59.0/Android.index",
+            )
+
     def test_staging_path_cannot_target_an_account_or_system_directory(self):
         self.assertEqual(
             staging_path("/data/local/tmp/gt357bridge_0123456789abcdef"),
@@ -156,7 +196,10 @@ class AndroidBridgeTests(unittest.TestCase):
                     setting.assert_not_called()
 
     def test_restore_reconnects_disconnected_adb_at_current_port_before_cleanup(self):
-        for port in (16512, 17492):
+        for port, version, package in (
+            (16512, None, "com.kakaogames.gdts"),
+            (17492, "3.59.0", "com.kakaogames.gdtskr"),
+        ):
             with self.subTest(port=port), tempfile.TemporaryDirectory() as temporary:
                 folder = Path(temporary)
                 record = {
@@ -167,6 +210,8 @@ class AndroidBridgeTests(unittest.TestCase):
                     "reverse_ports": [],
                     "root_was_enabled": False,
                 }
+                if version:
+                    record["client_version"] = version
                 state = folder / "session.json"
                 state.write_text(json.dumps(record))
                 connected = False
@@ -198,7 +243,7 @@ class AndroidBridgeTests(unittest.TestCase):
                         )
                         self.assertEqual(
                             run.call_args_list[1].args[0][3:],
-                            ["shell", "am", "force-stop", "com.kakaogames.gdts"],
+                            ["shell", "am", "force-stop", package],
                         )
                         self.assertEqual(
                             [c.args for c in setting.call_args_list], [(True,), (False,)]

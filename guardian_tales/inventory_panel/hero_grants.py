@@ -4,14 +4,13 @@
 from datetime import datetime, timezone
 
 from guardian_tales.accounts.account import AccountStore
-from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.summons.summon_draw import CATEGORIES
 
-from .equipment_ribbons import available_in_client
 from .game_save import GameSaveEditor
 
 # The two Knights and the two martial artists each share one story choice.
@@ -55,7 +54,7 @@ class HeroGrants(GameSaveEditor):
             if origins.intersection(alternatives):
                 origins.update(alternatives)
 
-        version = tuple(map(int, CLIENT["version"].split(".")))
+        version = client_version(self.editor.catalog.refs)
         now = datetime.now(timezone.utc)
         return [
             spec["Id"]

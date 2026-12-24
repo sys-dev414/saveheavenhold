@@ -4,6 +4,7 @@
 import json
 import unittest
 
+from guardian_tales.content.versions import client_identity
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.inventory.selection_box import ROUTE
 from guardian_tales.modes.guild.raid_static import compress, digest
@@ -38,7 +39,10 @@ class SelectionBoxTests(VillageFixture, unittest.TestCase):
             items=items,
             options=[{"Id": 9}],
             constants={"DefaultInventoryLimit": 3},
-            weaponenhance={"LevelExps": [{"Level": 0, "TotalExps": 200}]},
+            weaponenhance={
+                "LevelExps": [{"Level": 0, "TotalExps": 200}],
+                "LevelExps.KakaoKorea": [{"Level": 0, "TotalExps": 220}],
+            },
         )
         parts = []
         for key, value in tables.items():
@@ -54,6 +58,11 @@ class SelectionBoxTests(VillageFixture, unittest.TestCase):
             ItemIdCounter=90,
         )
         self.save_profile(profile)
+
+    def test_kr_box_uses_regional_level_experience(self):
+        self.store.account.references.client = client_identity("3.59.0")
+        first = self.call({"boxId": 51, "index": 1}, ROUTE, 51)
+        self.assertEqual(first["AddedItems"][0]["Experience"], 220)
 
     def test_chosen_weapon_consumes_one_box_and_replays_the_original_roll(self):
         first = self.call({"boxId": 51, "index": 1}, ROUTE, 51)

@@ -6,6 +6,12 @@ from datetime import datetime, time, timedelta, timezone
 from functools import lru_cache
 
 from guardian_tales.accounts import my_room
+from guardian_tales.content.regions import (
+    GLOBAL,
+    KOREA,
+    service_for,
+    timezone_for,
+)
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.validation import integer
 from guardian_tales.modes import solo_dungeons as dungeons
@@ -32,7 +38,7 @@ def now_utc():
 
 
 @lru_cache(maxsize=1)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     tables = source_tables(path.read_bytes())
 
     def table(name):
@@ -42,23 +48,27 @@ def catalog(path, stamp, size):
 
     arena = table("arena")
     season = next(
-        (r for r in arena["Seasons"] if r["SeasonId"] == SEASON and dungeons.region(r["IsOpened"])),
+        (
+            r
+            for r in arena["Seasons"]
+            if r["SeasonId"] == SEASON and dungeons.region(r["IsOpened"], service)
+        ),
         None,
     )
     maps = {
         r["Id"]
         for r in table("stages")
-        if "Arena" in (r.get("Event") or []) and dungeons.available(r)
+        if "Arena" in (r.get("Event") or []) and dungeons.available(r, service)
     }
-    if not season or dungeons.region(season["MapId"]) not in maps:
+    if not season or dungeons.region(season["MapId"], service) not in maps:
         raise ValueError("The archived Arena practice map is unavailable")
     return dict(
         **roster_data(tables),
-        stage=dungeons.region(season["MapId"]),
+        stage=dungeons.region(season["MapId"], service),
         windows=[
             (time.fromisoformat(r["ValidFrom"]), time.fromisoformat(r["ValidTo"]))
             for r in arena["OpenTime"]
-            if r["Region"] == "Europe"
+            if r["Region"] == ("Korea" if service == KOREA else "Europe")
         ],
     )
 
@@ -68,7 +78,7 @@ def definitions(account):
     if not path.is_file():
         raise ValueError("Arena practice requires installed game data")
     stat = path.stat()
-    return catalog(path, stat.st_mtime_ns, stat.st_size)
+    return catalog(path, stat.st_mtime_ns, stat.st_size, service_for(account.references))
 
 
 def selected(account, profile):
@@ -173,7 +183,7 @@ def action(account, profile, route, body, args):
         if not any(
             start <= now.time().replace(microsecond=0) <= end for start, end in data["windows"]
         ):
-            raise ValueError("Arena practice opens during the client's Europe sessions")
+            raise ValueError("Arena practice opens during the client's regional sessions")
         members = selected(account, profile)
         host = host_party(profile, members)
         db.execute(
@@ -241,7 +251,7 @@ def respond(account, route, body, operation_id):
     if not isinstance(body, dict) or not valid_request(route, body):
         raise ValueError("Invalid Arena practice request")
     data = definitions(account)
-    now = now_utc()
+    now = now_utc().astimezone(timezone_for(account.references))
     if route == RANK:
         return {"Ranking": None}, ()
     if route == RANKINGS:

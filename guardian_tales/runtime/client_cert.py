@@ -16,9 +16,22 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from guardian_tales.content.versions import BUILDS, DEFAULT_VERSION, region
+
 from .state_lock import StateLock
 
-HOSTS = ("localhost", "eu-api.live.guardiantales.com", "eu-auth.live.guardiantales.com")
+
+def client_hosts(version):
+    """Keep local test certificates scoped to one client distribution."""
+    service = region(version)
+    return (
+        "localhost",
+        f"{service}-api.live.guardiantales.com",
+        f"{service}-auth.live.guardiantales.com",
+    )
+
+
+HOSTS = client_hosts(DEFAULT_VERSION)
 RENEW_BEFORE = 48 * 60 * 60
 LEAF_DAYS = 7
 LOCAL_CA_PREFIX = "Guardian Tales local CA "
@@ -119,21 +132,21 @@ def _renewal_lock(directory):
         lock.release()
 
 
-def _renew_leaf(directory, leaf, key):
+def _renew_leaf(directory, leaf, key, version):
     executable = openssl_path()
     verify = ("verify", "-CAfile", "ca.pem", "-purpose", "sslserver")
     _openssl(executable, directory, *verify, "-no_check_time", str(leaf))
     with tempfile.TemporaryDirectory(prefix=".renew-", dir=directory) as tmp:
         candidate = Path(tmp) / leaf.name
         _issue_leaf(directory, executable, candidate)
-        for host in HOSTS:
+        for host in client_hosts(version):
             _openssl(executable, directory, *verify, "-verify_hostname", host, str(candidate))
         _openssl(executable, directory, *verify, "-verify_ip", "127.0.0.1", str(candidate))
         _server_context(candidate, key)
         candidate.replace(leaf)
 
 
-def prepare_server_tls(directory):
+def prepare_server_tls(directory, *, version=DEFAULT_VERSION):
     """Load the configured chain; only a locally provisioned client CA can renew it."""
     directory = Path(directory).resolve()
     leaf, key = directory / "localhost-cert.pem", directory / "localhost-key.pem"
@@ -161,7 +174,7 @@ def prepare_server_tls(directory):
         try:
             with _renewal_lock(directory):
                 if due(_expires_at(leaf)):
-                    _renew_leaf(directory, leaf, key)
+                    _renew_leaf(directory, leaf, key, version)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             print(f"TLS certificate renewal failed: {error}", file=sys.stderr)
         expiry = _expires_at(leaf)
@@ -176,7 +189,7 @@ def prepare_server_tls(directory):
     }
 
 
-def generate(directory, executable=None):
+def generate(directory, executable=None, *, version=DEFAULT_VERSION):
     directory = Path(directory).resolve()
     if directory.exists() and any(directory.iterdir()):
         raise ValueError(
@@ -203,6 +216,8 @@ def generate(directory, executable=None):
         "basicConstraints=critical,CA:TRUE,pathlen:0",
         "-addext",
         "keyUsage=critical,keyCertSign,cRLSign",
+        "-addext",
+        "subjectKeyIdentifier=hash",
         "-keyout",
         "ca-key.pem",
         "-out",
@@ -226,7 +241,11 @@ def generate(directory, executable=None):
         "basicConstraints=critical,CA:FALSE\n"
         "keyUsage=critical,digitalSignature,keyEncipherment\n"
         "extendedKeyUsage=serverAuth\n"
-        "subjectAltName=" + ",".join("DNS:" + host for host in HOSTS) + ",IP:127.0.0.1\n",
+        "subjectKeyIdentifier=hash\n"
+        "authorityKeyIdentifier=keyid,issuer\n"
+        "subjectAltName="
+        + ",".join("DNS:" + host for host in client_hosts(version))
+        + ",IP:127.0.0.1\n",
         encoding="ascii",
     )
     _issue_leaf(directory, executable, directory / "localhost-cert.pem")
@@ -245,9 +264,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("local/client-tls"))
     parser.add_argument("--openssl")
+    parser.add_argument("--client-version", choices=BUILDS, default=DEFAULT_VERSION)
     args = parser.parse_args(argv)
     try:
-        directory = generate(args.output, args.openssl)
+        directory = generate(args.output, args.openssl, version=args.client_version)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, str(error) + "\n")
     print(f"Created client TLS files in {directory}")

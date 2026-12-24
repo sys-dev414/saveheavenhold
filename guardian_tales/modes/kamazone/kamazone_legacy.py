@@ -9,7 +9,7 @@ from .kamazone_calendar import FIELDS, REGION, one, timestamp
 from .kamazone_themes import old_season_label
 
 
-def catalog(tables):
+def catalog(tables, service=REGION):
     if "kamazonland" not in tables:
         return {}
     old = json.loads(tables["kamazonland"][1])
@@ -23,11 +23,11 @@ def catalog(tables):
         if not integer(ident, minimum=1) or not integer(calendar_id, minimum=1):
             raise ValueError("Invalid permanent Kama-ZONE season identity")
         period = one(calendar, "Id", calendar_id)
-        if REGION not in period["From"]:
+        if service not in period["From"]:
             continue
         if ident in result or ident in event_ids or calendar_id in event_calendars:
             raise ValueError("Conflicting permanent Kama-ZONE season or calendar")
-        dates = {field: period[field][REGION] for field in FIELDS}
+        dates = {field: period[field][service] for field in FIELDS}
         # The permanent mode has no post-event reward window. Its placeholder
         # RewardUntil can legitimately be years earlier than its active dates.
         if timestamp(dates["From"]) >= timestamp(dates["To"]):
@@ -43,19 +43,19 @@ def catalog(tables):
     return result
 
 
-def event_mode(tables, season_id):
+def event_mode(tables, season_id, service=REGION):
     archive = json.loads(tables["kamazonland"][1])
     event = json.loads(tables["kamazonland2"][1])
     original = one(archive["Seasons"], "Id", season_id)
     dates = json.loads(tables["seasondate"][1])["EventPeriod"]
-    if REGION not in one(dates, "Id", original["SeasonDateId"])["From"]:
-        raise ValueError("Permanent Kama-ZONE rotation is unavailable on Global")
+    if service not in one(dates, "Id", original["SeasonDateId"])["From"]:
+        raise ValueError("Permanent Kama-ZONE rotation is unavailable on this service")
     shell = next(
-        (s for s in event["Seasons"] if REGION in one(dates, "Id", s["SeasonDateId"])["From"]),
+        (s for s in event["Seasons"] if service in one(dates, "Id", s["SeasonDateId"])["From"]),
         None,
     )
     if shell is None or any(s["Id"] == season_id for s in event["Seasons"]):
-        raise ValueError("Permanent Kama-ZONE requires a distinct Global event lobby")
+        raise ValueError("Permanent Kama-ZONE requires a distinct regional event lobby")
     # The Events lobby needs its NPC, ticket pool and currency even for practice.
     # Old GachaId refers to a different bottle-cap shop, not this ticket pool.
     # Use a separate banner URL so the client cannot cache a modern season's art.

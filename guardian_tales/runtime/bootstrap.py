@@ -48,7 +48,10 @@ from guardian_tales.administration.test_item_static import (
 from guardian_tales.campaigns import story_interactions, story_rewards, story_world_pass
 from guardian_tales.campaigns.campaign_complete import campaign_test_enabled
 from guardian_tales.content.reference import compressed_empty_list
+from guardian_tales.content.regions import KST
 from guardian_tales.content.static_cache import selected_static_seed
+from guardian_tales.content.static_tables import korean_wire_body
+from guardian_tales.content.versions import app_id, is_kr
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.heroes import (
     equipment_repair,
@@ -362,6 +365,13 @@ class GuestStore:
         db.execute("INSERT OR IGNORE INTO client_request_state VALUES(1,?)", (str(uuid.uuid4()),))
         db.commit()
 
+    def server_time(self, stamp=None):
+        """Report the selected service's clock while keeping persisted timestamps in UTC."""
+        stamp = stamp or utc_now()
+        if is_kr(self.references.client["version"]):
+            return datetime.fromisoformat(stamp).astimezone(KST).isoformat(timespec="microseconds")
+        return stamp
+
     def request_epoch(self, reconnect):
         with self.db:
             if not reconnect:
@@ -413,7 +423,7 @@ class GuestStore:
         if (
             not isinstance(body, dict)
             or set(body) != {"AppId", "AuthKind", "AccessToken"}
-            or body["AppId"] != "422316"
+            or body["AppId"] != app_id(self.references.client["version"])
             or type(body["AuthKind"]) is not int
             or body["AuthKind"] not in (0, 2)
             or not isinstance(body["AccessToken"], str)
@@ -485,7 +495,7 @@ class GuestStore:
         user_id = profile["User"]["Id"]
         return {
             "GuildMember": None,
-            "ServerTime": now,
+            "ServerTime": self.server_time(now),
             "StartOfDay": "00:00:00",
             "TimeWarpSpan": None,
             "UserId": user_id,
@@ -726,7 +736,9 @@ class BootstrapSession:
         if route in ("/auth/unpause", "/auth/get-server-time"):
             if body not in (None, {}):
                 raise PacketError("Clock synchronization accepts no parameters")
-            return json_response(request, {"ServerTime": utc_now(), "StartOfDay": "00:00:00"})
+            return json_response(
+                request, {"ServerTime": self.store.server_time(), "StartOfDay": "00:00:00"}
+            )
         if (
             route == classic_coop.LEAVE
             and isinstance(body, dict)
@@ -1057,6 +1069,8 @@ class BootstrapSession:
             seed = experimental_static.bootstrap_seed(
                 self.store.account, self.store.references, filename, body, calendar_seed
             )
+            if route == "/static-data/get" and is_kr(self.store.references.client["version"]):
+                seed = korean_wire_body(seed)
         except ValueError as exc:
             raise PacketError(str(exc)) from exc
         return Packet(packet_type=1, body_type=kind, sequence_id=request["sequence_id"], body=seed)
@@ -1064,8 +1078,9 @@ class BootstrapSession:
     def _server_response(self, request, body):
         route = request["api"]
         if route == "/auth/get-server-info":
+            korea = is_kr(self.store.references.client["version"])
             value = {
-                "ServerTime": utc_now(),
+                "ServerTime": self.store.server_time(),
                 "StartOfDay": "00:00:00",
                 "InMaintenance": False,
                 "ServerInfo": {
@@ -1076,8 +1091,8 @@ class BootstrapSession:
                     "PurchaseBlockTimeTo": "2022-10-05T23:59:00+09:00",
                 },
                 "Mode": 0,
-                "Build": 1,
-                "Region": 6,
+                "Build": 2 if korea else 1,
+                "Region": 1 if korea else 6,
                 "World": 1,
             }
         elif route == "/announcement/all":

@@ -4,18 +4,18 @@
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from functools import lru_cache
 from random import SystemRandom
 
-from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.administration.admin_test_items import save_profile
 from guardian_tales.administration.test_item_static import item_definitions
+from guardian_tales.content.regions import timezone_for
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory_panel.equipment_options import roll_new_options, rules_for
-from guardian_tales.inventory_panel.equipment_ribbons import available_in_client
 from guardian_tales.inventory_panel.owned_copies import detach_presets, detach_selected
 from guardian_tales.inventory_panel.weapon_progression import LIMIT_BREAK_TYPES
 
@@ -74,7 +74,7 @@ class Catalog:
 
 
 @lru_cache(maxsize=2)
-def catalog(body, day):
+def catalog(body, day, version=None):
     tables = records(decode(body))[1]
     try:
         rows = json.loads(tables["weaponenhance"][1])["WeaponCompose"]
@@ -98,7 +98,8 @@ def catalog(body, day):
                 raise ValueError("Invalid mystery evolution probability table")
             steps[rarity] = row
         rarities, options, pools = {}, {}, defaultdict(list)
-        version = tuple(map(int, CLIENT["version"].split(".")))
+        if version is None:
+            version = client_version()
         for spec in item_definitions(body):
             if (
                 spec.get("Type") != "weapon"
@@ -219,8 +220,14 @@ def compose(account, route, body, operation_id):
         else:
             if not integer(user.get("Cas"), MAX_REVISION - 1):
                 raise ValueError("Invalid saved user revision")
-            day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-            forge = catalog(account.references.read_bytes("static_data_get.bin"), day)
+            day = datetime.now(timezone_for(account.references)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            forge = catalog(
+                account.references.read_bytes("static_data_get.bin"),
+                day,
+                client_version(account.references),
+            )
             succeeded = apply_groups(db, profile, groups, forge)
             save_profile(db, profile)
             db.execute(

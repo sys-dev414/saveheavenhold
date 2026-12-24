@@ -111,6 +111,41 @@ class BootstrapTests(unittest.TestCase):
         self.assertFalse(self.session.signed_in)
         self.assertEqual(self.db.total_changes, before)
 
+    def test_korean_guest_previews_and_server_info_match_selected_content(self):
+        store = self.session.store
+        store.references.client = {"version": "3.59.0", "version_code": 435, "region": "kr"}
+        creds = store.platform_credentials()
+        body = {"AppId": "441530", "AuthKind": 0, "AccessToken": creds["guestToken"]}
+        route = "/auth/get-previews"
+        self.assertEqual(json.loads(self.session.handle(request(body, route)).body)["Previews"], [])
+        for invalid in ({"AppId": "422316"}, {"AccessToken": "invalid"}):
+            with self.subTest(field=next(iter(invalid))), self.assertRaises(PacketError):
+                self.session.handle(request({**body, **invalid}, route))
+        info = json.loads(self.session.handle(request({}, "/auth/get-server-info")).body)
+        self.assertEqual((info["Region"], info["World"], info["Build"]), (1, 1, 2))
+        self.assertFalse(info["InMaintenance"])
+        self.assertFalse(self.session.signed_in)
+        login = {"AuthKind": 0, "AccessToken": creds["guestToken"], "Reconnect": False}
+        signed = json.loads(self.session.handle(request(login)).body)
+        sync = json.loads(self.session.handle(request({}, "/auth/get-server-time")).body)
+        for value in (info, signed, sync):
+            self.assertEqual(value["StartOfDay"], "00:00:00")
+            self.assertEqual(
+                datetime.fromisoformat(value["ServerTime"]).utcoffset(), timedelta(hours=9)
+            )
+
+    def test_regional_maintenance_requests_must_use_the_right_app(self):
+        for version, accepted, rejected in (
+            ("3.57.0", "422316", "441530"),
+            ("3.58.0", "422316", "441530"),
+            ("3.59.0", "441530", "422316"),
+        ):
+            for app, status in ((accepted, 200), (rejected, 400)):
+                with self.subTest(version=version, app=app):
+                    body = {"Version": "v" + version, "Market": "googleplay", "AppId": app}
+                    response = dispatch("/game/maintenance", body, 10100, version=version)
+                    self.assertEqual(response[0], status)
+
     def test_corrupt_json_does_not_update_guest(self):
         packet = Packet(0, b"{bad", body_type=1, api="/auth/sign-in", sequence_id=5)
         with self.assertRaises(PacketError):

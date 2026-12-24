@@ -11,7 +11,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guardian_tales.launcher.session import Session, SessionIssue
-from guardian_tales.runtime.client_cert import HOSTS, generate, openssl_path, prepare_server_tls
+from guardian_tales.runtime.client_cert import (
+    HOSTS,
+    client_hosts,
+    generate,
+    openssl_path,
+    prepare_server_tls,
+)
 
 
 class ClientCertificateTests(unittest.TestCase):
@@ -59,6 +65,32 @@ class ClientCertificateTests(unittest.TestCase):
             str(days),
         )
         self.cert.write_bytes(signed + self.ca.read_bytes())
+
+    def test_korean_certificate_and_renewal_are_scoped_to_korea(self):
+        directory = self.directory.parent / "client-tls-kr"
+        original = self.cert.read_bytes()
+        generate(directory, self.openssl, version="3.59.0")
+        cert = directory / "localhost-cert.pem"
+        first = cert.read_bytes()
+        expected = ("localhost", "kr-api.live.guardiantales.com", "kr-auth.live.guardiantales.com")
+        self.assertEqual(client_hosts("3.59.0"), expected)
+        for renew in (False, True):
+            if renew:
+                with patch(
+                    "guardian_tales.runtime.client_cert.time.time",
+                    return_value=self.expiry(cert) - 3600,
+                ):
+                    prepare_server_tls(directory, version="3.59.0")
+                self.assertNotEqual(first, cert.read_bytes())
+            info = ssl._ssl._test_decode_cert(str(cert))
+            self.assertEqual(
+                tuple(name for kind, name in info["subjectAltName"] if kind == "DNS"), expected
+            )
+            for host in expected:
+                self.command(
+                    "verify", "-CAfile", directory / "ca.pem", "-verify_hostname", host, cert
+                )
+        self.assertEqual(self.cert.read_bytes(), original)
 
     def test_launcher_rotates_the_whole_chain_before_and_after_ca_expiry(self):
         for remaining in (48 * 3600 - 1, -86400):

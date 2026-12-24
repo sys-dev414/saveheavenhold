@@ -99,6 +99,16 @@ class Missions(unittest.TestCase):
         packet["sequence_id"] = seq or self.seq
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
 
+    def test_daily_counters_roll_at_korean_midnight(self):
+        self.store.references.client = {"version": "3.59.0"}
+        start = datetime(2026, 12, 25, 15, tzinfo=timezone.utc)
+        for now, expected in (
+            (start - timedelta(seconds=1), "2026-12-25T00:00:00+09:00"),
+            (start, "2026-12-26T00:00:00+09:00"),
+        ):
+            result = m.handle(self.account, m.READ, {}, now=now)
+            self.assertEqual(result["UserMission"]["Daily"]["Date"], expected)
+
     def test_daily_milestones_import_flags_rollback_and_midnight(self):
         info = self.call(m.READ)["UserMission"]["Daily"]
         self.assertEqual(info["Counters"]["13"]["Value"], 1)

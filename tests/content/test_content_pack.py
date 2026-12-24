@@ -192,6 +192,21 @@ class ContentPackTests(unittest.TestCase):
         self.assertEqual(content_status(destination), manifest["content_id"])
         self.assertEqual((state / "server.sqlite3").read_bytes(), b"existing progress")
 
+    def test_wrong_region_cannot_replace_an_installed_pack_or_its_save(self):
+        self.prepare()
+        source = self.release / "content-manifest.json"
+        destination = self.folder / "local/client-data"
+        install_content(source, destination, expected_kr=False)
+        previous = (destination / "content-manifest.json").read_bytes()
+        save = destination.parent / "state/server.sqlite3"
+        save.parent.mkdir()
+        save.write_bytes(b"existing progress")
+        with self.assertRaisesRegex(ValueError, "Global files do not match"):
+            install_content(source, destination, replace=True, expected_kr=True)
+        self.assertEqual((destination / "content-manifest.json").read_bytes(), previous)
+        self.assertEqual(save.read_bytes(), b"existing progress")
+        self.assertFalse(content_pending(destination))
+
     def test_interrupted_replacement_keeps_old_pack_intact_and_retries_without_sources(self):
         destination = self.folder / "local/client-data"
         retired = self.reference / "story_catalog.json"

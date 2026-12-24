@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import CLIENT, import_snapshot
+from guardian_tales.content.versions import KR_VERSION, client_identity
 from guardian_tales.modes.guild import punchking
 from guardian_tales.modes.guild.guild_raid import CATALOG as RAID_CATALOG
 from guardian_tales.modes.guild.guild_raid import SELECTION_LOCK, select_season
@@ -187,6 +188,24 @@ class PunchkingTests(unittest.TestCase):
         with self.assertRaises(PacketError):
             self.call(route, body, sequence)
         self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_korean_practice_tracks_kst_midnight_and_leaves_global_dates_alone(self):
+        (self.root / SELECTION).unlink()
+        self.refs.client = self.catalog["client"] = client_identity(KR_VERSION)
+        (self.root / CATALOG).write_text(json.dumps(self.catalog))
+        next_day_kst = self.now.replace(hour=15)
+        with patch(
+            "guardian_tales.modes.guild.punchking_static.utc_now", return_value=next_day_kst
+        ):
+            select(self.refs, 1, 1)
+            selection = load_selection(self.refs)
+            self.assertEqual(selection["content_date"], "2026-11-19")
+            body = bootstrap_override(self.refs, "static_data_get.bin", None)
+        dates = json.loads(records(decode(body))[1]["seasondate"][1])["EventPeriod"]
+        start = next(r for r in dates if r["Id"] == 5300001)["From"]
+        self.assertEqual(start["KakaoKorea"], "2026-11-19T00:00:00+09:00")
+        self.assertEqual(start["KakaoGlobal"], "2020-01-01T00:00:00Z")
+        self.assertEqual(self.source.read_bytes(), self.original)
 
     def test_off_season_default_matches_client_and_does_not_save_a_rotation(self):
         (self.root / SELECTION).unlink()

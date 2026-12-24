@@ -5,6 +5,8 @@ import json
 import re
 from collections import defaultdict
 
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
+
 DEFAULT_ITEM_LIMIT = 100_000
 ITEM_LIMITS = {"experience": 1_000_000_000, "jewel_powder": 1_000_000_000}
 HERO_STONES = {
@@ -29,7 +31,7 @@ def item_balance_limit(spec):
     return min(spec.get("MaxCount", limit), limit)
 
 
-def season_choices(tables):
+def season_choices(tables, service=GLOBAL):
     choices = {}
     preferred = set()
     if "roguechess3" in tables:
@@ -41,10 +43,10 @@ def season_choices(tables):
     if "coopexpedition" in tables:
         latest = {}
         for row in json.loads(tables["coopexpedition"][1]).get("Seasons", []):
-            coin = row.get("SeasonCoin", {}).get("KakaoGlobal")
+            coin = regional_value(row.get("SeasonCoin"), service)
             if row.get("IsEventSeason") or not coin:
                 continue
-            chapter = row.get("SeasonChapter", {}).get("KakaoGlobal")
+            chapter = regional_value(row.get("SeasonChapter"), service)
             choices[coin] = f"Chapter {chapter}" if chapter else f"Season {row['SeasonId']}"
             latest[row["SeasonId"]] = coin
         if latest:
@@ -53,7 +55,7 @@ def season_choices(tables):
 
 
 def account_materials(catalog, tables):
-    seasons, preferred = season_choices(tables)
+    seasons, preferred = season_choices(tables, service_for(catalog.refs))
     heroes_by_stone = defaultdict(set)
     if "heroes" in tables:
         for hero in json.loads(tables["heroes"][1]):

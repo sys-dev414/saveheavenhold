@@ -7,17 +7,9 @@ client definitions, pools, prices and progression come from the supplied dump.
 
 import json
 from collections import defaultdict
-from datetime import datetime, timezone
 
+from .regions import GLOBAL, regional_date, regional_value, service_key, service_timezone
 from .versions import DEFAULT_VERSION, client_identity
-
-
-def global_value(value):
-    return (
-        value.get("KakaoGlobal", value.get("Default", value.get("default")))
-        if isinstance(value, dict)
-        else value
-    )
 
 
 def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
@@ -31,7 +23,8 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     heroes = tables["heroes"]
     playable = [r for r in heroes if r.get("Playable")]
     constants = tables["constants"]
-    experience = _training(tables, heroes, write)
+    service = service_key(version)
+    experience = _training(tables, heroes, write, service)
     build_summon_catalogs(playable, constants, write)
     _stamina_and_tutorial(tables, constants, write)
     _hero_knowledge(tables, playable, experience, write)
@@ -41,17 +34,20 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     _jewels_and_relics(tables, items, write)
     _offline_modes(tables, write)
     _mastery(tables, write)
-    _guild_events(tables, write)
+    _guild_events(tables, write, service)
     _settlement_missions(tables, write)
     _village_harvest(tables, write)
     _punchking(tables, write)
 
 
-def _training(tables, heroes, write):
+def _training(tables, heroes, write, service=GLOBAL):
     exps = tables["exps2"]
     experience = [0] + [r["TotalExps"] for r in exps["LevelExps"]]
     caps = [
-        {"opened_stage_id": r["OpenedStageId"], "max_level": global_value(r["CharacterMaxLevel"])}
+        {
+            "opened_stage_id": r["OpenedStageId"],
+            "max_level": regional_value(r["CharacterMaxLevel"], service),
+        }
         for r in exps["MaxLevels"]
     ]
     training = {"experience_by_level": experience, "caps": caps}
@@ -366,18 +362,12 @@ def _mastery(tables, write):
     )
 
 
-def _guild_events(tables, write):
+def _guild_events(tables, write, service=GLOBAL):
     dates = {r["Id"]: r for r in tables.get("seasondate", {}).get("EventPeriod", [])}
 
     def stamp(value):
-        value = global_value(value)
-        try:
-            parsed = datetime.fromisoformat(value)
-        except ValueError:
-            parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc).isoformat()
+        date = regional_date(regional_value(value, service), service)
+        return date.astimezone(service_timezone(service)).isoformat()
 
     raid = tables.get("guildraid2", {})
     details = {r["Id"]: r for r in raid.get("BossDetails", [])}

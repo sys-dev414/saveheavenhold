@@ -4,7 +4,7 @@
 from collections import Counter
 from datetime import datetime, timezone
 
-from guardian_tales.content.release import available_in_client
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.core.validation import integer
 from guardian_tales.rewards.challenges import allocate_reward_item
 from guardian_tales.summons.summon_draw import CATEGORIES
@@ -18,7 +18,7 @@ class AccountAppearance:
     def __init__(self, catalog, hero_specs):
         self.catalog = catalog
         self.heroes = hero_specs
-        self.version = tuple(map(int, catalog.refs.client["version"].split(".")))
+        self.version = client_version(catalog.refs)
         self.specs = {
             ident: spec
             for ident, spec in catalog.specs.items()

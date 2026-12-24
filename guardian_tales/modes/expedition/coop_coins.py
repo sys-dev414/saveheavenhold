@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Settle expired Global Co-op Expedition season coins in the local save."""
+"""Settle expired Co-op Expedition season coins in the local save."""
 
 import json
 from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -13,11 +14,11 @@ from guardian_tales.inventory.currencies import GOLD
 from guardian_tales.rewards.challenges import grant_reward
 
 ROUTE = "/user/exchange-coop-expedition-coin"
-REGION = "KakaoGlobal"
+REGION = GLOBAL
 
 
 @lru_cache(maxsize=2)
-def rules(body):
+def rules(body, service=REGION):
     tables = source_tables(body)
     try:
         coop = json.loads(tables["coopexpedition"][1])
@@ -25,17 +26,17 @@ def rules(body):
         dates = {row["Id"]: row for row in json.loads(tables["seasondate"][1])["EventPeriod"]}
         expiry = {}
         for season in coop["Seasons"]:
-            coin = season["SeasonCoin"][REGION]
+            coin = season["SeasonCoin"][service]
             period = dates[season["SeasonId"]]
-            if period["From"][REGION] is None or coin == 0:
+            if period["From"][service] is None or coin == 0:
                 continue
-            until = datetime.fromisoformat(period["RewardUntil"][REGION])
+            until = datetime.fromisoformat(period["RewardUntil"][service])
             if not integer(coin, minimum=1) or coin == GOLD or until.utcoffset() is None:
-                raise ValueError("Invalid Global Co-op Expedition season coin or expiry")
+                raise ValueError("Invalid Co-op Expedition season coin or expiry")
             # Some regional releases and event seasons share a coin with a later shop.
             expiry[coin] = max(expiry.get(coin, until), until)
     except (KeyError, TypeError) as error:
-        raise ValueError("Co-op Expedition exchange needs matching Global season data") from error
+        raise ValueError("Co-op Expedition exchange needs matching regional season data") from error
     if not integer(multiplier, minimum=1):
         raise ValueError("Invalid Co-op Expedition coin exchange rate")
     return expiry, multiplier
@@ -46,7 +47,9 @@ def exchange(account, request):
         raise ValueError("Co-op Expedition coin exchange accepts no parameters")
     if account.needs_prologue():
         raise ValueError("Complete the prologue before exchanging Co-op Expedition coins")
-    expiry, multiplier = rules(account.references.read_bytes("static_data_get.bin"))
+    expiry, multiplier = rules(
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+    )
     now = datetime.now(timezone.utc)
     expired = {coin for coin, until in expiry.items() if until < now}
     db = account.db

@@ -62,8 +62,18 @@ internal static class WindowsLauncher
         start.EnvironmentVariables["PATH"] = Path.Combine(runtime, "openssl") +
             Path.PathSeparator + start.EnvironmentVariables["PATH"];
         start.EnvironmentVariables["OPENSSL_CONF"] = Path.Combine(runtime, "openssl", "openssl.cnf");
-        start.EnvironmentVariables["TCL_LIBRARY"] = Path.Combine(runtime, "tcl", "tcl8.6");
-        start.EnvironmentVariables["TK_LIBRARY"] = Path.Combine(runtime, "tcl", "tk8.6");
+        string tcl = Path.Combine(runtime, "tcl", "tcl8.6");
+        string tk = Path.Combine(runtime, "tcl", "tk8.6");
+        if (Directory.Exists(tcl) && Directory.Exists(tk))
+        {
+            start.EnvironmentVariables["TCL_LIBRARY"] = tcl;
+            start.EnvironmentVariables["TK_LIBRARY"] = tk;
+        }
+        else
+        {
+            start.EnvironmentVariables.Remove("TCL_LIBRARY");
+            start.EnvironmentVariables.Remove("TK_LIBRARY");
+        }
         using (Process child = Process.Start(start))
         {
             child.WaitForExit();

@@ -2,11 +2,11 @@
 """Select one Meteor Excavation season on the local calendar."""
 
 import json
-import re
 import time
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_date, service_for
 from guardian_tales.content.static_cache import selected_static_seed
 from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
 from guardian_tales.core.atomic import atomic_write
@@ -100,6 +100,7 @@ def apply(references, body):
 
 
 def prepare(source, selected, revision):
+    service = selected.get("service", GLOBAL)
     lines, entries = records(decode(source))
     meteors = json.loads(entries["guildmeteor"][1])["Seasons"]
     calendar = json.loads(entries["seasondate"][1])
@@ -111,16 +112,20 @@ def prepare(source, selected, revision):
         found = False
         for row in calendar["EventPeriod"]:
             if row["Id"] == target:
-                row["From"]["KakaoGlobal"] = start.isoformat()
-                row["To"]["KakaoGlobal"] = stop.isoformat()
+                row["From"][service] = start.isoformat()
+                row["To"][service] = stop.isoformat()
                 found = True
             elif row["Id"] in ids.values():
                 # The client selects a single current Meteor period. Shift
-                # conflicting Global windows only while a local one is selected.
-                a, b = (row[key].get("KakaoGlobal") for key in ("From", "To"))
-                if a and b and (calendar_time(a) < stop and calendar_time(b) >= start):
-                    row["From"]["KakaoGlobal"] = "2000-01-01T00:00:00+00:00"
-                    row["To"]["KakaoGlobal"] = "2000-01-08T00:00:00+00:00"
+                # conflicting service windows only while a local one is selected.
+                a, b = (row[key].get(service) for key in ("From", "To"))
+                if (
+                    a
+                    and b
+                    and (regional_date(a, service) < stop and regional_date(b, service) >= start)
+                ):
+                    row["From"][service] = "2000-01-01T00:00:00+00:00"
+                    row["To"][service] = "2000-01-08T00:00:00+00:00"
         if not found:
             raise ValueError("Missing selected Meteor calendar row")
     text = json.dumps(calendar, ensure_ascii=False, separators=(",", ":"))
@@ -139,14 +144,11 @@ def prepare(source, selected, revision):
     return compress("".join(lines).encode()), checksum
 
 
-def calendar_time(stamp):
-    value = datetime.fromisoformat(re.sub(r"(?<=[ T])(\d):", r"0\1:", stamp, count=1))
-    return value if value.utcoffset() is not None else value.replace(tzinfo=timezone.utc)
-
-
 def bootstrap_seed(references, filename, request, parent):
     def selected(refs):
         value = selection(refs)
-        return value, value["revision"] if value else 0
+        if not value:
+            return None, 0
+        return dict(value, service=service_for(refs)), value["revision"]
 
     return selected_static_seed(references, filename, request, parent, selected, prepare)

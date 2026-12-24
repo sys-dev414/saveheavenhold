@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import grant, save_profile
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION, MAX_TIME
 from guardian_tales.core.validation import integer
@@ -179,7 +180,7 @@ def swap(state, first, second, data):
     first["EndTime"], second["EndTime"] = (0 if empty else second["EndTime"]), first["EndTime"]
 
 
-def portal(profile, row, spec, data, upgrade, now):
+def portal(profile, row, spec, data, upgrade, now, service=GLOBAL):
     required = data["features"].get(spec.get("UnlockFeatureId"), {})
     target = data["specs"].get(spec["Id"] + 1, {})
     if (
@@ -189,7 +190,7 @@ def portal(profile, row, spec, data, upgrade, now):
     ):
         raise ValueError("This portal has no further unlock")
     region = required.get("Value", {})
-    threshold = region.get("KakaoGlobal", region.get("Default"))
+    threshold = regional_value(region, service)
     if upgrade:
         levels = data["guardians"]
         if (
@@ -319,7 +320,15 @@ def handle(account, route, body, operation_id):
         elif route == REMOVE:
             result["AddedItems"] = remove(account, profile, row, spec, data)
         else:
-            portal(profile, row, spec, data, route == UPGRADE_PORTAL, now)
+            portal(
+                profile,
+                row,
+                spec,
+                data,
+                route == UPGRADE_PORTAL,
+                now,
+                service_for(account.references),
+            )
         if not integer(revision, MAX_REVISION - 1):
             raise ValueError("Invalid legacy inventory revision")
         user["Cas"] = revision + 1

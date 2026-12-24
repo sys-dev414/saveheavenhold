@@ -42,6 +42,12 @@ class FakeAdb:
                 ("shell", "getprop", "ro.build.version.release"): b"12",
                 ("shell", "getprop", "ro.product.cpu.abilist"): b"arm64-v8a,x86_64",
                 ("shell", "dumpsys", "package", "com.kakaogames.gdts"): self.package,
+                (
+                    "shell",
+                    "dumpsys",
+                    "package",
+                    "com.kakaogames.gdtskr",
+                ): b"versionCode=435\n versionName=3.59.0\n",
             }
             if tuple(args) in answers:
                 data = answers[tuple(args)]
@@ -109,6 +115,7 @@ class MacBridgeTests(unittest.TestCase):
             self.cli("check")
         self.adb.package = b"versionCode=433 minSdk=23\n versionName=3.58.0\n"
         self.assertIn("3.58.0/433", self.cli("check", "--client-version", "3.58.0"))
+        self.assertIn("3.59.0/435", self.cli("check", "--client-version", "3.59.0"))
         with self.assertRaises(SystemExit):
             self.cli("check", "--client-version", "3.57.0")
         for invalid in ("other:5555", "127.0.0.1:70000", "emulator-1", "usb-device"):

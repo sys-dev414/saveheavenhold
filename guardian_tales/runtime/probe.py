@@ -10,26 +10,29 @@ import time
 from pathlib import Path
 
 from guardian_tales.content.reference import default_cert_dir
+from guardian_tales.content.versions import BUILDS, DEFAULT_VERSION, app_id
 
 from .protocol import Packet, decode_frame, encode_wire, frame_length
 
 
 def tls_context(cert_dir=None):
     context = ssl.create_default_context()
+    directory = Path(cert_dir) if cert_dir else default_cert_dir()
+    ca = directory / "ca.pem"
     context.load_verify_locations(
-        cafile=str((Path(cert_dir) if cert_dir else default_cert_dir()) / "localhost-cert.pem")
+        cafile=str(ca if ca.is_file() else directory / "localhost-cert.pem")
     )
     return context
 
 
-async def probe(port, count=3, cert_dir=None):
+async def probe(port, count=3, cert_dir=None, *, version=DEFAULT_VERSION):
     context = tls_context(cert_dir)
     reader, writer = await asyncio.open_connection(
         "127.0.0.1", port, ssl=context, server_hostname="localhost", ssl_handshake_timeout=5
     )
     try:
         tls = writer.get_extra_info("ssl_object").version()
-        writer.write(b"3.57.0".ljust(16, b"\0"))
+        writer.write(version.encode("ascii").ljust(16, b"\0"))
         await writer.drain()
         seed = struct.unpack("<I", await asyncio.wait_for(reader.readexactly(4), 5))[0]
         pongs = []
@@ -67,13 +70,13 @@ async def probe(port, count=3, cert_dir=None):
         await writer.wait_closed()
 
 
-async def probe_bootstrap(port, cert_dir=None):
+async def probe_bootstrap(port, cert_dir=None, *, version=DEFAULT_VERSION):
     context = tls_context(cert_dir)
     reader, writer = await asyncio.open_connection(
         "127.0.0.1", port, ssl=context, server_hostname="localhost"
     )
     try:
-        writer.write(b"3.57.0".ljust(16, b"\0"))
+        writer.write(version.encode("ascii").ljust(16, b"\0"))
         await writer.drain()
         seed = struct.unpack("<I", await reader.readexactly(4))[0]
         identities = []
@@ -128,7 +131,7 @@ async def probe_bootstrap(port, cert_dir=None):
         await writer.wait_closed()
 
 
-async def probe_platform(port, cert_dir=None):
+async def probe_platform(port, cert_dir=None, *, version=DEFAULT_VERSION):
     context = tls_context(cert_dir)
 
     async def post(route, value, expected):
@@ -158,7 +161,11 @@ async def probe_platform(port, cert_dir=None):
 
     app = await post(
         "/app-info",
-        {"Version": "v3.57.0", "Market": "googleplay", "SystemInfo": {"AppId": "422316"}},
+        {
+            "Version": "v" + version,
+            "Market": "googleplay",
+            "SystemInfo": {"AppId": app_id(version), "Platform": "android", "AppVersion": version},
+        },
         200,
     )
     assert not app["Body"]["UpdateRequired"]
@@ -182,12 +189,15 @@ def main(argv=None):
     p.add_argument("--port", type=int, default=10100)
     p.add_argument("--count", type=int, default=3)
     p.add_argument("--cert-dir", type=Path)
+    p.add_argument("--client-version", choices=BUILDS, default=DEFAULT_VERSION)
     args = p.parse_args(argv)
     if not 1 <= args.count <= 100:
         p.error("--count must be between 1 and 100")
     print(
         json.dumps(
-            asyncio.run(probe(args.port, args.count, args.cert_dir)), ensure_ascii=False, indent=2
+            asyncio.run(probe(args.port, args.count, args.cert_dir, version=args.client_version)),
+            ensure_ascii=False,
+            indent=2,
         )
     )
 

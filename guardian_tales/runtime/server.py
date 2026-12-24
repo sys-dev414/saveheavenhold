@@ -16,7 +16,6 @@ from pathlib import Path
 from guardian_tales.accounts.snapshots import IMPORTED_MUTATIONS, is_imported
 from guardian_tales.content.reference import default_cert_dir
 from guardian_tales.content.static_cache import StaticCache
-from guardian_tales.content.versions import installed_version
 from guardian_tales.heroes.hero_catalog import warm_growth_tables
 from guardian_tales.web_panel.server import WebPanel
 
@@ -55,7 +54,7 @@ class LocalServer:
             )
             self.db.commit()
             self.guests = GuestStore(self.db, reference_dir)
-            self.client_version = installed_version(self.guests.references.directory.parent)
+            self.client_version = self.guests.references.client["version"]
             self.guests.references.static_cache = StaticCache(self.data_dir / "static-cache")
         except BaseException:
             if hasattr(self, "db"):
@@ -76,6 +75,7 @@ class LocalServer:
         return dict(
             service=f"Guardian Tales {self.client_version} local",
             client_version=self.client_version,
+            client_region=self.guests.references.client["region"],
             stage="local_guest_prologue",
             authentication_implemented=True,
             local_guest_sign_in_implemented=True,
@@ -114,7 +114,9 @@ class LocalServer:
 
     async def start(self):
         try:
-            context, self.certificate_expiry = prepare_server_tls(self.cert_dir)
+            context, self.certificate_expiry = prepare_server_tls(
+                self.cert_dir, version=self.client_version
+            )
             context.set_servername_callback(
                 lambda connection, name, ctx: self.bump("tls_client_hellos")
             )

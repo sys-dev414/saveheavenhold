@@ -6,6 +6,7 @@ import json
 import sqlite3
 import unittest
 
+from guardian_tales.content.versions import client_identity
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.heroes.hero_blessing import ALL, ONE
 from guardian_tales.modes.guild.raid_static import compress, digest
@@ -34,7 +35,11 @@ class HeroBlessingTests(VillageFixture, unittest.TestCase):
                 ]
             },
             "unlockfeature": [
-                {"Id": 114, "Type": "QuestClear", "Value": {"Default": 9, "KakaoGlobal": 39}}
+                {
+                    "Id": 114,
+                    "Type": "QuestClear",
+                    "Value": {"Default": 9, "KakaoGlobal": 39, "KakaoKorea": 42},
+                }
             ],
         }
         text = ""
@@ -56,6 +61,15 @@ class HeroBlessingTests(VillageFixture, unittest.TestCase):
         self.profile["UserProgress"]["QuestProgresses"] = [{"Id": 39, "Grade": 0}]
         self.save_profile(self.profile)
         self.body = {"CharacterId": 1}
+
+    def test_korean_blessing_requires_the_regional_unlock_quest(self):
+        self.store.account.references.client = client_identity("3.59.0")
+        with self.assertRaises(PacketError):
+            self.call(self.body, ONE)
+        self.profile["UserProgress"]["QuestProgresses"] = [{"Id": 42, "Grade": 0}]
+        self.save_profile(self.profile)
+        response = self.call(self.body, ONE, sequence=52)
+        self.assertEqual(response["User"]["Characters"][0]["BlessLevel"], 1)
 
     def test_single_then_max_spends_only_remaining_books_and_survives_reconnect(self):
         expected = copy.deepcopy(self.profile)

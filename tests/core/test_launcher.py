@@ -22,12 +22,58 @@ from guardian_tales.runtime.state_lock import StateLock
 
 @unittest.skipUnless(sys.platform == "win32", "Windows launcher UI")
 class LauncherViewTests(unittest.TestCase):
-    def apk_update_launcher(self):
+    def test_second_launch_raises_only_the_locked_profile_and_keeps_its_lock(self):
+        from guardian_tales.launcher import ui
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        first = Mock()
+        first.state.return_value = "iconic"
+        first.grab_current.return_value = None
+        second = Mock()
+        with (
+            ui.activation_event(home) as active,
+            ui.activation_event(home / "different") as unrelated,
+            StateLock(home, filename=".launcher.lock"),
+            patch.object(ui, "Launcher") as create,
+            patch.object(ui.messagebox, "showinfo") as info,
+        ):
+            self.assertEqual(ui.run_profile(second, home), 0)
+            second.destroy.assert_called_once()
+            info.assert_not_called()
+            create.assert_not_called()
+            ui.poll_activation(first, unrelated)
+            first.lift.assert_not_called()
+            ui.poll_activation(first, active)
+            first.deiconify.assert_called_once()
+            first.lift.assert_called_once()
+            first.focus_force.assert_called_once()
+            ui.poll_activation(first, active)
+            first.lift.assert_called_once()
+            with self.assertRaisesRegex(RuntimeError, "in use"):
+                StateLock(home, filename=".launcher.lock").acquire()
+        with StateLock(home, filename=".launcher.lock"):
+            pass
+
+    def test_unresponsive_legacy_profile_and_backend_errors_are_distinct(self):
+        from guardian_tales.launcher import ui
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with (
+            StateLock(home, filename=".launcher.lock"),
+            patch.object(ui.messagebox, "showinfo") as info,
+        ):
+            self.assertEqual(ui.run_profile(Mock(), home), 0)
+            self.assertIn("Alt+Tab", info.call_args.args[1])
+        with patch.object(ui, "Launcher", side_effect=RuntimeError("backend error")):
+            with self.assertRaisesRegex(RuntimeError, "backend error"):
+                ui.run_profile(Mock(), home)
+
+    def empty_launcher(self, profile=None):
         import tkinter as tk
 
         from guardian_tales.launcher.ui import Launcher
 
-        profile = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        profile = profile or Path(self.enterContext(tempfile.TemporaryDirectory()))
         root = tk.Tk()
         root.withdraw()
 
@@ -37,9 +83,14 @@ class LauncherViewTests(unittest.TestCase):
             root.destroy()
 
         self.addCleanup(close_window)
-        with patch.object(Launcher, "detect"):
-            ui = Launcher(root, profile)
+        self.enterContext(patch.object(Launcher, "detect"))
         self.enterContext(patch("threading.Thread.start", lambda thread: thread.run()))
+        return Launcher(root, profile)
+
+    def apk_update_launcher(self, *, korean=False):
+        ui = self.empty_launcher()
+        if korean:
+            ui.switch_region("KR")
         self.enterContext(
             patch("guardian_tales.launcher.ui.content_status", return_value="verified")
         )
@@ -56,6 +107,99 @@ class LauncherViewTests(unittest.TestCase):
         ui.settings["confirmed"] = list(target)
         ui.render()
         return ui, target
+
+    def test_profiles_keep_global_paths_and_reject_switching_active_sessions(self):
+        ui, target = self.apk_update_launcher()
+        original = ui.session.profile
+        ui.remember()
+        save = original / "local/state/server.sqlite3"
+        save.write_bytes(b"global")
+        with patch.object(ui, "detect"):
+            ui.busy = True
+            ui.switch_region("KR")
+            ui.busy = False
+            ui.session.workers["game"] = object()
+            ui.switch_region("KR")
+            ui.session.workers.clear()
+            with patch.object(ui.session, "bridge_record", return_value={"active": True}):
+                ui.switch_region("KR")
+            self.assertEqual(ui.region, "Global")
+            ui.switch_region("KR")
+            self.assertEqual(ui.session.profile, original / "regions/KR")
+            self.assertFalse(ui.session.state.exists())
+            self.assertFalse(ui.settings)
+            self.assertIsNone(ui.selection())
+            self.assertEqual(ui.session.cert.name, "client-tls-kr")
+            ui.session.state.mkdir(parents=True)
+            (ui.session.state / "server.sqlite3").write_bytes(b"kr")
+            ui.switch_region("Global")
+            self.assertEqual(ui.session.profile, original)
+            self.assertEqual(ui.settings["confirmed"], list(target))
+            self.assertEqual(save.read_bytes(), b"global")
+            self.assertEqual(ui.session.cert.name, "client-tls")
+            ui.switch_region("KR")
+            self.assertEqual((ui.session.state / "server.sqlite3").read_bytes(), b"kr")
+            self.assertEqual(json.loads(ui.region_file.read_text())["active"], "KR")
+
+    def test_packaged_windows_launcher_still_offers_the_upstream_updater(self):
+        from guardian_tales.launcher.ui import Launcher
+
+        package = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.object(sys, "executable", str(package / "Application/python.exe")):
+            self.assertIsNone(Launcher.update_package(None))
+            (package / updates.STAMP).parent.mkdir()
+            (package / updates.STAMP).touch()
+            (package / "Launcher.exe").touch()
+            self.assertEqual(Launcher.update_package(None), package.resolve())
+
+    def test_korean_profile_shows_version_and_requires_its_own_dedicated_target(self):
+        from guardian_tales.launcher import ui as view
+
+        ui, target = self.apk_update_launcher(korean=True)
+        (ui.session.content / "content-manifest.json").write_text(
+            json.dumps({"client": {"version": "3.59.0", "version_code": 435, "region": "kr"}})
+        )
+        ui.render()
+        self.assertIn("KR 3.59.0", ui.files_ready["text"])
+        with (
+            patch.object(ui.session, "start") as start,
+            patch.object(view.messagebox, "askokcancel", side_effect=[False, True]) as confirm,
+        ):
+            ui.start()
+            self.assertIn("KR 3.59.0", confirm.call_args.args[1])
+            start.assert_not_called()
+            ui.start()
+            ui.poll()
+            self.assertEqual(ui.settings["confirmed_kr"], list(target))
+            self.assertEqual(start.call_args.args[1], target)
+
+    def test_korean_setup_cannot_install_or_start_from_an_incomplete_profile(self):
+        from guardian_tales.launcher import ui as view
+
+        ui, _ = self.apk_update_launcher(korean=True)
+        manifest = ui.session.content / "content-manifest.json"
+        manifest.write_text(json.dumps({"client": {"version": "3.59.0", "version_code": 435}}))
+        (ui.session.state / "server.sqlite3").unlink()
+        with (
+            patch.object(ui.session, "start") as start,
+            patch.object(view, "install_apks") as install,
+            patch.object(view.messagebox, "askyesno", return_value=False) as confirm,
+            patch.object(view.messagebox, "askokcancel") as play,
+            patch.object(view.filedialog, "askopenfilenames") as pick,
+        ):
+            ui.render()
+            self.assertTrue(ui.start_button.instate(["disabled"]))
+            ui.start_button.invoke()
+            ui.apk.invoke()
+            ui.poll()
+            self.assertIn("KR 3.59.0", confirm.call_args.args[1])
+            with patch.object(view, "content_status", return_value=None):
+                ui.render()
+                self.assertTrue(ui.apk.instate(["disabled"]))
+            start.assert_not_called()
+            play.assert_not_called()
+            pick.assert_not_called()
+            install.assert_not_called()
 
     def test_launcher_preview_waits_for_confirmation_even_for_a_same_version_rebuild(self):
         from guardian_tales.launcher.ui import UpdatePreview
@@ -173,6 +317,80 @@ class LauncherViewTests(unittest.TestCase):
             )
             start.assert_not_called()
 
+    def test_auto_region_only_shows_switcher_for_two_verified_installs(self):
+        from guardian_tales.content.versions import client_identity
+
+        for first, second in (("3.58.0", "3.59.0"), ("3.59.0", "3.58.0")):
+            with self.subTest(first=first):
+                ui = self.empty_launcher()
+                self.assertFalse(ui.region_button.winfo_manager())
+                dump = ui.home / "dump"
+                (dump / "static_data").mkdir(parents=True)
+                (dump / "Android.index").touch()
+                version_file = dump / "assetbundle-version"
+
+                def install(folder, apks, content, *, progress, replace, expected_kr):
+                    version = version_file.read_text()
+                    self.assertEqual(expected_kr, version == "3.59.0")
+                    self.assertEqual(replace, content.exists())
+                    (content / "reference").mkdir(parents=True, exist_ok=True)
+                    (content / "reference/static_data_get.bin").touch()
+                    (content / "manifest.json").touch()
+                    (content / "content-manifest.json").write_text(
+                        json.dumps({"client": client_identity(version)})
+                    )
+                    (content / "import-report.json").write_text(
+                        json.dumps({"result": "PASS", "content_id": "test"})
+                    )
+                    return {}
+
+                with patch("guardian_tales.launcher.ui.install_dump", side_effect=install):
+                    for index, version in enumerate((first, second)):
+                        version_file.write_text(version)
+                        ui.import_files(dump, apks=("base.apk",), replace=bool(index))
+                        ui.poll()
+                        self.assertEqual(ui.client_version, version)
+                        self.assertEqual(bool(ui.region_button.winfo_manager()), bool(index))
+                        self.assertIn(version, ui.files_ready["text"])
+                        ui.session.state.mkdir()
+                        (ui.session.state / "server.sqlite3").write_text(version)
+                    ui.switch_region("Global")
+                    original = ui.session.profile
+                    version_file.write_text("3.57.0")
+                    ui.import_files(dump, apks=("base.apk",), replace=True)
+                    ui.poll()
+                    self.assertEqual(ui.session.profile, original)
+                    self.assertEqual(ui.client_version, "3.57.0")
+                    self.assertEqual((ui.session.state / "server.sqlite3").read_text(), "3.58.0")
+                    ui.switch_region("KR")
+                    self.assertEqual((ui.session.state / "server.sqlite3").read_text(), "3.59.0")
+                    (ui.session.content / "import-report.json").unlink()
+                    ui.render()
+                    self.assertFalse(ui.region_button.winfo_manager())
+                    reopened = self.empty_launcher(ui.home)
+                    self.assertEqual(reopened.region, "Global")
+                    self.assertFalse(reopened.region_button.winfo_manager())
+
+    def test_failed_or_cancelled_kr_import_keeps_the_existing_profile(self):
+        ui = self.empty_launcher()
+        manifest = ui.home / "content-manifest.json"
+        manifest.write_text(json.dumps({"client": {"version": "3.59.0", "region": "kr"}}))
+        with patch(
+            "guardian_tales.launcher.ui.install_content", side_effect=ValueError("Invalid archive")
+        ) as install:
+            ui.import_files(manifest)
+            ui.poll()
+            self.assertEqual(install.call_args.args[1], ui.home / "regions/KR/local/client-data")
+            self.assertTrue(install.call_args.kwargs["expected_kr"])
+            self.assertFalse(install.call_args.kwargs["replace"])
+            self.assertIn("Invalid archive", ui.files_status.label["text"])
+            with patch("guardian_tales.launcher.ui.filedialog.askopenfilename", return_value=""):
+                ui.pick_content()
+            install.assert_called_once()
+        self.assertFalse(ui.region_file.exists())
+        self.assertEqual(ui.region, "Global")
+        self.assertFalse(ui.region_button.winfo_manager())
+
     def test_game_file_pickers_install_or_replace_the_selected_content(self):
         import tkinter as tk
 
@@ -196,6 +414,7 @@ class LauncherViewTests(unittest.TestCase):
                         return_value="content-manifest.json",
                     ),
                     patch.object(ui, "task") as task,
+                    patch("guardian_tales.launcher.ui.selected_version", return_value="3.58.0"),
                     patch("guardian_tales.launcher.ui.install_dump") as dump,
                     patch("guardian_tales.launcher.ui.install_content") as pack,
                 ):
@@ -219,6 +438,7 @@ class LauncherViewTests(unittest.TestCase):
                             ui.session.content,
                             progress=ui.report_progress,
                             replace=replace,
+                            expected_kr=False,
                         )
                     menu.invoke(1)
                     task.call_args.args[1]()
@@ -227,6 +447,7 @@ class LauncherViewTests(unittest.TestCase):
                         ui.session.content,
                         progress=ui.report_progress,
                         replace=True,
+                        expected_kr=False,
                     )
             finally:
                 for event in root.tk.splitlist(root.tk.call("after", "info")):
@@ -252,10 +473,12 @@ class LauncherViewTests(unittest.TestCase):
                 (content / "reference").mkdir(parents=True)
                 for name in (
                     "manifest.json",
-                    "content-manifest.json",
                     "reference/static_data_get.bin",
                 ):
                     (content / name).touch()
+                (content / "content-manifest.json").write_text(
+                    json.dumps({"client": {"version": "3.57.0", "version_code": 431}})
+                )
                 (content / "import-report.json").write_text(
                     json.dumps({"result": "PASS", "content_id": "test"})
                 )
@@ -424,6 +647,27 @@ class LauncherUpdateTests(unittest.TestCase):
         self.assertEqual(
             [call.kwargs["context"] for call in get.call_args_list], [tls.return_value] * 2
         )
+
+    def test_windows_updates_preserve_both_regions_and_active_selection(self):
+        files = {
+            "local/state/server.sqlite3": b"global",
+            "local/client-data/content-manifest.json": b"global files",
+            "regions/KR/local/state/server.sqlite3": b"korean",
+            "regions/KR/local/client-data/content-manifest.json": b"korean files",
+            "launcher-region.json": b'{"active":"KR","base":"Global"}',
+        }
+        for name, value in files.items():
+            path = self.data / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(value)
+        package = self.root
+        for number, slot in enumerate(("A", "B", "A"), start=1):
+            blob, release = self.package(number)
+            self.install(package, release, blob)
+            package = self.root / updates.STORE / slot
+            profile = updates.installation_root(package) / "Player data"
+            for name, value in files.items():
+                self.assertEqual((profile / name).read_bytes(), value)
 
     def test_rotation_keeps_profile_and_original_while_updating_three_times(self):
         store = self.root / updates.STORE
@@ -760,6 +1004,29 @@ class LauncherPlayTests(unittest.TestCase):
         sessions.preflight.assert_called_once_with(self.session.cert, 18081, "3.58.0")
         self.session.stop()
 
+    def test_kr_play_checks_and_opens_only_the_korean_package(self):
+        self.session.content.mkdir()
+        (self.session.content / "content-manifest.json").write_text(
+            json.dumps({"client": {"version": "3.59.0", "version_code": 435, "region": "kr"}})
+        )
+        package = "com.kakaogames.gdtskr"
+        component = package + "/.Main"
+        self.device.adb.side_effect = [
+            b"versionName=3.59.0\nversionCode=435",
+            self.component.encode(),
+            component.encode(),
+            b"Status: ok",
+        ]
+        with self.assertRaisesRegex(SessionIssue, "could not find"):
+            self.play()
+        self.assertEqual(self.session.cert.name, "client-tls-kr")
+        self.device.adb.assert_any_call("shell", "dumpsys", "package", package)
+        self.assertEqual(self.device.adb.call_args.args[-2:], ("-p", package))
+        sessions.preflight.assert_called_once_with(self.session.cert, 18081, "3.59.0")
+        self.session.open_game()
+        self.assertEqual(self.device.adb.call_args.args[-2:], ("-n", component))
+        self.session.stop()
+
     def test_app_launch_failure_keeps_session_and_retries_only_the_app(self):
         self.device.adb.side_effect = [
             b"versionName=3.57.0\nversionCode=431",
@@ -936,6 +1203,27 @@ class LauncherDeviceTests(unittest.TestCase):
         device.adb.assert_any_call(
             "install-multiple", "--pkg", "com.kakaogames.gdts", "base.apk", "arm64.apk"
         )
+
+    @patch("guardian_tales.launcher.session.connect_device")
+    def test_kr_installs_only_its_matching_package_and_never_upgrades_global(self, connect):
+        device = connect.return_value
+        package = "com.kakaogames.gdtskr"
+        files = ["base.apk", "arm64.apk"]
+        device.adb.side_effect = [b"", b"Success", b"versionName=3.59.0\nversionCode=435"]
+        with patch("guardian_tales.content.dump_import.inspect_apks") as inspect:
+            install_apks("cli", (2, "Test"), files, version="3.59.0")
+        device.adb.assert_any_call("shell", "pm", "path", package, check=False)
+        device.adb.assert_any_call("install-multiple", "--pkg", package, *files)
+        inspect.assert_called_once_with(files, expected_version="3.59.0")
+        device.adb.reset_mock()
+        device.adb.side_effect = [
+            b"package:/installed/base.apk",
+            b"versionName=3.58.0\nversionCode=433",
+        ]
+        with self.assertRaises(SessionIssue) as mismatch:
+            install_apks("cli", (2, "Test"), files, version="3.59.0", allow_update=True)
+        self.assertEqual(mismatch.exception.action, "Refresh MuMu")
+        self.assertEqual([c.args[0] for c in device.adb.call_args_list], ["shell", "shell"])
 
     @patch("guardian_tales.launcher.session.connect_device")
     def test_mismatched_selection_is_rejected_before_install(self, connect):

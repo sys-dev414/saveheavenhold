@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -22,7 +23,7 @@ ROUTES = (CLEAR, CLAIM)
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
 
     def rows(name, default):
@@ -34,13 +35,13 @@ def catalog(source):
     featured = set()
     for spec in growth.get("Seasons", []):
         period = dates.get(spec["SeasonId"], {})
-        if all(region(period.get(key)) for key in ("From", "To")):
-            end_key = "RewardUntil" if region(period.get("RewardUntil")) else "To"
+        if all(region(period.get(key), service) for key in ("From", "To")):
+            end_key = "RewardUntil" if region(period.get("RewardUntil"), service) else "To"
             windows[spec["Id"]] = (
                 spec["EventHeroId"],
-                timestamp(period, "From"),
-                timestamp(period, "To"),
-                timestamp(period, end_key),
+                timestamp(period, "From", service),
+                timestamp(period, "To", service),
+                timestamp(period, end_key, service),
             )
             featured.add(spec["EventHeroId"])
     missions = {}
@@ -49,6 +50,7 @@ def catalog(source):
     layouts = rows("awakeningtreenodes", {})
     return {
         "windows": windows,
+        "service": service,
         "missions": missions,
         "heroes": {
             r["Id"]: (r["OriginId"], r["Rank"])
@@ -83,7 +85,7 @@ def progress(user, hero, row, rules, items):
     family = set()
     while key in items and key not in family:
         family.add(key)
-        key = region(items[key].get("EvolveTo"))
+        key = region(items[key].get("EvolveTo"), rules.get("service", GLOBAL))
     weapons = [w for w in user["ItemWeapons"] if w["ItemId"] in family and w["Amount"] > 0]
     if kind == "SpecificGearLevel":
         return max(
@@ -105,7 +107,7 @@ def apply(account, profile, route, body, args):
     period = rules["windows"].get(event)
     missions = rules["missions"].get(event, {})
     if period is None:
-        raise ValueError("This Hero Growth event has no Global schedule")
+        raise ValueError("This Hero Growth event has no regional schedule")
     featured, start, end, reward_end = period
     deadline = end if route == CLEAR else reward_end
     if (
@@ -196,5 +198,9 @@ def handle(account, route, body, operation_id, now=None):
         body,
         operation_id,
         apply,
-        (data, catalog(data["source"]), now or datetime.now(timezone.utc)),
+        (
+            data,
+            catalog(data["source"], service_for(account.references)),
+            now or datetime.now(timezone.utc),
+        ),
     )

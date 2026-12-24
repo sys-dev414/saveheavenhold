@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Attendance calendars and Roadmap claims from the matching Global event catalog."""
+"""Attendance calendars and Roadmap claims from the matching regional event catalog."""
 
 import json
 import secrets
@@ -9,6 +9,7 @@ from functools import lru_cache
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for, timezone_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -25,7 +26,7 @@ ROUTES = (ATTENDANCE, NODE, SELECTED, EXCHANGE)
 
 
 @lru_cache(maxsize=1)
-def catalog(path, stamp, size):
+def catalog(path, stamp, size, service=GLOBAL):
     source = path.read_bytes()
     tables = source_tables(source)
 
@@ -46,15 +47,21 @@ def catalog(path, stamp, size):
 
     def schedules(data, key, reward_period):
         result = {}
-        for r in data.get(key + ".KakaoGlobal", data.get(key, [])):
+        for r in data.get(key + "." + service, data.get(key, [])):
             dates = periods.get(r["SeasonId"], {})
             end = (
                 "RewardUntil"
-                if reward_period and dungeons.region(dates.get("RewardUntil"))
+                if reward_period and dungeons.region(dates.get("RewardUntil"), service)
                 else "To"
             )
-            if dungeons.region(dates.get("From")) and dungeons.region(dates.get(end)):
-                result[r["Id"]] = (timestamp(dates, "From"), timestamp(dates, end), r)
+            if dungeons.region(dates.get("From"), service) and dungeons.region(
+                dates.get(end), service
+            ):
+                result[r["Id"]] = (
+                    timestamp(dates, "From", service),
+                    timestamp(dates, end, service),
+                    r,
+                )
         return result
 
     nodes = {}
@@ -146,7 +153,7 @@ def definitions(account):
     path = account.references.directory / "static_data_get.bin"
     if path.is_file():
         stat = path.stat()
-        return catalog(path, stat.st_mtime_ns, stat.st_size)
+        return catalog(path, stat.st_mtime_ns, stat.st_size, service_for(account.references))
     return None
 
 
@@ -160,17 +167,17 @@ def signup_age(account, now):
         return None
     row = account.db.execute("SELECT created_at FROM guest WHERE id=1").fetchone()
     return (
-        (now.date() - datetime.fromisoformat(row[0]).astimezone(timezone.utc).date()).days
+        (now.date() - datetime.fromisoformat(row[0]).astimezone(now.tzinfo).date()).days
         if row
         else None
     )
 
 
 def enroll_scheduled_events(account, profile, now=None):
-    """Initialize eligible Global calendars and capsule machines once per account."""
+    """Initialize eligible regional calendars and capsule machines once per account."""
     if account.needs_prologue():
         return profile
-    now = now or datetime.now(timezone.utc)
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone_for(account.references))
     data = definitions(account)
     if not data:
         return profile
@@ -356,7 +363,7 @@ def claim(account, profile, route, body, args):
         if day <= previous:
             rewards = []
         else:
-            last = datetime.fromisoformat(state["LastAttendanceDate"]).astimezone(timezone.utc)
+            last = datetime.fromisoformat(state["LastAttendanceDate"]).astimezone(now.tzinfo)
             if day != previous + 1 or last.date() >= now.date():
                 raise ValueError("Claim one sequential attendance reward per day")
             rewards = data["days"].get((key, day))
@@ -394,5 +401,5 @@ def handle(account, route, body, operation_id, now=None):
     data = definitions(account)
     if not data:
         raise ValueError("Live-event claims require the matching static data")
-    now = now or datetime.now(timezone.utc)
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone_for(account.references))
     return dungeons.transact(account, route, body, operation_id, claim, (data, now))

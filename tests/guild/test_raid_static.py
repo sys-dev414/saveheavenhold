@@ -14,6 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from guardian_tales.content.dump_catalogs import _guild_events
+from guardian_tales.content.regions import KOREA, regional_date, service_for
+from guardian_tales.content.versions import KR_VERSION, client_identity
 from guardian_tales.modes.guild.guild_raid import (
     CATALOG,
     SELECTION,
@@ -139,6 +142,47 @@ class RaidStaticTests(unittest.TestCase):
             self.assertEqual(replace.call_count, expected_calls)
             self.assertEqual(target.read_bytes(), b"old")
             self.assertEqual(staged.read_bytes(), b"new")
+
+    def test_korean_catalog_uses_local_midnight_and_preserves_explicit_offsets(self):
+        tables = source_tables(self.original)
+        raid, dates = (json.loads(tables[name][1]) for name in ("guildraid2", "seasondate"))
+        first = dates["EventPeriod"][0]
+        first["From"][KOREA] = "2026-12-26 0:00:00"
+        first["To"][KOREA] = "2027-01-01 23:59:59"
+        raid["Round"] = [dict(SetId=1, Round=1, Score=1, BuffLevel=1, BossHpBar=1)]
+        raid["Constants"] = dict(PlayCount=3, MaxRetryCount=5, PlayTime=60000)
+        results = {}
+        _guild_events(
+            {"guildraid2": raid, "seasondate": dates},
+            lambda name, value, client: results.update({name: value}),
+            KOREA,
+        )
+        period = results["guild_raid_entry"]["seasons"][0]["period"]
+        self.assertEqual(period["from"], "2026-12-26T00:00:00+09:00")
+        self.assertEqual(period["to"], "2027-01-01T23:59:59+09:00")
+        self.assertEqual(
+            regional_date(period["from"], KOREA), datetime(2026, 12, 25, 15, tzinfo=timezone.utc)
+        )
+        self.assertEqual(regional_date("2026-12-26T00:00:00Z", KOREA).tzinfo, timezone.utc)
+
+    def test_korean_selection_only_changes_its_own_calendar(self):
+        self.ref.client = self.catalog["client"] = client_identity(KR_VERSION)
+        self.assertEqual(service_for(self.ref), KOREA)
+        (self.root / CATALOG).write_text(json.dumps(self.catalog))
+        self.rewrite_source(
+            "seasondate",
+            lambda d: d["EventPeriod"][0]["RewardUntil"].update({KOREA: "2019-01-15T00:00:00Z"}),
+        )
+        source = self.source.read_bytes()
+        expected = json.loads(source_tables(source)["seasondate"][1])
+        date = expected["EventPeriod"][0]
+        date["From"][KOREA] = LOCAL_FROM
+        date["To"][KOREA] = LOCAL_TO
+        date["RewardUntil"][KOREA] = "2099-12-31T23:59:59+00:00"
+        select_season(self.ref, 1)
+        body = bootstrap_override(self.ref, "static_data_get.bin", {})
+        self.assertEqual(json.loads(source_tables(body)["seasondate"][1]), expected)
+        self.assertEqual(self.source.read_bytes(), source)
 
     def test_historical_activation_preserves_other_rows_services_bosses_and_all_other_tables(self):
         before = records(decode(self.original))[1]

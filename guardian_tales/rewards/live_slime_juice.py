@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import GLOBAL, service_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -23,19 +24,23 @@ RESOURCE = "SlimeJuiceEvents"
 
 
 @lru_cache(maxsize=1)
-def catalog(source):
+def catalog(source, service=GLOBAL):
     tables = source_tables(source)
     if "s3slimejuiceevents" not in tables or "seasondate" not in tables:
         raise ValueError("Slime Juice needs the matching event and calendar tables")
     data = json.loads(tables["s3slimejuiceevents"][1])
     periods = {r["Id"]: r for r in json.loads(tables["seasondate"][1]).get("EventPeriod", [])}
     editions = {}
-    for spec in data.get(RESOURCE + ".KakaoGlobal", data.get(RESOURCE, [])):
+    for spec in data.get(RESOURCE + "." + service, data.get(RESOURCE, [])):
         dates = periods.get(spec["SeasonId"], {})
-        if not (region(dates.get("From")) and region(dates.get("To"))):
+        if not (region(dates.get("From"), service) and region(dates.get("To"), service)):
             continue
-        start, end = timestamp(dates, "From"), timestamp(dates, "To")
-        until = timestamp(dates, "RewardUntil") if region(dates.get("RewardUntil")) else end
+        start, end = timestamp(dates, "From", service), timestamp(dates, "To", service)
+        until = (
+            timestamp(dates, "RewardUntil", service)
+            if region(dates.get("RewardUntil"), service)
+            else end
+        )
         editions[spec["Id"]] = (start, end, until, spec)
     return (
         editions,
@@ -171,5 +176,9 @@ def handle(account, route, body, operation_id, now=None):
         body,
         operation_id,
         action,
-        (catalog(data["source"]), data, now or datetime.now(timezone.utc)),
+        (
+            catalog(data["source"], service_for(account.references)),
+            data,
+            now or datetime.now(timezone.utc),
+        ),
     )

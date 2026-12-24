@@ -4,6 +4,7 @@
 import json
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.summons.summon_payment import spend_tickets
@@ -25,7 +26,7 @@ def create_tables(db):
 
 
 @lru_cache(maxsize=2)
-def rules(body):
+def rules(body, service=GLOBAL):
     tables = growth_tables(body)
     try:
         costs = {}
@@ -52,7 +53,7 @@ def rules(body):
         )
         (unlock,) = (r for r in json.loads(tables["unlockfeature"]) if r["Id"] == BLESSING_FEATURE)
         region = unlock["Value"]
-        quest = region.get("KakaoGlobal", region.get("Default"))
+        quest = regional_value(region, service)
         if (
             unlock["Type"] != "QuestClear"
             or not integer(quest, minimum=1)
@@ -89,7 +90,9 @@ def bless(account, route, body, operation_id, *, free=False):
                 raise ValueError("Blessing identity already belongs to another request")
             return {"User": hero_resource(user, "ItemStackables"), "UserRecord": record}
         hero = owned_character(user, ident)
-        caps, prices, ticket, quest = rules(account.references.read_bytes("static_data_get.bin"))
+        caps, prices, ticket, quest = rules(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         if not any(
             q["Id"] == quest and q["Grade"] >= 0 for q in profile["UserProgress"]["QuestProgresses"]
         ):

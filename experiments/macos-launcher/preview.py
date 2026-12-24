@@ -28,7 +28,7 @@ from session import (
     ready_device,
 )
 
-from guardian_tales.content.versions import GLOBAL_BUILDS, installed_version
+from guardian_tales.content.versions import BUILDS, installed_version
 from guardian_tales.launcher.appearance import MUTED
 from guardian_tales.launcher.session import SessionIssue, imported_apks
 from guardian_tales.launcher.ui import HOST, Launcher
@@ -319,7 +319,7 @@ class Preview(Launcher):
             device, rows, version = result
             self.update_endpoint(bundle, device, rows)
             self.play_status.set(
-                f"{device.serial} · Android 12 · ARM64 · Guardian Tales {version} ({GLOBAL_BUILDS[version]})"
+                f"{device.serial} · Android 12 · ARM64 · Guardian Tales {version} ({BUILDS[version]})"
             )
 
         self.task("Checking the selected instance…", verify, checked)
@@ -351,7 +351,7 @@ class Preview(Launcher):
             device = ready_device(adb, serial, app=self.app, bundle=bundle, start_stopped=True)
             rows = self.verified_rows(bundle, device)
             identity = device.identity()
-            installed = game_installed(device)
+            installed = game_installed(device, version)
             update = game_update(device, version) if installed else None
             needs_apks = not installed or update is not None
             paths = ()
@@ -413,7 +413,9 @@ class Preview(Launcher):
                         self.session.stop()
                         raise SessionIssue(str(error), "Retry", log=error.log) from error
                     return f"Guardian Tales opened on {serial}."
-                return f"Guardian Tales {version} ({GLOBAL_BUILDS[version]}) verified on {name} ({serial})."
+                return (
+                    f"Guardian Tales {version} ({BUILDS[version]}) verified on {name} ({serial})."
+                )
 
             self.task("Preparing the selected Android instance…", finish)
 

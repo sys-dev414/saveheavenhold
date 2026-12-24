@@ -13,7 +13,13 @@ from contextlib import closing, nullcontext
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from guardian_tales.content.content_pack import import_pack, load_manifest, safe_name
+from guardian_tales.content.content_pack import (
+    bundle_version,
+    import_pack,
+    load_manifest,
+    safe_name,
+)
+from guardian_tales.content.versions import installed_version, is_kr, manifest_version
 from guardian_tales.runtime.service_control import active_services
 from guardian_tales.runtime.state_lock import StateLock
 
@@ -253,15 +259,32 @@ def _finish_content(destination, stage, progress):
         stage.rmdir()
 
 
-def retry_content(destination, *, progress=None):
+def selected_version(source, *, dump):
+    """Read the selected build before choosing a profile. Installation rechecks it."""
+    if dump:
+        from guardian_tales.content.dump_import import game_directory
+
+        return bundle_version(game_directory(source) / "assetbundle-version")
+    return manifest_version(json.loads(Path(source).read_text(encoding="utf-8")))
+
+
+def check_region(version, expected_kr):
+    if expected_kr is not None and is_kr(version) != expected_kr:
+        label = "KR" if is_kr(version) else "Global"
+        raise ValueError(f"These {label} files do not match the destination profile.")
+
+
+def retry_content(destination, *, progress=None, expected_kr=None):
     destination = Path(destination)
     with StateLock(destination.parent, filename=".content-import.lock"):
         if not content_pending(destination):
             raise ValueError("There is no verified installation to retry.")
+        staged = _staging(destination) / "content"
+        check_region(installed_version(staged if staged.exists() else destination), expected_kr)
         _finish_content(destination, _staging(destination), progress)
 
 
-def _install(destination, prepare, *, progress=None, save=None, replace=False):
+def _install(destination, prepare, *, progress=None, save=None, replace=False, expected_kr=None):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with StateLock(destination.parent, filename=".content-import.lock"):
@@ -296,6 +319,8 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False):
                 encoding="utf-8",
             )
             result = prepare(stage)
+            if expected_kr is not None:
+                check_region(installed_version(stage / "content"), expected_kr)
             (stage / "verified").touch()
         except Exception:
             shutil.rmtree(stage)
@@ -304,13 +329,18 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False):
         return result
 
 
-def install_content(manifest, destination, *, progress=None, save=None, replace=False):
+def install_content(
+    manifest, destination, *, progress=None, save=None, replace=False, expected_kr=None
+):
     manifest = Path(manifest)
     info = None
+    if expected_kr is not None:
+        info = load_manifest(manifest)
+        check_region(manifest_version(info), expected_kr)
     if replace:
         if save is not None:
             raise ValueError("Change game files separately from importing an account.")
-        info = load_manifest(manifest)
+        info = info or load_manifest(manifest)
         parts = (manifest.parent / safe_name(part["name"]) for part in info["parts"])
         _check_sources(Path(destination), manifest, *parts)
 
@@ -318,24 +348,30 @@ def install_content(manifest, destination, *, progress=None, save=None, replace=
         _preflight(manifest, stage, save, info)
         return import_pack(manifest, stage / "content", progress=progress)
 
-    return _install(destination, prepare, progress=progress, save=save, replace=replace)
+    return _install(
+        destination, prepare, progress=progress, save=save, replace=replace, expected_kr=expected_kr
+    )
 
 
-def install_dump(folder, apks, destination, *, progress=None, replace=False):
+def install_dump(folder, apks, destination, *, progress=None, replace=False, expected_kr=None):
     from guardian_tales.content.dump_import import game_directory, prepare_dump
     from guardian_tales.launcher.session import apk_files
 
-    if replace:
-        # A selected parent directory may contain a link to the actual game's files.
+    if replace or expected_kr is not None:
         game_files = game_directory(folder)
-        _check_sources(Path(destination), folder, game_files, *apks)
+        check_region(bundle_version(game_files / "assetbundle-version"), expected_kr)
+        if replace:
+            # Check both the selected parent and the resolved game files.
+            _check_sources(Path(destination), folder, game_files, *apks)
         folder = game_files
 
     def prepare(stage):
         with apk_files(apks) as paths:
             return prepare_dump(folder, paths, stage / "content", progress=progress)
 
-    return _install(destination, prepare, progress=progress, replace=replace)
+    return _install(
+        destination, prepare, progress=progress, replace=replace, expected_kr=expected_kr
+    )
 
 
 def import_account(archive, destination):
