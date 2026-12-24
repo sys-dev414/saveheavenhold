@@ -11,7 +11,7 @@ Run a private Guardian Tales server for one account on your computer. Play your 
 
 **Bring your own game files and save.** The supported Global Google Play builds for Europe are **3.57.0 (431)** and **3.58.0 (433)**. Match the APKs and resources to the same build. Keep your original save ZIP somewhere safe. The game, game data and player accounts are distributed separately from the launcher.
 
-**Korean Google Play 3.59.0 (435).** The launcher detects Global or KR from the selected game files. To add a second region, use **Setup → Game files → Change game files**. A region selector appears next to Setup once both regions are installed. They share launcher updates and keep separate saves. See the [Korean client guide](docs/korean-client.md) for the extra files KR needs.
+**Korean Google Play 3.59.0 (435).** The launcher detects Global or KR from the selected game files. To add a second region, use **Setup → Game files → Change game files**. A region selector appears beside the session status in the top right once both regions are installed. They share launcher updates and keep separate saves. See the [Korean client guide](docs/korean-client.md) for the extra files KR needs.
 
 [Inventory editor](#inventory-editor) · [Game modes](#game-modes) · [What works](#current-scope) · [Documentation](docs/README.md)
 

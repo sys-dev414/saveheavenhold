@@ -81,6 +81,7 @@ class Appearance:
                 s.configure(prefix + key, background=backdrop)
                 s.map(prefix + key, background=[("disabled", backdrop), ("!disabled", backdrop)])
 
+        s.configure("Stop.Feature.Control.TButton", padding=(14, 11))
         for name, fill, border in (("Card", CARD, EDGE), ("Feature", FEATURE, "#44415f")):
             element = self.surface(name, 13, (fill, border))
             s.layout(name + ".TFrame", [(element, {"sticky": "nswe"})])
@@ -116,22 +117,41 @@ class Appearance:
             foreground=MUTED,
         )
         s.map("Nav.TRadiobutton", foreground=[("selected", "#e7dfff")])
-        s.configure(
-            "Change.TMenubutton",
-            font=(FONT, 10, "bold"),
-            padding=(11, 6),
-            background="#2a2e42",
-            foreground=FG,
-            arrowcolor=FG,
+        region = self.surface(
+            "Region",
+            7,
+            (CARD, "#42465e"),
+            [
+                ("disabled", (HEADER, EDGE)),
+                ("pressed", ("#312d47", LILAC)),
+                ("focus", ("#292a40", LILAC)),
+                ("active", ("#292a40", "#716990")),
+            ],
         )
-        s.map(
-            "Change.TMenubutton",
-            background=[("disabled", "#252839"), ("active", "#383d56")],
-            foreground=[("disabled", "#9395aa")],
-        )
+        for key, surface, backdrop in (
+            ("Region.TMenubutton", region, HEADER),
+            ("Change.TMenubutton", "launcher.Control", CARD),
+        ):
+            self.label_layout(key, surface, "Menubutton")
+            s.configure(
+                key,
+                padding=(10, 6),
+                font=(FONT, 10, "bold"),
+                background=backdrop,
+                foreground=FG,
+                arrowcolor=LILAC,
+                arrowsize=5,
+                arrowpadding=(8, 0, 0, 0),
+            )
+            s.map(
+                key,
+                background=[("disabled", backdrop), ("!disabled", backdrop)],
+                foreground=[("disabled", MUTED)],
+                arrowcolor=[("disabled", MUTED)],
+            )
         s.configure(
             "Target.TMenubutton",
-            font=(FONT, 28, "bold"),
+            font=(FONT, 22, "bold"),
             padding=(0, 0),
             background=FEATURE,
             foreground=FG,
@@ -144,7 +164,8 @@ class Appearance:
         )
         s.map(
             "Target.TMenubutton",
-            background=[("active", "#343149")],
+            background=[("disabled", FEATURE), ("active", "#343149")],
+            arrowcolor=[("disabled", FEATURE)],
             foreground=[("disabled", FG)],
             focuscolor=[("focus", LILAC)],
         )
@@ -159,8 +180,10 @@ class Appearance:
         )
 
     def label_layout(self, key, surface, widget):
-        label = (widget + ".label", {"sticky": "nswe"})
-        padding = (widget + ".padding", {"sticky": "nswe", "children": [label]})
+        children = [(widget + ".label", {"sticky": "nswe"})]
+        if widget == "Menubutton":
+            children.insert(0, (widget + ".indicator", {"side": "right", "sticky": ""}))
+        padding = (widget + ".padding", {"sticky": "nswe", "children": children})
         self.style.layout(key, [(surface, {"sticky": "nswe", "children": [padding]})])
 
     def surface(self, name, radius, normal, states=()):

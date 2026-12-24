@@ -13,7 +13,7 @@ import webbrowser
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font, messagebox, ttk
 
 from guardian_tales.content.content_pack import check
 from guardian_tales.content.versions import KR_VERSION, installed_version, is_kr, package_name
@@ -434,10 +434,12 @@ class Launcher:
         )
         self.text(brand, "Guardian Tales", 17, FG, True).grid(row=0, column=1, sticky="sw")
         self.text(brand, "Local launcher", 9, MUTED).grid(row=1, column=1, sticky="nw")
-        self.status_label = ttk.Label(masthead, background=HEADER)
-        self.status_label.grid(row=0, column=2, sticky="e")
+        context = tk.Frame(masthead, bg=HEADER)
+        context.grid(row=0, column=2, sticky="e")
+        self.status_label = ttk.Label(context, background=HEADER)
+        self.status_label.pack(side="right")
         nav = tk.Frame(masthead, bg=HEADER)
-        nav.grid(row=0, column=1)
+        nav.grid(row=0, column=1, padx=16)
 
         footer = tk.Frame(root, bg=HEADER, padx=24, pady=7)
         footer.pack(side="bottom", fill="x")
@@ -480,8 +482,16 @@ class Launcher:
                 style="Nav.TRadiobutton",
                 command=lambda selected=page: self.tabs.select(selected),
             ).pack(side="left", padx=2)
-        self.region_button = ttk.Menubutton(nav, style="Target.TMenubutton")
-        menu = tk.Menu(self.region_button, tearoff=False, bg=CARD, fg=FG)
+        self.region_button = ttk.Menubutton(context, style="Region.TMenubutton", width=0)
+        menu = tk.Menu(
+            self.region_button,
+            tearoff=False,
+            font=(FONT, 10),
+            bg=CARD,
+            fg=FG,
+            activebackground="#403952",
+            activeforeground=FG,
+        )
         self.region_button.configure(menu=menu)
         for label in ("Global", "KR"):
             menu.add_command(
@@ -499,7 +509,10 @@ class Launcher:
         notice_height = self.play_status.label.winfo_reqheight() * 2
         height = max(485, root.winfo_reqheight() + notice_height)
         root.minsize(max(680, root.winfo_reqwidth()), height)
-        root.geometry(f"{max(850, root.winfo_reqwidth())}x{height}")
+        preferred = min(
+            round(850 * max(1, self.appearance.scale)), int(root.winfo_screenwidth() * 0.9)
+        )
+        root.geometry(f"{max(preferred, root.winfo_reqwidth())}x{height}")
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
         self.detect()
@@ -519,6 +532,7 @@ class Launcher:
             bar, "Open web panel", self.open_panel, style="Main", icon="panel"
         )
         self.stop_button = self.button(bar, "Stop session", self.stop, icon="stop")
+        self.stop_button.configure(style="Stop.Feature.Control.TButton")
         for primary in (self.start_button, self.open_button):
             primary.configure(width=15)
         self.destination_icon = self.icon_tile(top, "device", "Busy")
@@ -527,7 +541,11 @@ class Launcher:
         destination.pack(side="left", fill="x", expand=True)
         self.text(destination, "Session destination", 10, LILAC, True).pack(anchor="w")
         self.target = tk.StringVar(value=HOST)
-        self.selector = ttk.Menubutton(destination, style="Target.TMenubutton", text=HOST)
+        self.selector = ttk.Menubutton(destination, style="Target.TMenubutton", width=0)
+        self.target_font = font.Font(
+            root=self.root, font=self.appearance.style.lookup("Target.TMenubutton", "font")
+        )
+        self.target_inset = self.selector.winfo_reqwidth()
         self.selector.pack(anchor="w")
         self.target_menu = tk.Menu(
             self.selector,
@@ -541,23 +559,62 @@ class Launcher:
         )
         self.selector.configure(menu=self.target_menu)
         self.platform = self.text(destination, "", 10, MUTED)
+        self.platform.configure(justify="left")
         self.platform.pack(anchor="w", pady=(1, 0))
+        destination.bind("<Configure>", lambda _: self.fit_destination())
         card_area = tk.Frame(card, bg=FEATURE)
-        card_area.pack(fill="x")
+        card_area.pack(fill="x", padx=(self.destination_icon.winfo_reqwidth() + 14, 0))
         self.play_status = InlineStatus(card_area)
-        self.rule(card, (19, 12))
-        readiness = tk.Frame(card, bg=FEATURE)
-        readiness.pack(fill="x")
+        self.rule(card, (16, 12))
+        bottom = tk.Frame(card, bg=FEATURE)
+        bottom.pack(fill="x")
+        bottom.columnconfigure(0, weight=1)
+        readiness = tk.Frame(bottom, bg=FEATURE)
+        readiness.grid(row=0, column=0, sticky="w")
         self.files_ready = self.text(readiness, "", 10, MINT)
         self.files_ready.pack(side="left")
         tk.Frame(readiness, bg="#504b66", width=1, height=14).pack(side="left", padx=14)
         self.account_ready = self.text(readiness, "", 10, MINT)
         self.account_ready.pack(side="left")
-        tools = tk.Frame(session_area, bg=BG)
-        tools.pack(fill="x", pady=(12, 0))
+        tools = tk.Frame(bottom, bg=FEATURE)
+        tools.grid(row=0, column=1, sticky="e")
         self.button(tools, "Refresh MuMu", self.detect, icon="refresh").pack(side="left")
         self.apk = self.button(tools, "Install / update APKs", self.apks, icon="install")
         self.recover = self.button(tools, "Restore MuMu", self.restore, icon="restore")
+
+        def fit_tools(_):
+            # macOS can show an extra instance action. Wrap before it crowds the checks.
+            stacked = (
+                readiness.winfo_reqwidth() + tools.winfo_reqwidth() + 16 > bottom.winfo_width()
+            )
+            if stacked != (tools.grid_info()["row"] == 1):
+                if stacked:
+                    tools.grid_configure(row=1, column=0, sticky="w", pady=(10, 0))
+                else:
+                    tools.grid_configure(row=0, column=1, sticky="e", pady=0)
+
+        bottom.bind("<Configure>", fit_tools)
+        readiness.bind("<Configure>", fit_tools)
+        tools.bind("<Configure>", fit_tools)
+
+    def fit_destination(self):
+        target = self.selection()
+        name = target[1] if target else HOST
+        width = self.selector.master.winfo_width()
+        if width > 1:
+            self.platform.configure(wraplength=width)
+            available = width - self.target_inset
+            if self.target_font.measure(name) > available:
+                # Shorten the display only. The menu and the saved target keep the full name.
+                left, right = 0, len(name)
+                while left < right:
+                    mid = (left + right + 1) // 2
+                    if self.target_font.measure(name[:mid] + "…") <= available:
+                        left = mid
+                    else:
+                        right = mid - 1
+                name = name[:left].rstrip() + "…"
+        self.selector.configure(text=name)
 
     def build_setup(self):
         top = tk.Frame(self.setup_page, bg=BG)
@@ -735,7 +792,7 @@ class Launcher:
             self.region_button.configure(
                 text=self.region, state="disabled" if self.busy or running else "normal"
             )
-            self.region_button.pack(side="left", padx=(10, 0))
+            self.region_button.pack(side="left", padx=(0, 12))
         else:
             self.region_button.pack_forget()
         if running and saved:
@@ -767,7 +824,7 @@ class Launcher:
             )
         )
         target = self.selection()
-        self.selector.configure(text=target[1] if target else HOST)
+        self.fit_destination()
         self.destination_icon.configure(
             image=self.appearance.icons["device" if target else "server", "light"]
         )

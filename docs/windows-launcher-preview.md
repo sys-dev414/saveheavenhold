@@ -1,6 +1,6 @@
 # Windows launcher
 
-The launcher reads the version from the game folder or prepared manifest and selects Global or [Korean 3.59.0](korean-client.md) automatically. **Change game files** updates the detected region or installs it alongside the existing one. Global 3.57 and 3.58 use the same profile. The selector next to Setup appears only when both Global and KR game files are installed. Stop the session and finish any Android recovery before switching. Use **Open data folder** to check the active profile before exporting a save. The same Update button covers both regions.
+The launcher reads the version from the game folder or prepared manifest and selects Global or [Korean 3.59.0](korean-client.md) automatically. **Change game files** updates the detected region or installs it alongside the existing one. Global 3.57 and 3.58 use the same profile. The selector beside the session status in the top right appears only when both Global and KR game files are installed. Stop the session and finish any Android recovery before switching. Use **Open data folder** to check the active profile before exporting a save. The same Update button covers both regions.
 
 Extract the complete Windows x64 ZIP into a writable folder and double-click **Launcher.exe**. Python, OpenSSL and the dashboard readers are included. Keep the emulator installation and your downloaded game files separate. The launcher stores your profile in **Player data**, next to **Application**.
 

@@ -317,6 +317,27 @@ class LauncherViewTests(unittest.TestCase):
             )
             start.assert_not_called()
 
+    def test_compact_region_and_long_destination_keep_the_selected_instance(self):
+        ui, target = self.apk_update_launcher()
+        name = "A dedicated emulator with a long name " * 3
+        ui.choices[ui.target.get()] = (target[0], name)
+        with patch.object(ui, "installed", return_value=True):
+            ui.root.attributes("-alpha", 0)
+            ui.root.deiconify()
+            ui.render()
+            ui.root.update_idletasks()
+            self.assertEqual(ui.region_button["text"], "Global")
+            self.assertLess(ui.region_button.winfo_height(), ui.selector.winfo_height())
+            self.assertLess(ui.region_button.winfo_rootx(), ui.status_label.winfo_rootx())
+            self.assertTrue(ui.selector["text"].endswith("…"))
+            self.assertEqual(ui.selection(), (target[0], name))
+            ui.session.workers["game"] = object()
+            ui.render()
+            self.assertTrue(ui.region_button.instate(["disabled"]))
+            ui.session.workers.clear()
+            ui.render()
+            self.assertFalse(ui.region_button.instate(["disabled"]))
+
     def test_auto_region_only_shows_switcher_for_two_verified_installs(self):
         from guardian_tales.content.versions import client_identity
 

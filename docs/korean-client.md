@@ -8,7 +8,7 @@ The shared launcher supports **Guardian Tales KR 3.59.0 (435)** alongside Global
 2. Use **Open data folder** to check the active profile. On a Global installation, KR gets a separate `regions/KR` folder. An existing standalone KR installation with a recognized content manifest keeps its original location and uses `regions/Global` for Global. Switching profiles leaves saves and installed files in place.
 3. Check that Setup shows **KR 3.59.0**. Choose **Local account → Select save ZIP** to import a local server export with `server.sqlite3` and `server.sqlite3.sha256` at its root. You can import the same ZIP in each profile. Progress is independent after import.
 4. Choose **Server only** for the dashboard. For Android, use a dedicated offline instance with the KR package. On Windows, use a non-main MuMu Player 12 instance running Android 12. Refresh the instance list, select the instance and click **Play**. Choose Guest if prompted. Keep online play on a separate instance.
-5. Once both regions are installed, use the selector next to Setup to switch between them with the session stopped. The launcher remembers the selection. With only one region installed it opens that profile automatically and hides the selector. See the [Windows guide](windows-launcher-preview.md) for shared setup and troubleshooting.
+5. Once both regions are installed, use the selector beside the session status in the top right to switch between them with the session stopped. The launcher remembers the selection. With only one region installed it opens that profile automatically and hides the selector. See the [Windows guide](windows-launcher-preview.md) for shared setup and troubleshooting.
 
 ## Rebuild the content from local files
 
