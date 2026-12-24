@@ -19,6 +19,50 @@ flowchart LR
     H[Local health client] -->|HTTP 17657| G
 ```
 
+## Launcher and dashboard startup
+
+The Windows and macOS launchers start the backend and resource server.
+The backend starts its own dashboard. Developers can also start the standalone
+dashboard with `inventory-panel`. The two dashboards serve both game modes and
+inventory pages. They use different home pages and initialize inventory at
+different times. The diagram shows the default ports.
+
+```mermaid
+flowchart TD
+    L[Windows or macOS launcher] --> G[Game and platform backend]
+    L --> R[Resource server]
+    G --> W[WebPanel on 17658]
+    CLI[inventory-panel command] --> I[InventoryServer on 17661]
+    W -->|First inventory request| P[InventoryProvider per server]
+    I -->|Before opening the browser| P
+    P --> E[Catalog and editors]
+    E --> A[Inventory routes]
+    A -->|Preview| M[(In-memory copy)]
+    A -->|Save edits with exclusive access| D[(Working SQLite save)]
+```
+
+[InventoryProvider](../guardian_tales/inventory_panel/startup.py) serializes
+initialization. Concurrent first requests share one application. If a step
+raises, a later request can retry it. Successful reader setup is retained
+even if loading the catalog fails. Closing an unused preview does not load
+the inventory.
+
+[Shared HTTP code](../guardian_tales/panel_common/http.py) binds to loopback,
+serves registered pages and assets, and checks the origin and media type of
+edit requests. The game mode and inventory handlers choose routes, request
+size limits and validation rules. The equipment preview works on a separate
+SQLite copy in memory. Closing the dashboard discards that copy.
+
+## Preparing gameplay catalogs
+
+During content import, [dump_import](../guardian_tales/content/dump_import.py)
+reads the selected build's tables and passes them and the client version to
+[build_catalogs](../guardian_tales/content/dump_catalogs.py). That function
+orders the domain helpers and supplies a single JSON writer. For example,
+training computes the experience thresholds that hero knowledge reuses.
+The writer adds client identity only to catalogs that request it. These files
+are separate from the runtime cache described below.
+
 ## Static data after a restart
 
 When the game checks for updated data, the backend evaluates the current calendar,
