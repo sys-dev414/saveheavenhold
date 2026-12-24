@@ -23,7 +23,7 @@ MISC_FIELDS = {
 CONDITIONS = (
     frozenset(RECORD_FIELDS)
     | frozenset(MISC_FIELDS)
-    | {"CollectHero", "CollectGold", "UseStamina", "TowerInfinityClear"}
+    | {"CollectHero", "CollectGold", "UseStamina", "TowerInfinityClear", "Evolve6Equips"}
 )
 
 
@@ -40,6 +40,12 @@ def progress_value(profile, condition):
         if misc is not None and not isinstance(misc, dict):
             raise ValueError("Invalid saved miscellaneous challenge counters")
         value = (misc or {}).get(MISC_FIELDS[condition], 0)
+    elif condition == "Evolve6Equips":
+        counts = record.get("EvolveWeaponCount", {})
+        if not isinstance(counts, dict):
+            raise ValueError("Invalid saved equipment evolution counters")
+        # Weapon evolution records the zero-based destination rarity, as in Myth Compass.
+        value = counts.get("5", 0)
     elif condition == "CollectHero":
         characters = user.get("Characters")
         if not isinstance(characters, list):

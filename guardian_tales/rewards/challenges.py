@@ -2,11 +2,17 @@
 """Contiguous catalog challenge steps with atomic batch and per-request receipts."""
 
 import json
+from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import is_imported
+from guardian_tales.content.dump_catalogs import challenge_groups
+from guardian_tales.content.static_tables import source_tables
 from guardian_tales.inventory.items import inventory_item
 
 from .challenge_progress import CONDITIONS, MAX_LONG, integer, progress_value
+
+# Older installed catalogs omitted these groups. Do not replace existing definitions.
+SUPPLEMENTAL_GROUPS = {"223": "LobbyComplaintClear", "225": "Evolve6Equips"}
 
 
 def create_tables(db):
@@ -16,7 +22,18 @@ def create_tables(db):
     )
 
 
-def load_challenge_catalog(references, imported=False):
+@lru_cache(maxsize=2)
+def stock_challenge_groups(path, modified, size):
+    tables = source_tables(path.read_bytes())
+    try:
+        missions = json.loads(tables["missions"][1])
+        items = {r["Id"]: r for r in json.loads(tables["items"][1])}
+        return challenge_groups(missions, items, only=SUPPLEMENTAL_GROUPS)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("Invalid stock challenge data") from exc
+
+
+def load_challenge_catalog(references, imported=False, requested=()):
     name = (
         "imported_challenge_mission_catalog.json" if imported else "challenge_mission_catalog.json"
     )
@@ -30,6 +47,15 @@ def load_challenge_catalog(references, imported=False):
     groups = value.get("groups") if isinstance(value, dict) else None
     if not isinstance(groups, dict) or not 1 <= len(groups) <= 512:
         raise ValueError("Invalid challenge mission catalog")
+    if imported:
+        missing = set(map(str, requested)).intersection(SUPPLEMENTAL_GROUPS) - groups.keys()
+        path = references.directory / "static_data_get.bin"
+        if missing and path.is_file():
+            stat = path.stat()
+            stock = stock_challenge_groups(path, stat.st_mtime_ns, stat.st_size)
+            groups = {**groups, **{key: stock[key] for key in missing if key in stock}}
+            if len(groups) > 512:
+                raise ValueError("Challenge catalog has too many groups")
     total = 0
     for key, group in groups.items():
         if (
@@ -168,7 +194,7 @@ def claim_challenges(account, request, operation_id, all_steps):
             raise ValueError("Challenge request identity was already used for another batch")
         return response(account.profile(), json.loads(receipt[1]))
     imported = is_imported(account.db)
-    catalog = load_challenge_catalog(account.references, imported)
+    catalog = load_challenge_catalog(account.references, imported, ids)
     if any(str(g) not in catalog for g in ids):
         raise ValueError("Only configured challenge groups can be claimed")
     profile = account.profile()

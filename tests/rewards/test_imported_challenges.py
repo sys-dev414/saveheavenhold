@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 
 from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.content.dump_catalogs import _settlement_missions
+from guardian_tales.content.static_tables import compress, digest
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.rewards.challenge_progress import progress_value
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -124,6 +126,77 @@ class ImportedChallengeTests(unittest.TestCase):
             ).fetchall(),
             [(206, 2), (209, 2)],
         )
+
+    def test_existing_install_recovers_six_star_challenge_and_preserves_imported_steps(self):
+        tables = {
+            "items": [{"Id": 70003, "Type": "goods"}],
+            "missions": {
+                "ChallengeMissionGroup": [
+                    {"Id": 225, "Type": "Evolve6Equips", "Enabled": True},
+                    {"Id": 223, "Type": "LobbyComplaintClear ", "Enabled": True},
+                ],
+                "ChallengeMissionDetail": [
+                    {
+                        "GroupId": group,
+                        "Step": step,
+                        "Value": value,
+                        "Rewards": [{"ItemId": 70003, "Amount": 50}],
+                    }
+                    for group in (223, 225)
+                    for step, value in enumerate([1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50], 1)
+                ],
+            },
+        }
+        source = []
+        for key, table in tables.items():
+            raw = json.dumps(table)
+            source.extend([key, raw, "1", digest(raw.encode())])
+        (self.root / "static_data_get.bin").write_bytes(
+            compress(("\n".join(source) + "\n").encode())
+        )
+        original = self.path.read_bytes()
+        self.profile["UserRecord"]["EvolveWeaponCount"] = {"4": 999, "5": 45}
+        self.profile["UserRecord"]["Misc"] = {"ComplaintClear": 1}
+        self.profile["UserMission"]["ChallengeClaimed"]["225"] = 9
+        self.save()
+        result = self.claim((225, 209, 225))
+        self.assertEqual(result["UserMission"]["ChallengeClaimed"]["225"], 10)
+        self.assertEqual([r["Amount"] for r in result["AddedItems"]], [50, 5])
+        self.assertEqual(self.claim((225, 209, 225)), result)
+        self.assertEqual(self.claim((225,), key="again")["AddedItems"], [])
+        self.assertEqual(
+            self.claim((223,), key="complaint")["UserMission"]["ChallengeClaimed"]["223"], 1
+        )
+        self.assertEqual(self.path.read_bytes(), original)
+        built = {}
+        _settlement_missions(tables, lambda name, data, *args: built.update({name: data}))
+        groups = built["imported_challenge_mission"]["groups"]
+        self.assertEqual(groups["223"]["condition"], "LobbyComplaintClear")
+        self.assertEqual(groups["225"]["condition"], "Evolve6Equips")
+        (self.root / "static_data_get.bin").unlink()
+        self.profile = self.account.profile()
+        self.profile["UserRecord"]["EvolveWeaponCount"]["5"] = 50
+        self.save()
+        self.catalog["groups"].update(groups)
+        self.write_catalog()
+        final = self.claim((225,), key="last")
+        self.assertEqual(final["UserMission"]["ChallengeClaimed"]["225"], 11)
+        self.assertEqual([r["Amount"] for r in final["AddedItems"]], [50])
+
+    def test_six_star_challenge_validates_counter_and_batches_every_earned_step(self):
+        self.catalog["groups"]["225"] = {
+            "condition": "Evolve6Equips",
+            "steps": [self.step(i, 70003, 50) for i in (1, 5, 10)],
+        }
+        self.write_catalog()
+        for counts in ([], {"5": True}, {"5": -1}, {"4": 100}):
+            self.profile["UserRecord"]["EvolveWeaponCount"] = counts
+            self.save()
+            self.reject_unchanged(lambda: self.claim((209, 225)))
+        self.profile["UserRecord"]["EvolveWeaponCount"] = {"5": 10}
+        self.save()
+        self.assertEqual(len(self.claim((225,), all_steps=False)["AddedItems"]), 1)
+        self.assertEqual(len(self.claim((225,), key="rest")["AddedItems"]), 2)
 
     def test_new_counter_growth_earns_new_steps_but_stale_receipt_returns_current_state(self):
         first = self.claim()

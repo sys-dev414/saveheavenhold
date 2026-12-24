@@ -2205,6 +2205,7 @@ The progress evaluators read saved state as follows:
 | `Attendance`, `EvolveCharacters` | `UserRecord.LoginDayCount`, `EvolveCharacterCount` |
 | `LimitBreak`, `CraftMerch` | `UserRecord.LimitBreakCharacterCount`, `CraftMerchCount` |
 | `BlessCharacters`, `EngraveWeapons`, `MythCharacters` | Matching `UserRecord.Misc` character/weapon counters |
+| `Evolve6Equips` | `UserRecord.EvolveWeaponCount["5"]`, the saved count of evolutions to six stars |
 | `DecomposeJewel`, `LobbyComplaintClear` | `UserRecord.Misc.DecomposeJewelCount`, `ComplaintClear` |
 | `CollectHero` | Saved owned-character row count |
 | `TowerInfinityClear` | `UserProgress.TowerInfinity.Floor` |
@@ -2213,12 +2214,21 @@ The progress evaluators read saved state as follows:
 
 Matching `MissionHelper.GetMissionProgressCount` branches establish these rules;
 in particular, `LimitBreak` counts character breaks, not weapon breaks. The
-prepared 3.57.0 KakaoGlobal catalog has 13 available groups and 1,190 contiguous
-steps. Version/date gates must be resolved before preparing the file; two other
-verified evaluator types have no available steps in this regional catalog.
+original prepared 3.57.0 KakaoGlobal catalog had 13 groups and 1,190 contiguous
+steps. Version/date gates must be resolved before preparing the file.
 Other native condition types still require verified evaluators. A saved counter
 only advances when a corresponding local gameplay handler maintains it; these
 claims do not invent battle results or new activity counts.
+
+For imported profiles, the launcher also supports six-star equipment evolution
+(225) and trims the trailing space in `LobbyComplaintClear` (223). Older packs
+can supply these missing groups from their installed `missions` and `items`
+tables without another import. Existing catalog entries take precedence. The
+Global 3.58.0 and KR 3.59.0 tables both contain 11 equipment evolution steps.
+The counter tracks lifetime evolutions, independently of current inventory.
+In-memory backend checks with both catalogs exercised all 11 thresholds and
+repeat claims. An imported baseline at step 9 with 45 evolutions earned just
+step 10. These checks did not exercise the Android UI.
 
 On a group's first local claim, its current imported `ChallengeClaimed` step is
 saved in `imported_challenge_baselines`. Those old official steps receive no
