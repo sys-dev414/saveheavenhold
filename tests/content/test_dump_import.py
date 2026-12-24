@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guardian_tales.content import dump_codec, dump_maps
+from guardian_tales.content.assets import ResourceLibrary
 from guardian_tales.content.content_pack import check
 from guardian_tales.content.dump_catalogs import build_catalogs
 from guardian_tales.content.dump_import import game_directory, inspect_apks
@@ -230,6 +231,8 @@ class DumpInstallationTests(unittest.TestCase):
                 "static_data/strings-bin-enUS",
             ):
                 put(files, name, b"opaque")
+            title = "Title/touch_to_start_frFR.png"
+            put(files, title, b"localized title")
             for folder in (files, offline):
                 put(folder, "assetbundle-version", b"fixture\n3.59.0")
             for name in ("strings-bin-enUS", "monsters-bin"):
@@ -280,7 +283,12 @@ class DumpInstallationTests(unittest.TestCase):
             self.assertEqual(
                 ReferenceData(content / "reference").client, client_identity(KR_VERSION)
             )
-            self.assertTrue((content / "resources/files" / initial_zip(KR_VERSION)).is_file())
+            resources = content / "resources/files"
+            with zipfile.ZipFile(resources / initial_zip(KR_VERSION)) as archive:
+                self.assertEqual(archive.read(title), b"localized title")
+            library = ResourceLibrary([resources])
+            path, _ = library.lookup("/live/kr/03476/master-kr-v3.59.0/" + title)
+            self.assertEqual(path.read_bytes(), b"localized title")
             for locale in ("koKR", "frFR"):
                 localized = content / "resources/files/static_data" / ("strings-bin-" + locale)
                 self.assertEqual(localized.read_bytes(), locale[:2].encode())

@@ -40,6 +40,10 @@ The importer uses the locally saved public startup response. No online account o
 
 After gameplay overrides, the server restores the blank separators and the terminal empty record observed in the 3.59.0 Korean response. Regional overrides leave the other service's calendar intact.
 
+### Download failed at 0/0 MB
+
+If the CDN log shows repeated HTTP 404 responses for `Title/touch_to_start_*.png`, check the original dump's `files/Title/` directory. The KR client can request these localized images individually after the initial download. Imports now include title resources from the device and the base APK in both the initial archive and the CDN catalog. For an older installation missing those images, stop the session and reimport the complete game files with the updated launcher. Keep the existing local account.
+
 ## Compatibility and checks
 
 | Setting | Korean profile |
@@ -54,7 +58,9 @@ After gameplay overrides, the server restores the blank separators and the termi
 
 **Windows package.** The packaged runtime served the Korean resource index and initial archive, French and Korean text resources, server information, all 130 startup records and the web dashboard. In a separate temporary profile the launcher save importer accepted a synthetic local export. The backend returned its account, collection and lobby responses. No existing player account was used. The prepared profile opened Setup with the save picker enabled.
 
-**Android verification remains open.** No new game session was launched in MuMu during this preparation. A session with a real save, the initial resource download on a fresh instance, entering the lobby, and completing a Korean raid still require in-game confirmation. The original project's European playthroughs cover earlier builds. The supported ZIP format and the original 3.57-only JSON snapshot importer are separate. Online purchases and official matchmaking are outside the local server. Uncached optional content may be unavailable.
+**KR 3.59.0 download retry.** The installed profile received nine missing localized title images without replacing the initial Android archive. The packaged launcher verified all 14,480 resource entries and 41 reference files. After a CDN reload, all nine HTTP responses matched the device files byte for byte. The MuMu retry then fetched all nine images successfully and continued to guild and raid resources. Automated tests cover the initial archive and a fresh CDN catalog on a new import.
+
+**Android verification remains open.** The initial download on a fresh instance with the updated importer, entering the lobby, and completing a Korean raid still require in-game confirmation. The original project's European playthroughs cover earlier builds. The supported ZIP format and the original 3.57-only JSON snapshot importer are separate. Online purchases and official matchmaking are outside the local server. Uncached optional content may be unavailable.
 
 ## Windows build
 

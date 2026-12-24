@@ -73,6 +73,7 @@ RESOURCE_PREFIXES = (
     "Assets/",
     "GameScript/",
     "Tilemaps/",
+    "Title/",
     "events/",
     "media/",
     "static_data/",
