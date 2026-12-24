@@ -1,4 +1,8 @@
-# Guardian Tales Local Server
+# Guardian Tales Local Server · Korean client fork
+
+**For Korea 3.59.0 (435), start with [the Korean client guide](docs/korean-client.md).** Use the executable built from this fork. If Setup already shows the verified KR content, choose **Select save ZIP** and skip game import. Use a separate Android 12 instance for offline play.
+
+The upstream releases and their in-game verification below cover the European builds. This fork keeps those profiles and selects the Korean distribution from matching content.
 
 Run a private Guardian Tales server for one account on your computer. Play your save in the Android client or open the web dashboard without an emulator. Build teams, customize equipment, set up practice opponents and adjust the difficulty of individual stages.
 
@@ -9,7 +13,7 @@ Run a private Guardian Tales server for one account on your computer. Play your 
 | [Run from source](#set-up-an-imported-account) | Python 3.11+, Git and OpenSSL |
 | [Dashboard only](docs/dashboard.md) | Choose **Server only → Start local session → Open web panel** in the launcher. No emulator required. |
 
-**Bring your own game files and save.** The supported Global Google Play builds for Europe are **3.57.0 (431)** and **3.58.0 (433)**. Match the APKs and resources to the same build. Keep your original save ZIP somewhere safe. The game, game data and player accounts are distributed separately from the launcher.
+**Bring your own game files and save.** The supported Global Google Play builds for Europe are **3.57.0 (431)** and **3.58.0 (433)**. The Korean Google Play profile targets **3.59.0 (435)**. Match the APKs and resources to the same build. Keep your original save ZIP somewhere safe. The game, game data and player accounts are distributed separately from the launcher.
 
 [Inventory editor](#inventory-editor) · [Game modes](#game-modes) · [What works](#current-scope) · [Documentation](docs/README.md)
 

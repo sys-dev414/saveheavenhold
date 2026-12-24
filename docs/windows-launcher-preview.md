@@ -1,5 +1,18 @@
 # Windows launcher
 
+## Korean client 3.59.0 (435)
+
+Use the Windows launcher built from this fork in its own directory. Keep its **Player data** folder separate from any Global installation. Running from source uses `%LOCALAPPDATA%/Guardian Tales KR Launcher Preview`. Set `GTKR_PROFILE` to an absolute directory to select an independent profile explicitly.
+
+1. Open **Launcher.exe**. If the profile already has verified KR files, keep them. The Play page displays **KR 3.59.0 verified**. A new profile needs matching KR resources and the Google Play package `com.kakaogames.gdtskr`, including `base.apk` and `split_config.arm64_v8a.apk`. See the [Korean client guide](korean-client.md) for preparation and limitations.
+2. In **Setup → Local account → Select save ZIP**, select a local server save export. Keep the original ZIP as a backup. Device preferences and online sign-in data cannot substitute for an exported local account.
+3. For the dashboard, choose **Server only**. For Android, start a separate, non-main MuMu Player 12 instance running Android 12. Leave the online installation on its own instance. Click **Refresh MuMu**, choose the offline instance and press **Play**. Check the region and instance name in the confirmation.
+4. The launcher checks the package and build before opening Android. It can install the retained KR APKs if the game is absent. A Global install is never offered as an in-place upgrade to KR. Choose **Stop** to end a session or **Restore MuMu** to recover an interrupted one.
+
+The KR launcher uses its own certificate directory in `Player data/local/client-tls-kr`. An interrupted session records its client version, so recovery targets the same package even after a launcher restart. The KR fork leaves upstream Windows updates disabled to preserve regional support. Keep the KR profile when replacing this launcher with a newer build from this fork.
+
+## Global setup and shared controls
+
 Extract the complete Windows x64 ZIP into a writable folder and double-click **Launcher.exe**. Python, OpenSSL and the dashboard readers are included. Keep the emulator installation and your downloaded game files separate. The launcher stores your profile in **Player data**, next to **Application**.
 
 **First use with your own files.** In **Setup → Game files → Select game folder**, choose your raw device dump. Then select **base.apk and all its matching splits together**, or one complete `.apks` archive. The launcher recognizes `game/com.kakaogames.gdts/files`, `Android/data/com.kakaogames.gdts/files`, and the `files` directory itself. Use the ARM64 Google Play files for **Global 3.57.0 (431)** or **Global 3.58.0 (433)**. The base APK, splits and resource version must all match.
@@ -22,11 +35,11 @@ Before extraction, the launcher checks the ZIP parts, available disk space and W
 
 **Try the dashboard.** Select **Server only**, start the local session, then open the web panel. This profile uses separate host ports and can run alongside the regular installation. Close the launcher or choose **Stop session** to stop its services. Each service writes its log under **Player data/logs**.
 
-In **Setup**, the **Game files** row shows the current phase, resource count and any installation retry. When the importer checks the save, progress moves to **Local account**. In **Play**, click the large destination name to switch instances. The primary button changes from **Play** to **Open web panel** once the session is running. Session messages appear below the destination. The footer shows the installed version, update check and data folder.
+In **Setup**, the **Game files** row shows the current phase, resource count and any installation retry. When the importer checks the save, progress moves to **Local account**. In **Play**, click the large destination name to switch instances. The primary button changes from **Play** to **Open web panel** once the session is running. Session messages appear below the destination. The footer identifies the local fork and provides **Open data folder**.
 
 Use the **Play** and **Setup** controls in the header to switch views. The highlighted control marks the current view. Keyboard users can move focus with **Tab** and activate a focused button with **Space**.
 
-**Play on Windows.** Start a dedicated non-main MuMu Player 12 Android 12 instance and leave it at the Android home screen. Select it from the list. To install or update the game separately, choose **Install / update APKs**. If the profile has no retained APKs, select the matching European Google Play `.apks` archive or select the base APK and all its splits together. Choose **Play** to start the local services and open Guardian Tales on that instance. The game session needs the usual game ports free. The [MuMu bridge](mumu-client.md) temporarily configures the selected instance and restores it on stop.
+**Play on Windows.** Start a dedicated non-main MuMu Player 12 Android 12 instance and leave it at the Android home screen. Select it from the list. To install or update the game separately, choose **Install / update APKs**. If the profile has no retained APKs, select the matching regional Google Play `.apks` archive or select the base APK and all its splits together. Choose **Play** to start the local services and open Guardian Tales on that instance. The game session needs the usual game ports free. The [MuMu bridge](mumu-client.md) temporarily configures the selected instance and restores it on stop.
 
 On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main/mumu-cli.exe` under both `%ProgramFiles%/Netease/MuMuPlayerGlobal-12.0` and `%ProgramFiles%/Netease/MuMuPlayer`, in that order. A working path saved through **Setup → Locate MuMu** takes priority.
 
@@ -36,9 +49,13 @@ On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main
 
 **Back up your progress.** Stop the session, open **Setup → Local account → Export save ZIP** and choose a location outside the launcher folder. The ZIP contains the current account database and its checksum. The launcher checks the backup by restoring it in a temporary folder before reporting success. You can keep the ZIP on another drive or upload it to your own Drive. To restore it, open **Setup → Select save ZIP** in a fresh launcher profile. Import the game content separately. **Choose Drive folder** also recognizes the default `guardian-tales-save-import-…zip` filename.
 
+## Upstream Global launcher updates
+
+These instructions apply only to the upstream Global launcher. Keep the Korean fork and its **Player data** separate.
+
 **Update the portable launcher.** Close the game, stop your session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Choose **Check for updates** at the bottom of the window to compare the installed and available versions, build numbers and download size. Read **What's new**, then choose **Later** to cancel or **Update & restart** to download. Older launchers still show their original confirmation prompt until updated. The launcher checks the published size and SHA-256 from GitHub, tests the new runtime and restarts into it. Continue to open the original **Launcher.exe**. The account, resources, certificates and selected instance stay in the same **Player data** folder. An interrupted download can be retried from the same button.
 
-## Updating an older installation
+### Updating an older installation
 
 If your launcher predates the repository rename (build 14 or earlier), download the [Windows x64 ZIP from Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) once and extract it to a new folder. Stop your session and close the old launcher. Copy its **Player data** folder next to the new **Launcher.exe**, then open it. Your account, resources and emulator selection will be there. From build 15 onward, **Check for updates** uses the permanent GitHub repository ID.
 
@@ -47,6 +64,10 @@ The same manual update steps also work if an older launcher reports `CERTIFICATE
 **Launcher icon on older installations.** Checking for updates also updates the window icon. If the original **Launcher.exe** still shows the old icon in File Explorer, close the launcher and copy just **Launcher.exe** from the new ZIP over the original file.
 
 ## Verification
+
+**Korean Google Play 3.59.0 (435).** Automated Windows UI tests cover profile readiness, KR selection, canceling an APK installation and declining the Play prompt before starting a session. Simulated Android responses cover package checks, split APK installation, wrong-region rejection, activity selection and restoring the previous session. Tests also check the regional resource path and service names. These checks do not establish that the KR APK reaches the lobby or plays a stage in MuMu.
+
+### Earlier Global checks
 
 On December 8, 2026, a Global 3.58.0 (433) device dump and its base and ARM64 split APKs completed a host-side import. The launcher verified 14,499 resources and 41 reference files and built 1,604 story-map catalogs. This dump lacked 337 optional downloads. The player reached the game on 3.58. Host checks verified the local summon menu and both ShigotoNeko collaboration movies. Display of the updated banners in MuMu still needs an in-game check.
 
@@ -68,6 +89,6 @@ In the build environment install the project's `panel-art`, `static-data`, `lobb
 
 To publish a Windows update, open the [Windows launcher workflow](https://github.com/yagoaresarmesto/saveheavenhold/actions/workflows/windows-launcher.yml), select **Run workflow**, choose **main** and enter a new version such as `1.4` or `1.3.1`. The workflow packages the launcher and backend at that commit, checks the Windows runtime and publishes the ZIP to [Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases). This also delivers changes confined to the backend or web panel. Ordinary pushes run the project tests. Pull requests affecting the launcher or its packaging also build a test ZIP.
 
-When running the workflow, use the optional **What's new** field for player-facing changes. Separate entries with `|`, for example `New profile portraits | Fixed equipment previews`. The launcher reads the GitHub release text above `## Installation`. You can edit that text after publication. If it is empty, the preview indicates that no notes were supplied.
+When running the upstream Global release workflow, use the optional **What's new** field for player-facing changes. Separate entries with `|`, for example `New profile portraits | Fixed equipment previews`. The launcher reads the GitHub release text above `## Installation`. You can edit that text after publication. If it is empty, the preview indicates that no notes were supplied.
 
 For a correction that keeps the current public version, enter that exact version and select **Publish a new build of the same public version**. The higher internal build number lets existing installations receive the correction through **Check for updates**.
