@@ -138,12 +138,7 @@ class KoreanSnapshot:
         if not strings.startswith(b"k1ng"):
             raise ValueError("Expected the English KR cache.")
         (reference / "strings-bin-enUS").write_bytes(strings)
-        try:
-            from lz4.block import compress as pack
-        except ImportError:
-            packed = compress(canonical)
-        else:
-            packed = pack(canonical, store_size=False) + len(canonical).to_bytes(4, "little")
+        packed = compress(canonical)
         if decode(packed) != canonical:
             raise ValueError("Korean startup table round trip failed.")
         (reference / "static_data_get.bin").write_bytes(packed)

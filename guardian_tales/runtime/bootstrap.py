@@ -50,6 +50,7 @@ from guardian_tales.campaigns.campaign_complete import campaign_test_enabled
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.content.regions import KST
 from guardian_tales.content.static_cache import selected_static_seed
+from guardian_tales.content.static_tables import korean_wire_body
 from guardian_tales.content.versions import app_id, is_kr
 from guardian_tales.core.limits import INT_MAX
 from guardian_tales.heroes import (
@@ -1068,6 +1069,8 @@ class BootstrapSession:
             seed = experimental_static.bootstrap_seed(
                 self.store.account, self.store.references, filename, body, calendar_seed
             )
+            if route == "/static-data/get" and is_kr(self.store.references.client["version"]):
+                seed = korean_wire_body(seed)
         except ValueError as exc:
             raise PacketError(str(exc)) from exc
         return Packet(packet_type=1, body_type=kind, sequence_id=request["sequence_id"], body=seed)

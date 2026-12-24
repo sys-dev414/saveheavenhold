@@ -17,7 +17,7 @@ from guardian_tales.content.dump_catalogs import build_catalogs
 from guardian_tales.content.dump_import import game_directory, inspect_apks
 from guardian_tales.content.kr_dump import REQUIRED
 from guardian_tales.content.reference import ReferenceData
-from guardian_tales.content.static_tables import compress, digest
+from guardian_tales.content.static_tables import MAX_PACKET, compress, digest, korean_wire_body
 from guardian_tales.content.versions import (
     KR_VERSION,
     client_identity,
@@ -194,6 +194,14 @@ class DumpCodecTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("cryptography"), "Install the dump-import extra")
 class DumpInstallationTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("lz4"), "Install the static-data extra")
+    def test_large_startup_tables_keep_the_native_block_length_and_data(self):
+        raw = b"item\n[]\n1\n" * (MAX_PACKET // 10 + 1)
+        self.assertGreater(len(raw), MAX_PACKET)
+        body = compress(raw)
+        self.assertEqual(struct.unpack("<I", body[-4:])[0], len(raw))
+        self.assertEqual(decode(body), raw)
+
     def test_korean_dump_import_uses_checked_public_tables_and_matching_maps(self):
         import base64
 
@@ -244,7 +252,8 @@ class DumpInstallationTests(unittest.TestCase):
                 raw = b"k1ngdata" if name.endswith("-bin") else b"[]"
                 content = base64.b64encode(raw) if name.endswith("-bin") else raw
                 rows.append(b"\n".join((name.encode(), content, b"1", digest(raw).encode())))
-            body = compress(b"\n\n".join(rows) + b"\n\n")
+            original = b"\n\n".join(rows) + b"\n\n\n\n"
+            body = compress(original)
             put(offline, "static_data_get.bin", body)
             meta = {
                 "version": KR_VERSION,
@@ -278,6 +287,8 @@ class DumpInstallationTests(unittest.TestCase):
             self.assertEqual(check(content)["result"], "PASS")
             _, parsed = records(decode((content / "reference/static_data_get.bin").read_bytes()))
             self.assertEqual(set(parsed), REQUIRED)
+            installed = (content / "reference/static_data_get.bin").read_bytes()
+            self.assertEqual(decode(korean_wire_body(installed)), original)
             put(offline, "static_data_get.bin", body + b"changed")
             with self.assertRaisesRegex(ValueError, "differs from its capture"):
                 install_dump(directory, apks, content, replace=True)

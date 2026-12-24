@@ -38,6 +38,8 @@ KR/
 
 The importer uses the locally saved public startup response. No online account or live API request is used by the importer. It checks the response digest, validates the individual table checksums and compares each binary table against the device cache. It converts blank record separators to the internal format used by the server's content readers. The game receives the original Android resource files, including its index, plus locally assembled download archives. The version and Android package must match across all splits. Optional story interaction records are included only when the corresponding installed tilemap matches its saved hash. Without those catalogs, some story interactions will be unavailable.
 
+After gameplay overrides, the server restores the blank separators and the terminal empty record observed in the 3.59.0 Korean response. Regional overrides leave the other service's calendar intact.
+
 ## Compatibility and checks
 
 | Setting | Korean profile |
