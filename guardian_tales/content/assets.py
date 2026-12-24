@@ -12,7 +12,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from guardian_tales.content.versions import DEFAULT_VERSION, installed_version
+from guardian_tales.content.versions import (
+    DEFAULT_VERSION,
+    cdn_path,
+    installed_version,
+    master_path,
+)
 from guardian_tales.lobby_ui import clash_fonts, lobby_notice, missing_media
 from guardian_tales.lobby_ui.recommended_art import missing_recommended
 from guardian_tales.modes.tetis.tetis_art import missing_tetis_media
@@ -24,8 +29,8 @@ def resource_path(url, version=DEFAULT_VERSION):
     if "\\" in path or any(p in (".", "..") for p in path.split("/")):
         return None
     for prefix in (
-        "live/global/0491/",
-        f"master-global-v{version}/",
+        cdn_path(version).lstrip("/") + "/",
+        master_path(version) + "/",
         f"v{version}/",
         f"{version}/",
     ):

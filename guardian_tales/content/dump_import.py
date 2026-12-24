@@ -23,9 +23,8 @@ from .content_pack import (
     new_directory,
     resource_name,
 )
-from .versions import GLOBAL_BUILDS, client_identity, initial_zip
+from .versions import BUILDS, client_identity, initial_zip, is_kr, package_name
 
-PACKAGE = "com.kakaogames.gdts"
 ONDEMAND = "AssetBundles/Android/ondemand/"
 
 
@@ -42,10 +41,10 @@ def game_directory(selection):
             "Choose one complete game dump, or its files folder containing Android.index and static_data."
         )
     source = found[0].resolve()
-    if source.parent.name.startswith("com.kakaogames.") and source.parent.name != PACKAGE:
-        raise ValueError(
-            "This is a regional dump. Select a supported Global com.kakaogames.gdts dump."
-        )
+    if source.parent.name.startswith("com.kakaogames."):
+        version = bundle_version(source / "assetbundle-version")
+        if source.parent.name != package_name(version):
+            raise ValueError("This regional dump does not match the game resource version.")
     return source
 
 
@@ -60,21 +59,21 @@ def inspect_apks(paths, *, expected_version=None):
             row = dump_codec.apk_manifest(archive.read("AndroidManifest.xml"))
             split = row.get("split", "")
             version = next(
-                (v for v, code in GLOBAL_BUILDS.items() if code == row.get("versionCode")), None
+                (v for v, code in BUILDS.items() if code == row.get("versionCode")), None
             )
             if (
-                row.get("package") != PACKAGE
-                or version is None
+                version is None
+                or row.get("package") != package_name(version)
                 or row.get("versionName", version if split else None) != version
             ):
                 raise ValueError(
-                    "Unsupported APK: select a supported Global base APK and its splits."
+                    "Unsupported APK: select a supported Global or Korean base APK and its splits."
                 )
             if expected_version is None:
                 expected_version = version
             elif expected_version != version:
                 raise ValueError(
-                    f"Mismatched game files: expected Global {expected_version}, but {path.name} is {version}."
+                    f"Mismatched game files: expected {expected_version}, but {path.name} is {version}."
                 )
             if split in splits:
                 raise ValueError("Select one base APK and each matching split only once")
@@ -227,17 +226,7 @@ def _maps(files, tables, ivs, reference, progress):
     return len(result)
 
 
-def prepare_dump(selection, apk_paths, output, *, progress=None):
-    """Prepare into an empty staging directory; never edit the source or a save."""
-    from .dump_catalogs import build_catalogs
-
-    source = game_directory(selection)
-    version = bundle_version(source / "assetbundle-version")
-    paths, base, native = inspect_apks(apk_paths, expected_version=version)
-    output = new_directory(output)
-    if output.is_relative_to(source) or source.is_relative_to(output):
-        raise ValueError("Install outside the selected source dump")
-    files = _public_files(source)
+def _indexed_files(files):
     expected = {}
     for line in dump_codec.decrypt(files["Android.index"].read_bytes())[1].decode().splitlines():
         parts = line.split("\t")
@@ -251,6 +240,28 @@ def prepare_dump(selection, apk_paths, output, *, progress=None):
         if name in expected:
             raise ValueError("Duplicate Android resource index member")
         expected[name] = (parts[1], int(parts[2]))
+    return expected
+
+
+def prepare_dump(selection, apk_paths, output, *, progress=None):
+    """Prepare into an empty staging directory; never edit the source or a save."""
+    from .dump_catalogs import build_catalogs
+
+    source = game_directory(selection)
+    version = bundle_version(source / "assetbundle-version")
+    paths, base, native = inspect_apks(apk_paths, expected_version=version)
+    output = new_directory(output)
+    if output.is_relative_to(source) or source.is_relative_to(output):
+        raise ValueError("Install outside the selected source dump")
+    files = _public_files(source)
+    if is_kr(version):
+        from .kr_dump import KoreanSnapshot
+
+        snapshot = KoreanSnapshot(source)
+        snapshot.add_supplements(files)
+        expected = {}
+    else:
+        expected = _indexed_files(files)
     with zipfile.ZipFile(base) as archive:
         embedded = {
             m.filename[7:]: m
@@ -273,6 +284,8 @@ def prepare_dump(selection, apk_paths, output, *, progress=None):
                 f"Not enough installation space. Required estimate: {needed / 1024**3:.2f} GiB."
             )
         available = set(files) | set(embedded)
+        if is_kr(version):
+            snapshot.validate_resources(available)
         missing, alternatives = [], []
         for name in expected:
             if name in available:
@@ -312,20 +325,16 @@ def prepare_dump(selection, apk_paths, output, *, progress=None):
                 )
             installed[name] = {"bytes": count, "sha256": sha256.hexdigest()}
             advance()
-        with zipfile.ZipFile(native) as lib_archive:
-            native_info = lib_archive.getinfo("lib/arm64-v8a/libil2cpp.so")
-            if native_info.file_size > 256 * 1024**2:
-                raise ValueError("Unsupported APK library size")
-            info = archive.getinfo("assets/bin/Data/Managed/Resources/mscorlib.dll-resources.dat")
-            if info.file_size > dump_codec.MAX_DECODED:
-                raise ValueError("Unsupported APK metadata size")
-            if progress:
-                progress("Reading matching APK metadata", 0, 0)
-            literals, ivs = dump_codec.apk_metadata(
-                archive.read(info), lib_archive.read(native_info)
-            )
+        if is_kr(version):
+            snapshot.verify_install(installed)
+            literals = []
+        else:
+            literals, ivs = _legacy_metadata(archive, native, progress)
     local_files = {n: resources / n for n in installed}
-    tables = _tables(local_files, reference, progress)
+    if is_kr(version):
+        tables = snapshot.prepare_tables(reference, progress)
+    else:
+        tables = _tables(local_files, reference, progress)
     (reference / "resource_urls.bin").write_bytes(
         compress(json.dumps(_urls(tables, installed), ensure_ascii=False).encode())
     )
@@ -338,7 +347,29 @@ def prepare_dump(selection, apk_paths, output, *, progress=None):
         )
     )
     build_catalogs(tables, reference, version=version)
-    maps = _maps(local_files, tables, ivs, reference, progress)
+    if is_kr(version):
+        maps = snapshot.story_maps(installed, reference)
+    else:
+        maps = _maps(local_files, tables, ivs, reference, progress)
+    return _finish(output, installed, paths, version, maps, missing, alternatives, progress)
+
+
+def _legacy_metadata(archive, native, progress):
+    with zipfile.ZipFile(native) as lib_archive:
+        native_info = lib_archive.getinfo("lib/arm64-v8a/libil2cpp.so")
+        if native_info.file_size > 256 * 1024**2:
+            raise ValueError("Unsupported APK library size")
+        info = archive.getinfo("assets/bin/Data/Managed/Resources/mscorlib.dll-resources.dat")
+        if info.file_size > dump_codec.MAX_DECODED:
+            raise ValueError("Unsupported APK metadata size")
+        if progress:
+            progress("Reading matching APK metadata", 0, 0)
+        literals, ivs = dump_codec.apk_metadata(archive.read(info), lib_archive.read(native_info))
+    return literals, ivs
+
+
+def _finish(output, installed, paths, version, maps, missing, alternatives, progress):
+    resources, reference = output / "resources/files", output / "reference"
     groups = {}
     for name in installed:
         if name.startswith(ONDEMAND):
@@ -369,7 +400,7 @@ def prepare_dump(selection, apk_paths, output, *, progress=None):
     refs = {p.name: metadata(p) for p in reference.iterdir()}
     manifest = {
         "format": FORMAT,
-        "content_id": f"global-{version}-device-dump",
+        "content_id": f"{'kr' if is_kr(version) else 'global'}-{version}-device-dump",
         "client": client_identity(version),
         "parts": [],
         "expand": [],

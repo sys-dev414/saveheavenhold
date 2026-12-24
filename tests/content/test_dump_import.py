@@ -15,7 +15,16 @@ from guardian_tales.content import dump_codec, dump_maps
 from guardian_tales.content.content_pack import check
 from guardian_tales.content.dump_catalogs import build_catalogs
 from guardian_tales.content.dump_import import game_directory, inspect_apks
+from guardian_tales.content.kr_dump import REQUIRED
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_tables import compress, digest
+from guardian_tales.content.versions import (
+    KR_VERSION,
+    client_identity,
+    initial_zip,
+    manifest_version,
+    package_name,
+)
 from guardian_tales.launcher.session import imported_apks
 from guardian_tales.launcher.setup import content_pending, content_status, install_dump
 from guardian_tales.modes.guild.raid_static import decode, records
@@ -185,6 +194,104 @@ class DumpCodecTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("cryptography"), "Install the dump-import extra")
 class DumpInstallationTests(unittest.TestCase):
+    def test_korean_dump_import_uses_checked_public_tables_and_matching_maps(self):
+        import base64
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = package_name(KR_VERSION)
+            directory = root / package
+            offline = root / ("Offline_" + KR_VERSION)
+            offline.mkdir()
+            files = directory / "files"
+
+            def put(folder, name, data):
+                path = folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+
+            for name in (
+                "Android.index",
+                "patch-index",
+                "AssetBundles/Android/Android",
+                "AssetBundles/Android/ui/lobby",
+                "Tilemaps/same.bytes",
+                "Tilemaps/changed.bytes",
+                "GameScript/script",
+                "static_data/monsters-bin",
+                "static_data/strings-bin-enUS",
+            ):
+                put(files, name, b"opaque")
+            for folder in (files, offline):
+                put(folder, "assetbundle-version", b"fixture\n3.59.0")
+            for name in ("strings-bin-enUS", "monsters-bin"):
+                put(directory / "cache", name, b"k1ngdata")
+            put(offline, "static_data/strings-bin-koKR", b"ko")
+            put(offline, "static_data/strings-bin-frFR", b"fr")
+            apks = []
+            for kind in ("", "config.arm64_v8a"):
+                path = directory / ((kind or "base") + ".apk")
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr(
+                        "AndroidManifest.xml",
+                        manifest(version=435, name=KR_VERSION, package=package, split=kind),
+                    )
+                    if kind:
+                        archive.writestr("lib/arm64-v8a/libil2cpp.so", b"fixture")
+                apks.append(path)
+            rows = []
+            for name in sorted(REQUIRED):
+                raw = b"k1ngdata" if name.endswith("-bin") else b"[]"
+                content = base64.b64encode(raw) if name.endswith("-bin") else raw
+                rows.append(b"\n".join((name.encode(), content, b"1", digest(raw).encode())))
+            body = compress(b"\n\n".join(rows) + b"\n\n")
+            put(offline, "static_data_get.bin", body)
+            meta = {
+                "version": KR_VERSION,
+                "host": "kr-api.live.guardiantales.com",
+                "request": {"api": "/static-data/get"},
+                "body_sha256": hashlib.sha256(body).hexdigest(),
+            }
+            put(offline, "live_api.json", json.dumps(meta).encode())
+            info = {
+                "ForceUpdateVersion": "v3.59.0",
+                "CdnAddress": "http://patch.live.guardiantales.com/live/kr/03476",
+            }
+            put(offline, "app-info.json", json.dumps({"Body": {"AppInfoData": info}}).encode())
+            hashes = {"same": hashlib.sha256(b"opaque").hexdigest(), "changed": "0" * 64}
+            put(offline, "map_hashes.json", json.dumps(hashes).encode())
+            for name in ("story_handles", "story_map_events"):
+                put(offline, name + ".json", b'{"tilemaps":{"same":[],"changed":[]}}')
+            content = root / "profile/client-data"
+            with patch("guardian_tales.content.dump_catalogs.build_catalogs") as build:
+                report = install_dump(directory, apks, content)
+            self.assertEqual(build.call_args.kwargs["version"], KR_VERSION)
+            self.assertEqual(report["story_maps"], 1)
+            self.assertEqual(report["content_id"], "kr-3.59.0-device-dump")
+            self.assertEqual(
+                ReferenceData(content / "reference").client, client_identity(KR_VERSION)
+            )
+            self.assertTrue((content / "resources/files" / initial_zip(KR_VERSION)).is_file())
+            for locale in ("koKR", "frFR"):
+                localized = content / "resources/files/static_data" / ("strings-bin-" + locale)
+                self.assertEqual(localized.read_bytes(), locale[:2].encode())
+            self.assertEqual(check(content)["result"], "PASS")
+            _, parsed = records(decode((content / "reference/static_data_get.bin").read_bytes()))
+            self.assertEqual(set(parsed), REQUIRED)
+            put(offline, "static_data_get.bin", body + b"changed")
+            with self.assertRaisesRegex(ValueError, "differs from its capture"):
+                install_dump(directory, apks, content, replace=True)
+            self.assertEqual(check(content)["result"], "PASS")
+
+    def test_korean_manifest_rejects_global_region_or_package(self):
+        for field, value in (
+            ("region", "eu"),
+            ("package", "com.kakaogames.gdts"),
+            ("version_code", 433),
+        ):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                manifest_version({"client": {**client_identity(KR_VERSION), field: value}})
+
     def test_build_433_dump_uses_matching_resources_apks_and_initial_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

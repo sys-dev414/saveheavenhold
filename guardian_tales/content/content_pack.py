@@ -10,13 +10,13 @@ import zipfile
 from pathlib import Path
 
 from .assets import ResourceLibrary
-from .versions import DEFAULT_VERSION, GLOBAL_BUILDS, initial_zip, manifest_version
+from .versions import BUILDS, DEFAULT_VERSION, initial_zip, is_kr, manifest_version
 
 FORMAT = "guardian-tales-content-v1"
 MAX_PART_BYTES = 1_900_000_000
 MAX_EXPANDED_BYTES = 64 * 1024**3
 INITIAL_ZIP = initial_zip(DEFAULT_VERSION)
-INITIAL_ARCHIVES = {initial_zip(version): version for version in GLOBAL_BUILDS}
+INITIAL_ARCHIVES = {initial_zip(version): version for version in BUILDS}
 ROOT_RESOURCES = {"Android.index", "assetbundle-version", "patch-index", *INITIAL_ARCHIVES}
 REFERENCES = (
     "resource_urls.bin",
@@ -102,7 +102,7 @@ def bundle_version(path):
     if not path.is_file() or path.is_symlink() or path.stat().st_size > 4096:
         raise ValueError("Missing or invalid assetbundle-version in the game resources.")
     lines = path.read_text(encoding="utf-8").splitlines()
-    if not lines or lines[-1] not in GLOBAL_BUILDS:
+    if not lines or lines[-1] not in BUILDS:
         raise ValueError("The resources identify an unsupported game version.")
     return lines[-1]
 
@@ -265,9 +265,9 @@ def build(reference_dir, resource_roots, output, content_id):
         "content_id": content_id,
         "client": {
             "version": version,
-            "version_code": GLOBAL_BUILDS[version],
+            "version_code": BUILDS[version],
             "market": "googleplay",
-            "region": "Europe",
+            "region": "Korea" if is_kr(version) else "Europe",
         },
         "parts": parts,
         "payload": payload,
