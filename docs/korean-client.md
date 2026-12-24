@@ -1,22 +1,18 @@
 # Korean Google Play client
 
-The Windows fork targets **Guardian Tales KR 3.59.0 (435)**. The portable launcher keeps its own `Player data` folder next to `Application`. It can run without a network connection once the game data and a local save have been installed. The Korean game APKs and exported local account are separate inputs.
+The shared launcher supports **Guardian Tales KR 3.59.0 (435)** alongside Global 3.57 and 3.58. Use a build with the region selector. The game files and local account ZIP are separate inputs. Keep the original ZIP as a backup.
 
-## Start the Windows launcher
+## Select a profile
 
-[Download the latest KR launcher for Windows x64](https://github.com/Vojaka894584/saveheavenhold-kr/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip) and extract the entire ZIP into a writable folder. On a fresh installation, follow [Rebuild the content from local files](#rebuild-the-content-from-local-files) before selecting a save.
-
-1. Open `Launcher.exe` in the Korean launcher folder. If **Setup → Game files** shows `kr-3.59.0-device-dump`, leave the game files in place.
-2. Choose **Setup → Local account → Select save ZIP**. Pick a local server export containing `server.sqlite3` and `server.sqlite3.sha256` at the ZIP root. Keep the original ZIP as a backup. This does not sign in to a Korean online account.
-3. For the dashboard, choose **Server only** on the Play page, start the session and open the web panel.
-4. For Android, use a dedicated non-main MuMu Player 12 instance running Android 12. Keep the online game on its own instance. Start the offline instance, leave it on the home screen and choose **Refresh MuMu**. Select that instance and press **Play**. The launcher can install the verified Korean APK pair when the game is absent. If the game prompts for login, use Guest.
-5. Choose **Stop** before closing the emulator. If a session ended unexpectedly, use **Restore MuMu** in the same profile. See the [Windows guide](windows-launcher-preview.md) for shared controls and troubleshooting.
-
-An account ZIP is required for Play in the launcher. Source checkouts default to a separate profile under the local application data directory. Use `GTKR_PROFILE` to explicitly select another launcher profile. Do not mix the official application data with an offline save.
+1. Stop the active session and restore the emulator if prompted. Choose **KR** next to Setup. New installations start on **Global**. The launcher remembers the last selected region.
+2. Use **Open data folder** to check the active profile. On a Global installation, KR gets a separate `regions/KR` folder. An existing standalone KR installation with a recognized content manifest keeps its original location and uses `regions/Global` for Global. Switching profiles leaves saves and installed files in place.
+3. In **Setup**, install the [matching game files](#rebuild-the-content-from-local-files). Choose **Local account → Select save ZIP** to import a local server export with `server.sqlite3` and `server.sqlite3.sha256` at its root. You can import the same ZIP in each profile. Progress is independent after import.
+4. Choose **Server only** for the dashboard. For Android, use a dedicated offline instance with the KR package. On Windows, use a non-main MuMu Player 12 instance running Android 12. Refresh the instance list, select the instance and click **Play**. Choose Guest if prompted. Keep online play on a separate instance.
+5. Stop the session before changing regions. Use the existing launcher update controls for both profiles. See the [Windows guide](windows-launcher-preview.md) for shared setup and troubleshooting.
 
 ## Rebuild the content from local files
 
-In Setup, choose the directory containing `com.kakaogames.gdtskr`, the package directory itself or its `files` directory. Select both APKs when prompted. Keep the following files together outside the source checkout.
+In Setup, choose the directory containing `com.kakaogames.gdtskr`, the package directory itself or its `files` directory. The APKs can also be selected from a separate folder. Keep the cache beside `files` and the offline snapshot beside the package directory, outside the source checkout.
 
 ```text
 KR/
@@ -62,8 +58,8 @@ If the CDN log shows repeated HTTP 404 responses for `Title/touch_to_start_*.png
 
 **KR 3.59.0 download retry.** The installed profile received nine missing localized title images without replacing the initial Android archive. The packaged launcher verified all 14,480 resource entries and 41 reference files. After a CDN reload, all nine HTTP responses matched the device files byte for byte. The MuMu retry then fetched all nine images successfully and continued to guild and raid resources. Automated tests cover the initial archive and a fresh CDN catalog on a new import.
 
-**Android verification remains open.** The initial download on a fresh instance with the updated importer, entering the lobby, and completing a Korean raid still require in-game confirmation. The original project's European playthroughs cover earlier builds. The supported ZIP format and the original 3.57-only JSON snapshot importer are separate. Online purchases and official matchmaking are outside the local server. Uncached optional content may be unavailable.
+**Verification limits.** The contributor tested a Windows package. A separate local test imported KR resources, served the dashboard and started the game on MuMu using a copy of a Global save. Full raid completion, a clean installation through the integrated launcher, both packaged launcher updates and in-game verification on macOS remain open. The supported ZIP format and the original 3.57-only JSON snapshot importer are separate. Online purchases and official matchmaking are outside the local server. Uncached optional content may be unavailable.
 
-## Windows build
+## Credits
 
-Use the [Windows build instructions](windows-launcher-preview.md) with a new output directory. The builder supports the traditional Tcl/Tk folders and Windows Python distributions with an embedded Tcl library. Build output excludes the player profile and game data. Use the launcher from this fork for Korean profiles. Upstream Windows self-updates are disabled to keep the regional implementation installed.
+The initial Korean client support and Windows verification were contributed by [Vojaka894584](https://github.com/Vojaka894584/saveheavenhold-kr).

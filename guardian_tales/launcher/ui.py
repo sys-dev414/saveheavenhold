@@ -42,6 +42,7 @@ from guardian_tales.launcher.session import (
 )
 from guardian_tales.launcher.setup import (
     ACCOUNT_CHECK,
+    check_region,
     content_pending,
     content_status,
     export_account,
@@ -64,7 +65,7 @@ def activation_event(home):
     import ctypes
 
     identity = os.path.normcase(str(home.resolve())).encode("utf-8")
-    name = "Local\\GuardianTalesKR-" + hashlib.sha256(identity).hexdigest()
+    name = "Local\\GuardianTalesLauncher-" + hashlib.sha256(identity).hexdigest()
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateEventW.restype = ctypes.c_void_p
     ctypes.set_last_error(0)
@@ -280,14 +281,16 @@ class UpdatePreview(tk.Toplevel):
 class Launcher:
     session_class = Session
     settings_name = "launcher.json"
-    window_title = "Guardian Tales · KR local launcher"
-    version_label = f"Local fork · KR {KR_VERSION} / Global"
+    window_title = "Guardian Tales · Local launcher"
+    version_label = "Development build"
 
     update_platform = "Windows"
     updater = updates
 
     def update_package(self):
-        # Upstream Windows releases would replace this fork with a Global-only launcher.
+        package = Path(sys.executable).resolve().parent.parent
+        if (package / updates.STAMP).is_file() and (package / "Launcher.exe").is_file():
+            return package
         return None
 
     def initial_cli(self):
@@ -302,13 +305,75 @@ class Launcher:
     def platform_description(self, target):
         return f"MuMu Player 12 · Instance {target[0]}"
 
+    def load_profile(self, label):
+        profile = self.home if label == self.base_region else self.home / "regions" / label
+        if profile != self.home and profile.resolve() != self.home.resolve() / "regions" / label:
+            raise ValueError("The region directory must stay inside the launcher profile.")
+        profile.mkdir(parents=True, exist_ok=True)
+        session = self.session_class(profile)
+        settings_path = profile / self.settings_name
+        settings = (
+            json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+        )
+        if not isinstance(settings, dict):
+            raise ValueError("Invalid launcher settings.")
+        if label == "KR":
+            session.client_version = KR_VERSION
+        return session, settings_path, settings
+
+    def switch_region(self, label):
+        if (
+            label == self.region
+            or self.busy
+            or self.closing
+            or self.session.workers
+            or self.session.game_device
+        ):
+            return
+        if self.session.bridge_record().get("active"):
+            self.play_status.set("Restore MuMu before changing regions.", warning=True)
+            self.tabs.select(self.play_page)
+            return
+        try:
+            profile = self.load_profile(label)
+            marker = self.region_file.with_suffix(".tmp")
+            marker.write_text(
+                json.dumps({"base": self.base_region, "active": label}), encoding="utf-8"
+            )
+            marker.replace(self.region_file)
+        except (OSError, ValueError) as error:
+            messagebox.showerror("Change region", str(error), parent=self.root)
+            return
+        self.session, self.settings_path, self.settings = profile
+        self.region = label
+        self.cli = self.initial_cli()
+        self.target.set(HOST)
+        self.choices = {HOST: None}
+        self.offline.clear()
+        self.target_menu.delete(0, "end")
+        self.profile_ready = None
+        for status in (self.play_status, self.files_status, self.account_status, self.mumu_status):
+            status.clear()
+        self.render()
+        self.detect()
+
     def __init__(self, root, profile):
         self.root = root
-        self.session = self.session_class(profile)
-        self.settings_path = profile / self.settings_name
-        self.settings = (
-            json.loads(self.settings_path.read_text()) if self.settings_path.exists() else {}
-        )
+        self.home = profile
+        self.region_file = profile / "launcher-region.json"
+        if self.region_file.is_file():
+            marker = json.loads(self.region_file.read_text(encoding="utf-8"))
+            self.base_region, self.region = marker["base"], marker["active"]
+            if any(label not in ("Global", "KR") for label in (self.region, self.base_region)):
+                raise ValueError("Invalid launcher region.")
+        else:
+            # Keep existing Global installations and standalone KR profiles in place.
+            try:
+                legacy = installed_version(profile / "local/client-data")
+            except (OSError, ValueError, KeyError):
+                legacy = None
+            self.base_region = self.region = "KR" if is_kr(legacy) else "Global"
+        self.session, self.settings_path, self.settings = self.load_profile(self.region)
         self.cli = self.initial_cli()
         self.choices = {HOST: None}
         self.events = queue.Queue()
@@ -382,6 +447,14 @@ class Launcher:
                 style="Nav.TRadiobutton",
                 command=lambda selected=page: self.tabs.select(selected),
             ).pack(side="left", padx=2)
+        self.region_button = ttk.Menubutton(nav, style="Target.TMenubutton")
+        self.region_button.pack(side="left", padx=(10, 0))
+        menu = tk.Menu(self.region_button, tearoff=False, bg=CARD, fg=FG)
+        self.region_button.configure(menu=menu)
+        for label in ("Global", "KR"):
+            menu.add_command(
+                label=label, command=lambda selected=label: self.switch_region(selected)
+            )
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.navigation.set(self.tabs.select()))
         self.tabs.enable_traversal()
         self.build_play()
@@ -600,7 +673,9 @@ class Launcher:
             pending = content_pending(self.session.content)
             content = content_status(self.session.content)
             if content:
-                self.client_version = installed_version(self.session.content)
+                version = installed_version(self.session.content)
+                check_region(version, self.region == "KR")
+                self.client_version = version
         except (OSError, ValueError, KeyError):
             content = None
             self.pack_state.set("Incomplete installation")
@@ -626,6 +701,9 @@ class Launcher:
         saved = (self.session.state / "server.sqlite3").is_file()
         self.save_state.set("Working copy ready" if saved else "Waiting for a save")
         running = bool(self.session.workers or self.session.game_device)
+        self.region_button.configure(
+            text=self.region, state="disabled" if self.busy or running else "normal"
+        )
         if running and saved:
             self.save_state.set("Stop the session to export your save")
         ready = bool(content and saved and not pending)
@@ -871,16 +949,18 @@ class Launcher:
             self.task(
                 "Importing and checking the content pack. This may take several minutes…",
                 lambda: install_content(
-                    path, self.session.content, progress=self.report_progress, replace=replace
+                    path,
+                    self.session.content,
+                    progress=self.report_progress,
+                    replace=replace,
+                    expected_kr=self.region == "KR",
                 ),
                 lambda _: self.files_status.set("Content verified."),
                 notice=self.files_status,
             )
 
     def pick_dump(self, *, replace=False):
-        folder = filedialog.askdirectory(
-            title=f"Select a KR {KR_VERSION} or Global 3.57.0 / 3.58.0 game dump"
-        )
+        folder = filedialog.askdirectory(title=f"Select a {self.region} game dump")
         if not folder:
             return
         dump = Path(folder)
@@ -911,7 +991,12 @@ class Launcher:
         self.task(
             "Preparing your dump and APKs. This may take several minutes…",
             lambda: install_dump(
-                folder, paths, self.session.content, progress=self.report_progress, replace=replace
+                folder,
+                paths,
+                self.session.content,
+                progress=self.report_progress,
+                replace=replace,
+                expected_kr=self.region == "KR",
             ),
             finished,
             notice=self.files_status,
@@ -996,7 +1081,11 @@ class Launcher:
             def prepare():
                 if manifest:
                     install_content(
-                        manifest, self.session.content, progress=self.report_progress, save=save
+                        manifest,
+                        self.session.content,
+                        progress=self.report_progress,
+                        save=save,
+                        expected_kr=self.region == "KR",
                     )
                 elif save:
                     import_account(save, self.session.state)
@@ -1018,7 +1107,9 @@ class Launcher:
     def retry_installation(self):
         self.task(
             "Finishing installation…",
-            lambda: retry_content(self.session.content, progress=self.report_progress),
+            lambda: retry_content(
+                self.session.content, progress=self.report_progress, expected_kr=self.region == "KR"
+            ),
             notice=self.files_status,
         )
 
@@ -1273,12 +1364,10 @@ class Launcher:
 
 def main():
     portable = Path(sys.executable).resolve().parent
-    if os.environ.get("GTKR_PROFILE"):
-        home = Path(os.environ["GTKR_PROFILE"]).expanduser().resolve()
-    elif (portable.parent / "Launcher.exe").is_file():
+    if (portable.parent / "Launcher.exe").is_file():
         home = updates.installation_root(portable.parent) / "Player data"
     else:
-        home = Path(os.environ["LOCALAPPDATA"]) / "Guardian Tales KR Launcher Preview"
+        home = Path(os.environ["LOCALAPPDATA"]) / "Guardian Tales Launcher Preview"
     root = tk.Tk()
     try:
         home.mkdir(parents=True, exist_ok=True)

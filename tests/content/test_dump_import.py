@@ -276,7 +276,10 @@ class DumpInstallationTests(unittest.TestCase):
                 put(offline, name + ".json", b'{"tilemaps":{"same":[],"changed":[]}}')
             content = root / "profile/client-data"
             with patch("guardian_tales.content.dump_catalogs.build_catalogs") as build:
-                report = install_dump(directory, apks, content)
+                with self.assertRaisesRegex(ValueError, "Switch to the KR profile"):
+                    install_dump(directory, apks, content, expected_kr=False)
+                self.assertFalse(content.exists())
+                report = install_dump(directory, apks, content, expected_kr=True)
             self.assertEqual(build.call_args.kwargs["version"], KR_VERSION)
             self.assertEqual(report["story_maps"], 1)
             self.assertEqual(report["content_id"], "kr-3.59.0-device-dump")

@@ -68,7 +68,7 @@ class LauncherViewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "backend error"):
                 ui.run_profile(Mock(), home)
 
-    def apk_update_launcher(self):
+    def apk_update_launcher(self, *, korean=False):
         import tkinter as tk
 
         from guardian_tales.launcher.ui import Launcher
@@ -85,6 +85,8 @@ class LauncherViewTests(unittest.TestCase):
         self.addCleanup(close_window)
         with patch.object(Launcher, "detect"):
             ui = Launcher(root, profile)
+            if korean:
+                ui.switch_region("KR")
         self.enterContext(patch("threading.Thread.start", lambda thread: thread.run()))
         self.enterContext(
             patch("guardian_tales.launcher.ui.content_status", return_value="verified")
@@ -103,10 +105,54 @@ class LauncherViewTests(unittest.TestCase):
         ui.render()
         return ui, target
 
+    def test_profiles_keep_global_paths_and_reject_switching_active_sessions(self):
+        ui, target = self.apk_update_launcher()
+        original = ui.session.profile
+        ui.remember()
+        save = original / "local/state/server.sqlite3"
+        save.write_bytes(b"global")
+        with patch.object(ui, "detect"):
+            ui.busy = True
+            ui.switch_region("KR")
+            ui.busy = False
+            ui.session.workers["game"] = object()
+            ui.switch_region("KR")
+            ui.session.workers.clear()
+            with patch.object(ui.session, "bridge_record", return_value={"active": True}):
+                ui.switch_region("KR")
+            self.assertEqual(ui.region, "Global")
+            ui.switch_region("KR")
+            self.assertEqual(ui.session.profile, original / "regions/KR")
+            self.assertFalse(ui.session.state.exists())
+            self.assertFalse(ui.settings)
+            self.assertIsNone(ui.selection())
+            self.assertEqual(ui.session.cert.name, "client-tls-kr")
+            ui.session.state.mkdir(parents=True)
+            (ui.session.state / "server.sqlite3").write_bytes(b"kr")
+            ui.switch_region("Global")
+            self.assertEqual(ui.session.profile, original)
+            self.assertEqual(ui.settings["confirmed"], list(target))
+            self.assertEqual(save.read_bytes(), b"global")
+            self.assertEqual(ui.session.cert.name, "client-tls")
+            ui.switch_region("KR")
+            self.assertEqual((ui.session.state / "server.sqlite3").read_bytes(), b"kr")
+            self.assertEqual(json.loads(ui.region_file.read_text())["active"], "KR")
+
+    def test_packaged_windows_launcher_still_offers_the_upstream_updater(self):
+        from guardian_tales.launcher.ui import Launcher
+
+        package = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.object(sys, "executable", str(package / "Application/python.exe")):
+            self.assertIsNone(Launcher.update_package(None))
+            (package / updates.STAMP).parent.mkdir()
+            (package / updates.STAMP).touch()
+            (package / "Launcher.exe").touch()
+            self.assertEqual(Launcher.update_package(None), package.resolve())
+
     def test_korean_profile_shows_version_and_requires_its_own_dedicated_target(self):
         from guardian_tales.launcher import ui as view
 
-        ui, target = self.apk_update_launcher()
+        ui, target = self.apk_update_launcher(korean=True)
         (ui.session.content / "content-manifest.json").write_text(
             json.dumps({"client": {"version": "3.59.0", "version_code": 435, "region": "kr"}})
         )
@@ -127,7 +173,7 @@ class LauncherViewTests(unittest.TestCase):
     def test_korean_setup_cannot_install_or_start_from_an_incomplete_profile(self):
         from guardian_tales.launcher import ui as view
 
-        ui, _ = self.apk_update_launcher()
+        ui, _ = self.apk_update_launcher(korean=True)
         manifest = ui.session.content / "content-manifest.json"
         manifest.write_text(json.dumps({"client": {"version": "3.59.0", "version_code": 435}}))
         (ui.session.state / "server.sqlite3").unlink()
@@ -314,6 +360,7 @@ class LauncherViewTests(unittest.TestCase):
                             ui.session.content,
                             progress=ui.report_progress,
                             replace=replace,
+                            expected_kr=False,
                         )
                     menu.invoke(1)
                     task.call_args.args[1]()
@@ -322,6 +369,7 @@ class LauncherViewTests(unittest.TestCase):
                         ui.session.content,
                         progress=ui.report_progress,
                         replace=True,
+                        expected_kr=False,
                     )
             finally:
                 for event in root.tk.splitlist(root.tk.call("after", "info")):
@@ -521,6 +569,27 @@ class LauncherUpdateTests(unittest.TestCase):
         self.assertEqual(
             [call.kwargs["context"] for call in get.call_args_list], [tls.return_value] * 2
         )
+
+    def test_windows_updates_preserve_both_regions_and_active_selection(self):
+        files = {
+            "local/state/server.sqlite3": b"global",
+            "local/client-data/content-manifest.json": b"global files",
+            "regions/KR/local/state/server.sqlite3": b"korean",
+            "regions/KR/local/client-data/content-manifest.json": b"korean files",
+            "launcher-region.json": b'{"active":"KR","base":"Global"}',
+        }
+        for name, value in files.items():
+            path = self.data / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(value)
+        package = self.root
+        for number, slot in enumerate(("A", "B", "A"), start=1):
+            blob, release = self.package(number)
+            self.install(package, release, blob)
+            package = self.root / updates.STORE / slot
+            profile = updates.installation_root(package) / "Player data"
+            for name, value in files.items():
+                self.assertEqual((profile / name).read_bytes(), value)
 
     def test_rotation_keeps_profile_and_original_while_updating_three_times(self):
         store = self.root / updates.STORE

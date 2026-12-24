@@ -602,6 +602,8 @@ class Session:
             self.bridge,
             "--cert-dir",
             self.cert,
+            "--client-version",
+            self.client_version,
         ]
         self.spawn("restore", args)
         process = self.workers["restore"]
