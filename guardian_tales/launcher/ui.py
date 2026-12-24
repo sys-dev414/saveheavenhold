@@ -50,6 +50,7 @@ from guardian_tales.launcher.setup import (
     install_content,
     install_dump,
     retry_content,
+    selected_version,
 )
 from guardian_tales.runtime.state_lock import StateLock
 
@@ -305,10 +306,37 @@ class Launcher:
     def platform_description(self, target):
         return f"MuMu Player 12 · Instance {target[0]}"
 
-    def load_profile(self, label):
+    def profile_path(self, label):
         profile = self.home if label == self.base_region else self.home / "regions" / label
         if profile != self.home and profile.resolve() != self.home.resolve() / "regions" / label:
             raise ValueError("The region directory must stay inside the launcher profile.")
+        return profile
+
+    def pending_region(self):
+        for label in (self.region, self.other_region):
+            try:
+                if content_pending(self.profile_path(label) / "local/client-data"):
+                    return label
+            except (OSError, ValueError):
+                continue
+        return None
+
+    def installed(self, label):
+        try:
+            content = self.profile_path(label) / "local/client-data"
+            if content_pending(content) or not content_status(content):
+                return False
+            check_region(installed_version(content), label == "KR")
+            return True
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
+    @property
+    def other_region(self):
+        return "Global" if self.region == "KR" else "KR"
+
+    def load_profile(self, label):
+        profile = self.profile_path(label)
         profile.mkdir(parents=True, exist_ok=True)
         session = self.session_class(profile)
         settings_path = profile / self.settings_name
@@ -373,6 +401,11 @@ class Launcher:
             except (OSError, ValueError, KeyError):
                 legacy = None
             self.base_region = self.region = "KR" if is_kr(legacy) else "Global"
+        # A previous build allowed selecting a profile before importing any files.
+        if not self.installed(self.region) and self.installed(self.other_region):
+            previous = self.session_class(self.profile_path(self.region))
+            if not content_pending(previous.content) and not previous.bridge_record().get("active"):
+                self.region = self.other_region
         self.session, self.settings_path, self.settings = self.load_profile(self.region)
         self.cli = self.initial_cli()
         self.choices = {HOST: None}
@@ -448,7 +481,6 @@ class Launcher:
                 command=lambda selected=page: self.tabs.select(selected),
             ).pack(side="left", padx=2)
         self.region_button = ttk.Menubutton(nav, style="Target.TMenubutton")
-        self.region_button.pack(side="left", padx=(10, 0))
         menu = tk.Menu(self.region_button, tearoff=False, bg=CARD, fg=FG)
         self.region_button.configure(menu=menu)
         for label in ("Global", "KR"):
@@ -689,21 +721,23 @@ class Launcher:
                     missing = len(report.get("missing_optional_resources", []))
                 except (OSError, ValueError, TypeError):
                     pass
-            self.pack_state.set(
-                "Verified · ready to finish"
-                if pending
-                else (
-                    f"{content} · {missing} optional files missing"
-                    if missing
-                    else content or "Waiting for content"
-                )
-            )
+            status = "Waiting for content"
+            if pending:
+                status = "Verified · ready to finish"
+            elif content:
+                detail = f"{missing} optional files missing" if missing else "Verified"
+                status = f"{self.region} {self.client_version} · {detail}"
+            self.pack_state.set(status)
         saved = (self.session.state / "server.sqlite3").is_file()
         self.save_state.set("Working copy ready" if saved else "Waiting for a save")
         running = bool(self.session.workers or self.session.game_device)
-        self.region_button.configure(
-            text=self.region, state="disabled" if self.busy or running else "normal"
-        )
+        if content and not pending and self.installed(self.other_region):
+            self.region_button.configure(
+                text=self.region, state="disabled" if self.busy or running else "normal"
+            )
+            self.region_button.pack(side="left", padx=(10, 0))
+        else:
+            self.region_button.pack_forget()
         if running and saved:
             self.save_state.set("Stop the session to export your save")
         ready = bool(content and saved and not pending)
@@ -719,11 +753,11 @@ class Launcher:
         self.setup_heading.configure(
             text="Installation settings" if ready else "Set up your launcher"
         )
-        setup_hint = "Select your game dump and APKs, then import your account ZIP."
+        setup_hint = "Select your game folder and APKs, then import your account ZIP."
         if running:
             setup_hint = "Stop the session to change your game files."
-        elif ready:
-            setup_hint = "Manage your game files, account and emulator."
+        elif content and not pending:
+            setup_hint = "Use Change game files to update or add a region."
         self.setup_hint.configure(text=setup_hint)
         self.emulator_state.configure(
             text=(
@@ -744,9 +778,11 @@ class Launcher:
         else:
             platform = "Local backend and web panel"
         self.platform.configure(text=platform)
-        files = "✓ Game files verified" if content and not pending else "Game files pending"
-        if content and not pending and is_kr(self.client_version):
-            files = f"✓ KR {self.client_version} verified"
+        files = (
+            f"✓ {self.region} {self.client_version} verified"
+            if content and not pending
+            else "Game files pending"
+        )
         account = "✓ Account ready" if saved else "Account pending"
         self.files_ready.configure(text=files, fg=MINT if content and not pending else MUTED)
         self.account_ready.configure(text=account, fg=MINT if saved else MUTED)
@@ -779,7 +815,9 @@ class Launcher:
             self.verify_button,
         ):
             button.pack_forget()
-        if pending:
+        retry = self.pending_region()
+        if retry:
+            self.retry_button.configure(text=f"Retry {retry} installation")
             self.retry_button.pack(side="right")
         elif self.session.content.exists():
             self.verify_button.pack(side="right")
@@ -796,7 +834,7 @@ class Launcher:
             self.export_button.pack(side="right")
         else:
             self.export_button.pack_forget()
-        if pending or (content and saved):
+        if retry or (content and saved):
             self.drive_button.pack_forget()
         else:
             self.drive_button.pack(side="right")
@@ -946,21 +984,58 @@ class Launcher:
             filetypes=[("Content manifest", "content-manifest.json")],
         )
         if path:
-            self.task(
-                "Importing and checking the content pack. This may take several minutes…",
-                lambda: install_content(
-                    path,
-                    self.session.content,
-                    progress=self.report_progress,
-                    replace=replace,
-                    expected_kr=self.region == "KR",
-                ),
-                lambda _: self.files_status.set("Content verified."),
-                notice=self.files_status,
+            self.import_files(path, replace=replace)
+
+    def import_files(self, source, *, apks=None, replace=False, save=None):
+        """Route imports by file identity. Only activate a verified installation."""
+        if self.busy or self.closing or self.session.workers or self.session.game_device:
+            return
+
+        def prepare():
+            version = selected_version(source, dump=apks is not None)
+            label = "KR" if is_kr(version) else "Global"
+            session = (
+                self.session
+                if label == self.region
+                else self.session_class(self.profile_path(label))
+            )
+            if self.session.bridge_record().get("active") or session.bridge_record().get("active"):
+                raise ValueError("Restore MuMu before changing game files.")
+            self.report(f"Detected {label} {version}. Checking game files…")
+            options = dict(
+                progress=self.report_progress,
+                replace=replace and session.content.exists(),
+                expected_kr=is_kr(version),
+            )
+            if apks is not None:
+                report = install_dump(source, apks, session.content, **options)
+            else:
+                if save and not replace and session.content.exists():
+                    # Drive may contain a manifest for an already installed profile.
+                    if not self.installed(label) or installed_version(session.content) != version:
+                        raise ValueError("Select matching game files before importing the save.")
+                    import_account(save, session.state)
+                    return label, version, {}
+                if save and not session.state.exists():
+                    options["save"] = save
+                report = install_content(source, session.content, **options)
+            return label, version, report
+
+        def finished(result):
+            label, version, report = result
+            if label != self.region:
+                self.switch_region(label)
+            missing = len(report.get("missing_optional_resources", []))
+            self.files_status.set(
+                f"{label} {version} installed. {missing} optional files missing."
+                if missing
+                else f"{label} {version} verified and installed."
             )
 
+        self.task("Detecting the game version…", prepare, finished, notice=self.files_status)
+
     def pick_dump(self, *, replace=False):
-        folder = filedialog.askdirectory(title=f"Select a {self.region} game dump")
+        folder = filedialog.askdirectory(title="Select your Global or KR game folder")
         if not folder:
             return
         dump = Path(folder)
@@ -977,30 +1052,8 @@ class Launcher:
             initialdir=str(apk_dir),
             filetypes=[("Android game packages", ("*.apk", "*.apks"))],
         )
-        if not paths:
-            return
-
-        def finished(report):
-            missing = len(report.get("missing_optional_resources", []))
-            self.files_status.set(
-                f"Installed. {missing} optional resources were absent; see import-report.json in the data folder."
-                if missing
-                else "Game dump and APKs verified and installed."
-            )
-
-        self.task(
-            "Preparing your dump and APKs. This may take several minutes…",
-            lambda: install_dump(
-                folder,
-                paths,
-                self.session.content,
-                progress=self.report_progress,
-                replace=replace,
-                expected_kr=self.region == "KR",
-            ),
-            finished,
-            notice=self.files_status,
-        )
+        if paths:
+            self.import_files(folder, apks=paths, replace=replace)
 
     def pick_save(self):
         path = filedialog.askopenfilename(
@@ -1067,34 +1120,24 @@ class Launcher:
                     initialdir=folder, title=title, filetypes=[(title, pattern)]
                 )
 
-            manifest = (
-                None
-                if self.session.content.exists()
-                else pick(manifests, "content-manifest.json", "Select the content manifest")
-            )
+            manifest = None
+            if manifests or not self.session.content.exists():
+                manifest = pick(manifests, "content-manifest.json", "Select the content manifest")
+                if not manifest:
+                    return
             save = (
                 None
                 if self.session.state.exists()
                 else pick(saves, "*.zip", "Select the save to import")
             )
 
-            def prepare():
-                if manifest:
-                    install_content(
-                        manifest,
-                        self.session.content,
-                        progress=self.report_progress,
-                        save=save,
-                        expected_kr=self.region == "KR",
-                    )
-                elif save:
-                    import_account(save, self.session.state)
-
-            if manifest or save:
+            if manifest:
+                self.import_files(manifest, save=save)
+            elif save:
                 self.task(
-                    "Preparing the selected files…" if manifest else "Checking account integrity…",
-                    prepare,
-                    notice=self.files_status if manifest else self.account_status,
+                    "Checking account integrity…",
+                    lambda: import_account(save, self.session.state),
+                    notice=self.account_status,
                 )
 
         self.task(
@@ -1105,11 +1148,17 @@ class Launcher:
         )
 
     def retry_installation(self):
+        label = self.pending_region()
+        if not label:
+            self.render()
+            return
+        destination = self.profile_path(label) / "local/client-data"
         self.task(
             "Finishing installation…",
             lambda: retry_content(
-                self.session.content, progress=self.report_progress, expected_kr=self.region == "KR"
+                destination, progress=self.report_progress, expected_kr=label == "KR"
             ),
+            lambda _: self.switch_region(label),
             notice=self.files_status,
         )
 

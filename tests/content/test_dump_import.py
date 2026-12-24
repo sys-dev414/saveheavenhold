@@ -276,7 +276,7 @@ class DumpInstallationTests(unittest.TestCase):
                 put(offline, name + ".json", b'{"tilemaps":{"same":[],"changed":[]}}')
             content = root / "profile/client-data"
             with patch("guardian_tales.content.dump_catalogs.build_catalogs") as build:
-                with self.assertRaisesRegex(ValueError, "Switch to the KR profile"):
+                with self.assertRaisesRegex(ValueError, "KR files do not match"):
                     install_dump(directory, apks, content, expected_kr=False)
                 self.assertFalse(content.exists())
                 report = install_dump(directory, apks, content, expected_kr=True)
@@ -535,9 +535,13 @@ class DumpInstallationTests(unittest.TestCase):
             self.assertEqual(game_directory(dump), files.resolve())
             self.assertEqual(game_directory(files), files.resolve())
             self.assertEqual(game_directory(files.parent), files.resolve())
+            wrapped = dump / "com.kakaogames.gdts/com.kakaogames.gdts/files"
+            wrapped.parent.mkdir(parents=True)
+            files.rename(wrapped)
+            self.assertEqual(game_directory(dump), wrapped.resolve())
             target = dump / "Android/data/com.kakaogames.gdts/files"
             target.parent.mkdir(parents=True)
-            files.rename(target)
+            wrapped.rename(target)
             self.assertEqual(game_directory(dump), target.resolve())
             regional = target.parent.with_name("com.kakaogames.gdtskr")
             target.parent.rename(regional)

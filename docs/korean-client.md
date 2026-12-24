@@ -1,14 +1,14 @@
 # Korean Google Play client
 
-The shared launcher supports **Guardian Tales KR 3.59.0 (435)** alongside Global 3.57 and 3.58. Use a build with the region selector. The game files and local account ZIP are separate inputs. Keep the original ZIP as a backup.
+The shared launcher supports **Guardian Tales KR 3.59.0 (435)** alongside Global 3.57 and 3.58. The game files and local account ZIP are separate inputs. Keep the original ZIP as a backup.
 
 ## Select a profile
 
-1. Stop the active session and restore the emulator if prompted. Choose **KR** next to Setup. New installations start on **Global**. The launcher remembers the last selected region.
+1. Stop the active session and restore the emulator if prompted. In **Setup → Game files**, use **Select game folder** on first installation or **Change game files → Game folder and APKs** if Global is installed. Select the [matching KR files](#rebuild-the-content-from-local-files). The launcher detects the region from the folder or prepared manifest and activates it after verification.
 2. Use **Open data folder** to check the active profile. On a Global installation, KR gets a separate `regions/KR` folder. An existing standalone KR installation with a recognized content manifest keeps its original location and uses `regions/Global` for Global. Switching profiles leaves saves and installed files in place.
-3. In **Setup**, install the [matching game files](#rebuild-the-content-from-local-files). Choose **Local account → Select save ZIP** to import a local server export with `server.sqlite3` and `server.sqlite3.sha256` at its root. You can import the same ZIP in each profile. Progress is independent after import.
+3. Check that Setup shows **KR 3.59.0**. Choose **Local account → Select save ZIP** to import a local server export with `server.sqlite3` and `server.sqlite3.sha256` at its root. You can import the same ZIP in each profile. Progress is independent after import.
 4. Choose **Server only** for the dashboard. For Android, use a dedicated offline instance with the KR package. On Windows, use a non-main MuMu Player 12 instance running Android 12. Refresh the instance list, select the instance and click **Play**. Choose Guest if prompted. Keep online play on a separate instance.
-5. Stop the session before changing regions. Use the existing launcher update controls for both profiles. See the [Windows guide](windows-launcher-preview.md) for shared setup and troubleshooting.
+5. Once both regions are installed, use the selector next to Setup to switch between them with the session stopped. The launcher remembers the selection. With only one region installed it opens that profile automatically and hides the selector. See the [Windows guide](windows-launcher-preview.md) for shared setup and troubleshooting.
 
 ## Rebuild the content from local files
 

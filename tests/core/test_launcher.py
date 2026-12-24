@@ -68,12 +68,12 @@ class LauncherViewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "backend error"):
                 ui.run_profile(Mock(), home)
 
-    def apk_update_launcher(self, *, korean=False):
+    def empty_launcher(self, profile=None):
         import tkinter as tk
 
         from guardian_tales.launcher.ui import Launcher
 
-        profile = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        profile = profile or Path(self.enterContext(tempfile.TemporaryDirectory()))
         root = tk.Tk()
         root.withdraw()
 
@@ -83,11 +83,14 @@ class LauncherViewTests(unittest.TestCase):
             root.destroy()
 
         self.addCleanup(close_window)
-        with patch.object(Launcher, "detect"):
-            ui = Launcher(root, profile)
-            if korean:
-                ui.switch_region("KR")
+        self.enterContext(patch.object(Launcher, "detect"))
         self.enterContext(patch("threading.Thread.start", lambda thread: thread.run()))
+        return Launcher(root, profile)
+
+    def apk_update_launcher(self, *, korean=False):
+        ui = self.empty_launcher()
+        if korean:
+            ui.switch_region("KR")
         self.enterContext(
             patch("guardian_tales.launcher.ui.content_status", return_value="verified")
         )
@@ -314,6 +317,80 @@ class LauncherViewTests(unittest.TestCase):
             )
             start.assert_not_called()
 
+    def test_auto_region_only_shows_switcher_for_two_verified_installs(self):
+        from guardian_tales.content.versions import client_identity
+
+        for first, second in (("3.58.0", "3.59.0"), ("3.59.0", "3.58.0")):
+            with self.subTest(first=first):
+                ui = self.empty_launcher()
+                self.assertFalse(ui.region_button.winfo_manager())
+                dump = ui.home / "dump"
+                (dump / "static_data").mkdir(parents=True)
+                (dump / "Android.index").touch()
+                version_file = dump / "assetbundle-version"
+
+                def install(folder, apks, content, *, progress, replace, expected_kr):
+                    version = version_file.read_text()
+                    self.assertEqual(expected_kr, version == "3.59.0")
+                    self.assertEqual(replace, content.exists())
+                    (content / "reference").mkdir(parents=True, exist_ok=True)
+                    (content / "reference/static_data_get.bin").touch()
+                    (content / "manifest.json").touch()
+                    (content / "content-manifest.json").write_text(
+                        json.dumps({"client": client_identity(version)})
+                    )
+                    (content / "import-report.json").write_text(
+                        json.dumps({"result": "PASS", "content_id": "test"})
+                    )
+                    return {}
+
+                with patch("guardian_tales.launcher.ui.install_dump", side_effect=install):
+                    for index, version in enumerate((first, second)):
+                        version_file.write_text(version)
+                        ui.import_files(dump, apks=("base.apk",), replace=bool(index))
+                        ui.poll()
+                        self.assertEqual(ui.client_version, version)
+                        self.assertEqual(bool(ui.region_button.winfo_manager()), bool(index))
+                        self.assertIn(version, ui.files_ready["text"])
+                        ui.session.state.mkdir()
+                        (ui.session.state / "server.sqlite3").write_text(version)
+                    ui.switch_region("Global")
+                    original = ui.session.profile
+                    version_file.write_text("3.57.0")
+                    ui.import_files(dump, apks=("base.apk",), replace=True)
+                    ui.poll()
+                    self.assertEqual(ui.session.profile, original)
+                    self.assertEqual(ui.client_version, "3.57.0")
+                    self.assertEqual((ui.session.state / "server.sqlite3").read_text(), "3.58.0")
+                    ui.switch_region("KR")
+                    self.assertEqual((ui.session.state / "server.sqlite3").read_text(), "3.59.0")
+                    (ui.session.content / "import-report.json").unlink()
+                    ui.render()
+                    self.assertFalse(ui.region_button.winfo_manager())
+                    reopened = self.empty_launcher(ui.home)
+                    self.assertEqual(reopened.region, "Global")
+                    self.assertFalse(reopened.region_button.winfo_manager())
+
+    def test_failed_or_cancelled_kr_import_keeps_the_existing_profile(self):
+        ui = self.empty_launcher()
+        manifest = ui.home / "content-manifest.json"
+        manifest.write_text(json.dumps({"client": {"version": "3.59.0", "region": "kr"}}))
+        with patch(
+            "guardian_tales.launcher.ui.install_content", side_effect=ValueError("Invalid archive")
+        ) as install:
+            ui.import_files(manifest)
+            ui.poll()
+            self.assertEqual(install.call_args.args[1], ui.home / "regions/KR/local/client-data")
+            self.assertTrue(install.call_args.kwargs["expected_kr"])
+            self.assertFalse(install.call_args.kwargs["replace"])
+            self.assertIn("Invalid archive", ui.files_status.label["text"])
+            with patch("guardian_tales.launcher.ui.filedialog.askopenfilename", return_value=""):
+                ui.pick_content()
+            install.assert_called_once()
+        self.assertFalse(ui.region_file.exists())
+        self.assertEqual(ui.region, "Global")
+        self.assertFalse(ui.region_button.winfo_manager())
+
     def test_game_file_pickers_install_or_replace_the_selected_content(self):
         import tkinter as tk
 
@@ -337,6 +414,7 @@ class LauncherViewTests(unittest.TestCase):
                         return_value="content-manifest.json",
                     ),
                     patch.object(ui, "task") as task,
+                    patch("guardian_tales.launcher.ui.selected_version", return_value="3.58.0"),
                     patch("guardian_tales.launcher.ui.install_dump") as dump,
                     patch("guardian_tales.launcher.ui.install_content") as pack,
                 ):

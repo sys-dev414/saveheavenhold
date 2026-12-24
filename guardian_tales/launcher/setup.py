@@ -259,10 +259,19 @@ def _finish_content(destination, stage, progress):
         stage.rmdir()
 
 
+def selected_version(source, *, dump):
+    """Read the selected build before choosing a profile. Installation rechecks it."""
+    if dump:
+        from guardian_tales.content.dump_import import game_directory
+
+        return bundle_version(game_directory(source) / "assetbundle-version")
+    return manifest_version(json.loads(Path(source).read_text(encoding="utf-8")))
+
+
 def check_region(version, expected_kr):
     if expected_kr is not None and is_kr(version) != expected_kr:
         label = "KR" if is_kr(version) else "Global"
-        raise ValueError(f"These files belong to {label}. Switch to the {label} profile first.")
+        raise ValueError(f"These {label} files do not match the destination profile.")
 
 
 def retry_content(destination, *, progress=None, expected_kr=None):

@@ -31,6 +31,9 @@ ONDEMAND = "AssetBundles/Android/ondemand/"
 def game_directory(selection):
     root = Path(selection).resolve(strict=True)
     candidates = {root, root / "files"}
+    # Extracting a package-named archive can add an extra directory with the same name.
+    for package in {package_name(version) for version in BUILDS}:
+        candidates.add(root / package / package / "files")
     for pattern in ("game/*/files", "Android/data/*/files", "*/files", "data/*/files"):
         candidates.update(root.glob(pattern))
     found = [

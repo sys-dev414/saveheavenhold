@@ -201,7 +201,7 @@ class ContentPackTests(unittest.TestCase):
         save = destination.parent / "state/server.sqlite3"
         save.parent.mkdir()
         save.write_bytes(b"existing progress")
-        with self.assertRaisesRegex(ValueError, "Switch to the Global profile"):
+        with self.assertRaisesRegex(ValueError, "Global files do not match"):
             install_content(source, destination, replace=True, expected_kr=True)
         self.assertEqual((destination / "content-manifest.json").read_bytes(), previous)
         self.assertEqual(save.read_bytes(), b"existing progress")
