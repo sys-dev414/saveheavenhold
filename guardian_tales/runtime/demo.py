@@ -32,14 +32,16 @@ async def run_demo(cert_dir):
         server = LocalServer(directory, 0, 0, 0, cert_dir=cert_dir)
         await server.start()
         try:
-            api = await probe(server.ports["api"], 3, cert_dir)
-            guest = await probe_bootstrap(server.ports["api"], cert_dir)
-            platform = await probe_platform(server.ports["auth"], cert_dir)
+            version = server.client_version
+            api = await probe(server.ports["api"], 3, cert_dir, version=version)
+            guest = await probe_bootstrap(server.ports["api"], cert_dir, version=version)
+            platform = await probe_platform(server.ports["auth"], cert_dir, version=version)
             assert server.status()["counters"]["pongs_sent"] == 3
             print(
                 json.dumps(
                     dict(
                         result="PASS",
+                        client_version=version,
                         external_network_disabled=isolated,
                         network_interfaces=interfaces,
                         api_pongs=len(api["pongs"]),

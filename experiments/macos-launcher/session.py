@@ -10,7 +10,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 
 from guardian_tales.content.dump_import import inspect_apks
-from guardian_tales.content.versions import DEFAULT_VERSION, GLOBAL_BUILDS, installed_version
+from guardian_tales.content.versions import BUILDS, DEFAULT_VERSION, installed_version, package_name
 from guardian_tales.launcher.session import (
     GameUpdateRequired,
     Session,
@@ -22,7 +22,7 @@ from guardian_tales.launcher.session import (
     startup_step,
 )
 from guardian_tales.launcher.setup import content_status
-from guardian_tales.runtime.android_bridge import PACKAGE
+from guardian_tales.runtime.android_bridge import PACKAGE as PACKAGE
 from guardian_tales.runtime.mac_bridge import LocalDevice, local_serial, restore_mac_session
 from guardian_tales.runtime.service_control import active_services
 from guardian_tales.runtime.state_lock import StateLock
@@ -181,9 +181,10 @@ def ready_device(adb, serial, *, app=None, bundle=None, start_stopped=False):
     raise ValueError(f"Android at {serial} is unavailable. {last_error}")
 
 
-def game_installed(device):
-    installed = device.call("shell", "pm", "list", "packages", "--user", "current", PACKAGE)
-    return f"package:{PACKAGE}".encode() in installed.splitlines()
+def game_installed(device, version=DEFAULT_VERSION):
+    app = package_name(version)
+    installed = device.call("shell", "pm", "list", "packages", "--user", "current", app)
+    return f"package:{app}".encode() in installed.splitlines()
 
 
 def game_update(device, version):
@@ -200,10 +201,10 @@ def install_game(
 ):
     device = device or LocalDevice(adb, serial)
     flags = []
-    if game_installed(device):
+    if game_installed(device, version):
         update = game_update(device, version)
         if not update:
-            return f"Guardian Tales {version} ({GLOBAL_BUILDS[version]}) is already installed."
+            return f"Guardian Tales {version} ({BUILDS[version]}) is already installed."
         if not allow_update:
             raise ValueError(f"{update} Retry to confirm the update.")
         flags.append("-r")
@@ -221,7 +222,7 @@ def install_game(
                     action,
                     *flags,
                     "--pkg",
-                    PACKAGE,
+                    package_name(version),
                     *packages,
                 ],
                 capture_output=True,
@@ -236,7 +237,7 @@ def install_game(
             raise apk_install_error(reply.stdout + "\n" + reply.stderr)
     device.inspect(version)
     action = "updated" if flags else "installed"
-    return f"Guardian Tales {version} ({GLOBAL_BUILDS[version]}) {action} and verified."
+    return f"Guardian Tales {version} ({BUILDS[version]}) {action} and verified."
 
 
 class MacSession(Session):
@@ -359,7 +360,7 @@ class MacSession(Session):
         if not self.game_device:
             raise ValueError("Start a local MuMu session first.")
         self.ensure_alive()
-        open_game_activity(self.game_device.serial, self.game_device.call)
+        open_game_activity(self.game_device.serial, self.game_device.call, self.client_version)
 
     def bridge_record(self):
         if (self.bridge / "mac-forward.json").is_file():

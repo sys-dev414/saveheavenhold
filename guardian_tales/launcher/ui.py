@@ -14,7 +14,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from guardian_tales.content.content_pack import check
-from guardian_tales.content.versions import installed_version
+from guardian_tales.content.versions import KR_VERSION, installed_version, is_kr, package_name
 from guardian_tales.launcher import updates
 from guardian_tales.launcher.appearance import (
     BG,
@@ -215,16 +215,14 @@ class UpdatePreview(tk.Toplevel):
 class Launcher:
     session_class = Session
     settings_name = "launcher.json"
-    window_title = "Guardian Tales · Local launcher"
-    version_label = "Development build"
+    window_title = "Guardian Tales · KR local launcher"
+    version_label = f"Local fork · KR {KR_VERSION} / Global"
 
     update_platform = "Windows"
     updater = updates
 
     def update_package(self):
-        package = Path(sys.executable).resolve().parent.parent
-        if (package / updates.STAMP).is_file() and (package / "Launcher.exe").is_file():
-            return package
+        # Upstream Windows releases would replace this fork with a Global-only launcher.
         return None
 
     def initial_cli(self):
@@ -532,9 +530,12 @@ class Launcher:
 
     def render(self):
         pending = False
+        self.client_version = None
         try:
             pending = content_pending(self.session.content)
             content = content_status(self.session.content)
+            if content:
+                self.client_version = installed_version(self.session.content)
         except (OSError, ValueError, KeyError):
             content = None
             self.pack_state.set("Incomplete installation")
@@ -601,6 +602,8 @@ class Launcher:
             platform = "Local backend and web panel"
         self.platform.configure(text=platform)
         files = "✓ Game files verified" if content and not pending else "Game files pending"
+        if content and not pending and is_kr(self.client_version):
+            files = f"✓ KR {self.client_version} verified"
         account = "✓ Account ready" if saved else "Account pending"
         self.files_ready.configure(text=files, fg=MINT if content and not pending else MUTED)
         self.account_ready.configure(text=account, fg=MINT if saved else MUTED)
@@ -678,8 +681,11 @@ class Launcher:
             if self.session.content.exists() and not running and not self.busy
             else "disabled"
         )
+        # An empty profile has no package identity. Never fall back to a Global APK here.
         self.apk["state"] = (
-            "normal" if self.selection() and not running and not self.busy else "disabled"
+            "normal"
+            if self.selection() and content and not pending and not running and not self.busy
+            else "disabled"
         )
         if self.selection() and not running:
             self.apk.pack(side="left", padx=(6, 0))
@@ -807,12 +813,23 @@ class Launcher:
             )
 
     def pick_dump(self, *, replace=False):
-        folder = filedialog.askdirectory(title="Select a Global 3.57.0 or 3.58.0 game dump")
+        folder = filedialog.askdirectory(
+            title=f"Select a KR {KR_VERSION} or Global 3.57.0 / 3.58.0 game dump"
+        )
         if not folder:
             return
+        dump = Path(folder)
+        apk_dir = next(
+            (
+                path
+                for path in (dump / "APKs", dump / "apk", dump / package_name(KR_VERSION) / "APKs")
+                if path.is_dir()
+            ),
+            dump,
+        )
         paths = filedialog.askopenfilenames(
             title="Select base.apk AND its splits, or one complete APKS archive",
-            initialdir=str(Path(folder) / "apk") if (Path(folder) / "apk").is_dir() else folder,
+            initialdir=str(apk_dir),
             filetypes=[("Android game packages", ("*.apk", "*.apks"))],
         )
         if not paths:
@@ -1018,12 +1035,15 @@ class Launcher:
         def confirm_install(result):
             version, paths = result
             name = target[1]
+            edition = "KR" if is_kr(version) else "Global"
             if update:
                 title = "Update Guardian Tales and play"
                 prompt = f"Update Guardian Tales on {name} from {update.installed_version} to {version} and then play?"
             else:
                 title = "Install or update Guardian Tales"
-                prompt = f"Install Guardian Tales {version} on {name}? If an older supported build is installed, it will be updated."
+                prompt = f"Install Guardian Tales {edition} {version} on {name}? Use a dedicated offline instance."
+                if not is_kr(version):
+                    prompt += " An older supported Global build will be updated."
             source = (
                 "The launcher will use the APKs you imported."
                 if paths
@@ -1039,7 +1059,7 @@ class Launcher:
             if not paths:
                 paths = filedialog.askopenfilenames(
                     parent=self.root,
-                    title=f"Select the Global {version} APKs for {name}",
+                    title=f"Select the {edition} {version} APKs for {name}",
                     filetypes=[("Android game packages", ("*.apks", "*.apk"))],
                 )
                 if not paths:
@@ -1074,13 +1094,19 @@ class Launcher:
 
     def start(self):
         target = self.selection()
-        if target and self.settings.get("confirmed") != list(target):
+        korean = is_kr(self.client_version)
+        confirmation = "confirmed_kr" if korean else "confirmed"
+        if target and self.settings.get(confirmation) != list(target):
+            edition = f" KR {self.client_version}" if korean else ""
             if not messagebox.askokcancel(
                 "Connect dedicated instance",
-                f"Play Guardian Tales on {target[1]}? The launcher opens the game when the local session is ready. The bridge temporarily changes this instance's routing and certificate trust and restores them on Stop.",
+                f"Play Guardian Tales{edition} on {target[1]}? Use a dedicated offline instance. "
+                "Keep your online game on a separate instance. The launcher can install the game "
+                "if missing and opens it when the session is ready. Stop restores temporary "
+                "routing and certificate trust.",
             ):
                 return
-            self.settings["confirmed"] = list(target)
+            self.settings[confirmation] = list(target)
             self.remember()
         text = (
             f"Guardian Tales opened on {target[1]}."
@@ -1182,10 +1208,12 @@ class Launcher:
 
 def main():
     portable = Path(sys.executable).resolve().parent
-    if (portable.parent / "Launcher.exe").is_file():
+    if os.environ.get("GTKR_PROFILE"):
+        home = Path(os.environ["GTKR_PROFILE"]).expanduser().resolve()
+    elif (portable.parent / "Launcher.exe").is_file():
         home = updates.installation_root(portable.parent) / "Player data"
     else:
-        home = Path(os.environ["LOCALAPPDATA"]) / "Guardian Tales Launcher Preview"
+        home = Path(os.environ["LOCALAPPDATA"]) / "Guardian Tales KR Launcher Preview"
     root = tk.Tk()
     try:
         home.mkdir(parents=True, exist_ok=True)

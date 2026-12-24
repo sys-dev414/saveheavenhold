@@ -11,9 +11,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from guardian_tales.content.versions import DEFAULT_VERSION, GLOBAL_BUILDS
+from guardian_tales.content.versions import BUILDS, DEFAULT_VERSION, package_name
 
-from .android_bridge import PACKAGE, command, matches_game_build, preflight
+from .android_bridge import command, matches_game_build, preflight
 from .state_lock import StateLock
 
 
@@ -73,14 +73,16 @@ class LocalDevice:
     def inspect(self, version=DEFAULT_VERSION, *, validate_build=None):
         release = self.call("shell", "getprop", "ro.build.version.release").decode().strip()
         abis = self.call("shell", "getprop", "ro.product.cpu.abilist").decode().strip().split(",")
-        package = self.call("shell", "dumpsys", "package", PACKAGE).decode(errors="replace")
+        package = self.call("shell", "dumpsys", "package", package_name(version)).decode(
+            errors="replace"
+        )
         if "arm64-v8a" not in abis:
             raise ValueError("The selected device does not advertise arm64-v8a")
         if validate_build is not None:
             validate_build(package, version)
         elif not matches_game_build(package, version):
             raise ValueError(
-                f"Install the European Google Play build {version}/{GLOBAL_BUILDS[version]} on this device"
+                f"Install {package_name(version)} {version}/{BUILDS[version]} on this device"
             )
         return release
 
@@ -206,7 +208,7 @@ def main(argv=None):
     parser.add_argument("--session-dir", type=Path, default=Path("local/mac-android-bridge"))
     parser.add_argument("--cert-dir", type=Path, default=Path("local/client-tls"))
     parser.add_argument("--cdn-port", type=int, default=18081)
-    parser.add_argument("--client-version", choices=GLOBAL_BUILDS, default=DEFAULT_VERSION)
+    parser.add_argument("--client-version", choices=BUILDS, default=DEFAULT_VERSION)
     parser.add_argument(
         "--expected-identity", help="Require the Android installation selected by the launcher"
     )
@@ -225,7 +227,7 @@ def main(argv=None):
             release = device.inspect(args.client_version)
             device.mappings()
             print(
-                f"ADB CHECK PASSED: {args.serial}, Android {release}, ARM64, game {args.client_version}/{GLOBAL_BUILDS[args.client_version]}."
+                f"ADB CHECK PASSED: {args.serial}, Android {release}, ARM64, game {args.client_version}/{BUILDS[args.client_version]}."
             )
             return
         args.session_dir.mkdir(parents=True, exist_ok=True)

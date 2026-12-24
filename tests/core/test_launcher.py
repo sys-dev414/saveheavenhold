@@ -57,6 +57,55 @@ class LauncherViewTests(unittest.TestCase):
         ui.render()
         return ui, target
 
+    def test_korean_profile_shows_version_and_requires_its_own_dedicated_target(self):
+        from guardian_tales.launcher import ui as view
+
+        ui, target = self.apk_update_launcher()
+        (ui.session.content / "content-manifest.json").write_text(
+            json.dumps({"client": {"version": "3.59.0", "version_code": 435, "region": "kr"}})
+        )
+        ui.render()
+        self.assertIn("KR 3.59.0", ui.files_ready["text"])
+        with (
+            patch.object(ui.session, "start") as start,
+            patch.object(view.messagebox, "askokcancel", side_effect=[False, True]) as confirm,
+        ):
+            ui.start()
+            self.assertIn("KR 3.59.0", confirm.call_args.args[1])
+            start.assert_not_called()
+            ui.start()
+            ui.poll()
+            self.assertEqual(ui.settings["confirmed_kr"], list(target))
+            self.assertEqual(start.call_args.args[1], target)
+
+    def test_korean_setup_cannot_install_or_start_from_an_incomplete_profile(self):
+        from guardian_tales.launcher import ui as view
+
+        ui, _ = self.apk_update_launcher()
+        manifest = ui.session.content / "content-manifest.json"
+        manifest.write_text(json.dumps({"client": {"version": "3.59.0", "version_code": 435}}))
+        (ui.session.state / "server.sqlite3").unlink()
+        with (
+            patch.object(ui.session, "start") as start,
+            patch.object(view, "install_apks") as install,
+            patch.object(view.messagebox, "askyesno", return_value=False) as confirm,
+            patch.object(view.messagebox, "askokcancel") as play,
+            patch.object(view.filedialog, "askopenfilenames") as pick,
+        ):
+            ui.render()
+            self.assertTrue(ui.start_button.instate(["disabled"]))
+            ui.start_button.invoke()
+            ui.apk.invoke()
+            ui.poll()
+            self.assertIn("KR 3.59.0", confirm.call_args.args[1])
+            with patch.object(view, "content_status", return_value=None):
+                ui.render()
+                self.assertTrue(ui.apk.instate(["disabled"]))
+            start.assert_not_called()
+            play.assert_not_called()
+            pick.assert_not_called()
+            install.assert_not_called()
+
     def test_launcher_preview_waits_for_confirmation_even_for_a_same_version_rebuild(self):
         from guardian_tales.launcher.ui import UpdatePreview
 
@@ -252,10 +301,12 @@ class LauncherViewTests(unittest.TestCase):
                 (content / "reference").mkdir(parents=True)
                 for name in (
                     "manifest.json",
-                    "content-manifest.json",
                     "reference/static_data_get.bin",
                 ):
                     (content / name).touch()
+                (content / "content-manifest.json").write_text(
+                    json.dumps({"client": {"version": "3.57.0", "version_code": 431}})
+                )
                 (content / "import-report.json").write_text(
                     json.dumps({"result": "PASS", "content_id": "test"})
                 )
@@ -760,6 +811,29 @@ class LauncherPlayTests(unittest.TestCase):
         sessions.preflight.assert_called_once_with(self.session.cert, 18081, "3.58.0")
         self.session.stop()
 
+    def test_kr_play_checks_and_opens_only_the_korean_package(self):
+        self.session.content.mkdir()
+        (self.session.content / "content-manifest.json").write_text(
+            json.dumps({"client": {"version": "3.59.0", "version_code": 435, "region": "kr"}})
+        )
+        package = "com.kakaogames.gdtskr"
+        component = package + "/.Main"
+        self.device.adb.side_effect = [
+            b"versionName=3.59.0\nversionCode=435",
+            self.component.encode(),
+            component.encode(),
+            b"Status: ok",
+        ]
+        with self.assertRaisesRegex(SessionIssue, "could not find"):
+            self.play()
+        self.assertEqual(self.session.cert.name, "client-tls-kr")
+        self.device.adb.assert_any_call("shell", "dumpsys", "package", package)
+        self.assertEqual(self.device.adb.call_args.args[-2:], ("-p", package))
+        sessions.preflight.assert_called_once_with(self.session.cert, 18081, "3.59.0")
+        self.session.open_game()
+        self.assertEqual(self.device.adb.call_args.args[-2:], ("-n", component))
+        self.session.stop()
+
     def test_app_launch_failure_keeps_session_and_retries_only_the_app(self):
         self.device.adb.side_effect = [
             b"versionName=3.57.0\nversionCode=431",
@@ -936,6 +1010,27 @@ class LauncherDeviceTests(unittest.TestCase):
         device.adb.assert_any_call(
             "install-multiple", "--pkg", "com.kakaogames.gdts", "base.apk", "arm64.apk"
         )
+
+    @patch("guardian_tales.launcher.session.connect_device")
+    def test_kr_installs_only_its_matching_package_and_never_upgrades_global(self, connect):
+        device = connect.return_value
+        package = "com.kakaogames.gdtskr"
+        files = ["base.apk", "arm64.apk"]
+        device.adb.side_effect = [b"", b"Success", b"versionName=3.59.0\nversionCode=435"]
+        with patch("guardian_tales.content.dump_import.inspect_apks") as inspect:
+            install_apks("cli", (2, "Test"), files, version="3.59.0")
+        device.adb.assert_any_call("shell", "pm", "path", package, check=False)
+        device.adb.assert_any_call("install-multiple", "--pkg", package, *files)
+        inspect.assert_called_once_with(files, expected_version="3.59.0")
+        device.adb.reset_mock()
+        device.adb.side_effect = [
+            b"package:/installed/base.apk",
+            b"versionName=3.58.0\nversionCode=433",
+        ]
+        with self.assertRaises(SessionIssue) as mismatch:
+            install_apks("cli", (2, "Test"), files, version="3.59.0", allow_update=True)
+        self.assertEqual(mismatch.exception.action, "Refresh MuMu")
+        self.assertEqual([c.args[0] for c in device.adb.call_args_list], ["shell", "shell"])
 
     @patch("guardian_tales.launcher.session.connect_device")
     def test_mismatched_selection_is_rejected_before_install(self, connect):

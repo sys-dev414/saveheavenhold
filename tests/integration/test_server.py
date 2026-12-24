@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 from guardian_tales.content.reference import default_cert_dir
 from guardian_tales.runtime.bootstrap import BootstrapSession, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
+from guardian_tales.runtime.probe import probe, probe_bootstrap, probe_platform
 from guardian_tales.runtime.protocol import (
     Packet,
     PacketError,
@@ -277,7 +278,7 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.server.status()["game_state_implemented"])
         await self.finish(writer)
 
-    async def app_info(self, version):
+    async def app_info(self, version, app_id="422316"):
         reader, writer = await asyncio.open_connection(
             "127.0.0.1",
             self.server.ports["auth"],
@@ -286,7 +287,7 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             ssl_handshake_timeout=5,
         )
         body = json.dumps(
-            {"Version": "v" + version, "Market": "googleplay", "SystemInfo": {"AppId": "422316"}}
+            {"Version": "v" + version, "Market": "googleplay", "SystemInfo": {"AppId": app_id}}
         ).encode()
         header = (
             b"POST /app-info HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: "
@@ -335,6 +336,41 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(body["Error"], "LOCAL_UNSUPPORTED_CLIENT")
                     self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b"")
                 await self.finish(writer)
+
+    async def test_korean_client_configuration_and_guest_bootstrap_over_tls(self):
+        await self.server.close()
+        content = Path(self.temp.name) / "kr"
+        refs = content / "reference"
+        refs.mkdir(parents=True)
+        client = {"version": "3.59.0", "version_code": 435, "region": "kr"}
+        (content / "content-manifest.json").write_text(json.dumps({"client": client}))
+        self.server = LocalServer(self.temp.name, 0, 0, 0, reference_dir=refs)
+        await self.server.start()
+        self.assertEqual(self.server.status()["client_region"], "kr")
+        for version, app_id in (("3.58.0", "441530"), ("3.59.0", "422316")):
+            response = await self.app_info(version, app_id)
+            self.assertTrue(response.startswith(b"HTTP/1.1 400 "))
+        response = await self.app_info("3.59.0", "441530")
+        self.assertTrue(response.startswith(b"HTTP/1.1 200 "))
+        self.assertNotIn(b"guardiantales.com", response)
+        app = json.loads(response.split(b"\r\n\r\n", 1)[1])["Body"]["AppInfoData"]
+        self.assertEqual(app["CdnAddress"], "http://127.0.0.1:18080/live/kr/03476")
+        self.assertEqual(app["ServerAddress"], f"127.0.0.1:{self.server.ports['api']}")
+        self.assertEqual(app["TermsPath"], "media/terms/kr/media_terms_policies_koKR.txt")
+        self.assertEqual(
+            app["PrivacyPolicyPath"], "media/terms/kr/media_terms_personal_info_koKR.txt"
+        )
+        self.assertEqual(app["ForceUpdateVersion"], "v3.59.0")
+        self.assertEqual(app["DeeplinkUrl"], "")
+        self.assertTrue(app["refundPolicyUrl"].startswith("http://127.0.0.1:"))
+        self.assertFalse(app["UpdateRequired"])
+        auth = await probe_platform(self.server.ports["auth"], version="3.59.0")
+        self.assertTrue(auth["local_guest_signup"])
+        api = self.server.ports["api"]
+        self.assertEqual(len((await probe(api, 1, version="3.59.0"))["pongs"]), 1)
+        bootstrap = await probe_bootstrap(api, version="3.59.0")
+        self.assertEqual(bootstrap["local_guest_sign_ins"], 2)
+        self.assertTrue(bootstrap["same_identity"])
 
     async def test_invalid_platform_length_does_not_kill_server(self):
         reader, writer = await asyncio.open_connection(
