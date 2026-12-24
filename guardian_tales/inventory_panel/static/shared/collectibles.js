@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { confirmAction, listFilters, notify, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, renderTypeFilters, selectTypeFilter, readOnlyMessage } from "/inventory-dom.js";
 
@@ -189,7 +190,7 @@ export function collection({ noun, groups }) {
   }
 
   async function load() {
-    const response = await fetch(api, {cache: "no-store"});
+    const response = await readState(api);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load " + plural + ".");
     entries = data[plural];
@@ -226,10 +227,7 @@ export function collection({ noun, groups }) {
     controls();
     note(removing ? "Removing " + noun + "…" : "Adding " + plural + "…");
     try {
-      const response = await fetch(api + (removing ? "/remove" : "/add"), {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(body),
-      });
+      const response = await postJson(api + (removing ? "/remove" : "/add"), body);
       const data = await response.json();
       if (!response.ok) {
         if (response.status === 423) writable = false;
@@ -258,7 +256,7 @@ export function collection({ noun, groups }) {
     if (checking || saving || !version || document.hidden) return;
     checking = true;
     try {
-      const response = await fetch("/api/game/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+      const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
       const allowed = response.ok && (await response.json()).writable;
       if (saving) return;
       if (allowed && !writable) await load();

@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, setPending, feedback, setArtwork } from "/panel.js";
 
 const endpoint = "/api/guild-war";
@@ -127,7 +128,7 @@ function lockControls() {
 async function refresh(message = "") {
   lockControls();
   try {
-    const response = await fetch(endpoint, {cache: "no-store"});
+    const response = await readState(endpoint);
     const next = await response.json();
     if (!response.ok) throw new Error(next.error || "Could not load Guild Wars.");
     display(next);
@@ -147,9 +148,7 @@ async function submit(action) {
   lockControls();
   feedback("Saving Guild Wars settings…");
   try {
-    const response = await fetch(endpoint, {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
-    });
+    const response = await postJson(endpoint, body);
     if (!response.ok) {
       const result = await response.json();
       if (response.status === 400) {

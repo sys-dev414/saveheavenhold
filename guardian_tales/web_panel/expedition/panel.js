@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, confirmDiscard, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 import { selectGate, showMap } from "/expedition-map.js";
 
@@ -138,7 +139,7 @@ function display(next) {
 async function refresh(message = "") {
   $("trial-toggle").disabled = $("controls").disabled = $("reload").disabled = true;
   try {
-    const response = await fetch(endpoint, {cache: "no-store"});
+    const response = await readState(endpoint);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load stage levels.");
     display(data);
@@ -163,9 +164,7 @@ async function save(body, message) {
   $("trial-toggle").disabled = $("controls").disabled = $("reload").disabled = true;
   feedback("Saving Expedition settings…");
   try {
-    const response = await fetch(endpoint, {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, revision: state.revision})
-    });
+    const response = await postJson(endpoint, {...body, revision: state.revision});
     if (!response.ok) {
       if (response.status === 400) $("trial-toggle").disabled = $("controls").disabled = false;
       const data = await response.json();

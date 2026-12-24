@@ -1,3 +1,4 @@
+import { postJson } from "/dashboard-api.js";
 import { $ } from "/inventory-dom.js";
 
 export function copyProtection(api, version, onChanged, reload, note) {
@@ -18,10 +19,7 @@ export function copyProtection(api, version, onChanged, reload, note) {
     workspace.inert = true;
     update();
     try {
-      const response = await fetch(api + "/" + action, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({id: copy.id, spec: copy.spec, version: version()}),
-      });
+      const response = await postJson(api + "/" + action, {id: copy.id, spec: copy.spec, version: version()});
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 423) writable = false;

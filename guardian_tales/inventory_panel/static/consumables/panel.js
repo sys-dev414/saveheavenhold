@@ -1,3 +1,4 @@
+import { readState } from "/dashboard-api.js";
 import { confirmDiscard, listFilters, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
@@ -36,7 +37,7 @@ async function checkAccess() {
   if (editor.saving || document.hidden) return;
   const request = ++statusRequest;
   try {
-    const response = await fetch("/api/game/status", {cache:"no-store", signal:AbortSignal.timeout(4000)});
+    const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
     if (!response.ok) throw new Error();
     const access = await response.json();
     if (request === statusRequest) setAccess(access.writable);
@@ -118,7 +119,7 @@ function drawGrid() {
 }
 
 async function load(id, group) {
-  const response = await fetch(api, {cache:"no-store"});
+  const response = await readState(api);
   if (!response.ok) throw new Error("Could not load the consumable inventory.");
   const data = await response.json();
   rows = data.rows;

@@ -1,3 +1,4 @@
+import { postJson } from "/dashboard-api.js";
 import { notify, setPending } from "/panel.js";
 import { $ } from "/inventory-dom.js";
 
@@ -53,8 +54,7 @@ export function quantityEditor(form, {api, accessId, lock, reload, saved}) {
     workspace.inert = true;
     update();
     try {
-      const response = await fetch(api, {method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({id: stack.id, version: stack.version, amount})});
+      const response = await postJson(api, {id: stack.id, version: stack.version, amount});
       const result = await response.json();
       if (response.status === 423) lock();
       if (response.status === 409) await reload();

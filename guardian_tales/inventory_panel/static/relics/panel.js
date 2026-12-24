@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { confirmDiscard, listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
@@ -135,7 +136,7 @@ async function checkAccess() {
   if (document.hidden || saving) return;
   const request = ++statusRequest;
   try {
-    const response = await fetch(relicApi + "/status", {cache:"no-store", signal:AbortSignal.timeout(4000)});
+    const response = await readState(relicApi + "/status", {signal: AbortSignal.timeout(4000)});
     if (!response.ok) throw new Error();
     const status = await response.json();
     if (request === statusRequest) setAccess(status.writable);
@@ -252,7 +253,7 @@ function filter() {
   drawGrid(); drawEditor(); syncUrl();
 }
 async function load() {
-  const response = await fetch(relicApi, {cache:"no-store"});
+  const response = await readState(relicApi);
   if (!response.ok) throw new Error("Could not load your relics.");
   data = await response.json(); bulk.reset(); drawFamilies(); filter(); setAccess(data.writable);
   $("open-relics-catalog").disabled = false;
@@ -321,8 +322,7 @@ $("editor").onsubmit = async e => {
   saving = true; document.querySelector(".workspace").inert = true; updateApplyButton();
   try {
     const id = selected;
-    const response = await fetch(relicApi,{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({id, revision:data.revision, version:current().version, changes})});
+    const response = await postJson(relicApi, {id, revision:data.revision, version:current().version, changes});
     const result = await response.json();
     if (response.status === 423) setAccess(false);
     if (response.status === 409) await load();

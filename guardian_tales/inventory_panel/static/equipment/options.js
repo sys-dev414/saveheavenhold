@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { notify, setPending } from "/panel.js";
 import { $, el, maxSelectedOptions, readOnlyMessage } from "/inventory-dom.js";
 
@@ -39,7 +40,7 @@ export function equipmentOptions(reload, onAccess) {
     if (document.hidden || busy) return;
     const request = ++check;
     try {
-      const res = await fetch("/api/game/status",{cache:"no-store",signal:AbortSignal.timeout(4000)});
+      const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
       if (!res.ok) throw new Error();
       const status = await res.json();
       if (request === check) access(status.writable);
@@ -159,7 +160,7 @@ export function equipmentOptions(reload, onAccess) {
     const upgrades = progression.changes();
     if (upgrades) body.progression = upgrades;
     try {
-      const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const res=await postJson(api, body);
       const result=await res.json();
       if (res.status===423) access(false);
       if (res.status===409) await reload();

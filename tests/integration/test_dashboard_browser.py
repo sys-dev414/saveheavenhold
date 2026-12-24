@@ -9,9 +9,11 @@ from pathlib import Path
 
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.content.static_tables import compress, digest
+from guardian_tales.inventory_panel.routes import TITLES
 from guardian_tales.inventory_panel.server import InventoryServer
 from guardian_tales.modes.guild import guild_raid
 from guardian_tales.runtime.state_lock import StateLock
+from guardian_tales.web_panel.routes import MODES
 from guardian_tales.web_panel.server import WebPanel
 from tests.guild.test_guild_raid import synthetic_catalog, synthetic_static
 from tests.inventory.test_inventory_panel import prepare_inventory
@@ -41,8 +43,50 @@ class DashboardBrowserTests(unittest.TestCase):
         page = self.browser.new_page()
         self.addCleanup(page.close)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
+        page.on("response", self.check_asset)
         page.goto(f"http://127.0.0.1:{panel.server_port}{path}")
         return page
+
+    def check_asset(self, response):
+        if response.request.resource_type in ("script", "stylesheet") and response.status >= 400:
+            self.errors.append(f"{response.status} {response.url}")
+
+    def test_dashboard_boots_every_tab_and_equipment_preview(self):
+        db = prepare_inventory(self.root)
+        panel = InventoryServer(0, db, self.refs, self.root)
+        page = self.open_dashboard(panel)
+        origin = f"http://127.0.0.1:{panel.server_port}"
+        # The synthetic save lacks some mode data. The shell still has to work.
+        for path in (
+            [mode.path for mode in MODES] + ["/" + slug for slug in TITLES] + ["/equipment/preview"]
+        ):
+            with self.subTest(path=path):
+                response = page.goto(origin + path)
+                self.assertEqual(response.status, 200)
+                active = "/equipment" if path == "/equipment/preview" else path
+                self.expect(page.locator(".dashboard-tabs [aria-current]")).to_have_attribute(
+                    "href", active
+                )
+                self.expect(page.locator(".dashboard-rail")).to_be_visible()
+                self.expect(page.locator("#backend-state")).to_be_visible()
+                self.assertEqual(self.errors, [])
+
+    def test_compact_layout_search_and_remembered_navigation(self):
+        db = prepare_inventory(self.root)
+        page = self.open_dashboard(InventoryServer(0, db, self.refs, self.root))
+        page.set_viewport_size({"width": 480, "height": 800})
+        page.locator(".density-switch").click()
+        search = page.locator("#search")
+        search.fill("Item 3")
+        page.locator(".search-field").filter(has=search).locator(".clear-search").click()
+        self.expect(search).to_have_value("")
+        page.locator('.dashboard-tabs a[href="/card"]').click()
+        self.expect(page.locator(".density-switch")).to_have_attribute("aria-pressed", "true")
+        sections = page.locator(".dashboard-sections")
+        sections.get_by_text("Game modes").click()
+        self.expect(sections.get_by_text("Inventory")).to_have_attribute("href", "/card")
+        sections.get_by_text("Inventory").click()
+        self.expect(page.locator("#cards .missing")).to_have_count(4)
 
     def tearDown(self):
         self.assertEqual(self.errors, [])

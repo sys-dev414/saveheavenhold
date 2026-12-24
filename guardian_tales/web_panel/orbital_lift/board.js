@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, confirmAction, listFilters, notify, rememberFilters, restoreChoice, setPending } from "/panel.js";
 
 const api = "/api/orbital-lift/boards";
@@ -296,7 +297,7 @@ export function startBoard(nextFloor, onSave, setTowerEditor, showOnMap) {
 
   async function refresh(keepDraft = false, number = current) {
     busy(true);
-    const response = await fetch(api + "/" + number, {cache: "no-store"});
+    const response = await readState(api + "/" + number);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load the enemy boards.");
     const preserve = keepDraft && state && draft() !== originalDraft &&
@@ -316,8 +317,7 @@ export function startBoard(nextFloor, onSave, setTowerEditor, showOnMap) {
     message("Saving floor " + current + "…");
     try {
       const board = restore ? null : {units, level: level.value === "" ? null : level.valueAsNumber};
-      const response = await fetch(api, {method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({floor: current, board, revision: state.revision})});
+      const response = await postJson(api, {floor: current, board, revision: state.revision});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save the board.");
       await refresh();

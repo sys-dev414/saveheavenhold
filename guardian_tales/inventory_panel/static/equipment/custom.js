@@ -1,3 +1,4 @@
+import { postJson } from "/dashboard-api.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
 
 const endpoint = "/api/game/equipment/custom";
@@ -113,8 +114,7 @@ export function customWeapons(types, tile, drawArt, created, reload) {
     busy = true;
     summary();
     try {
-      const res = await fetch(endpoint, {method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({id:base.id, look:look.spec, mixed:mixed.checked, version:data.inventoryVersion})});
+      const res = await postJson(endpoint, {id:base.id, look:look.spec, mixed:mixed.checked, version:data.inventoryVersion});
       const result = await res.json();
       if (res.status === 409) {
         dialog.close();

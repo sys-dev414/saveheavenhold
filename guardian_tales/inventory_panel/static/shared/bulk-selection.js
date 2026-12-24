@@ -1,3 +1,4 @@
+import { postJson } from "/dashboard-api.js";
 import { $, el, image, readOnlyMessage } from "/inventory-dom.js";
 
 export function bulkSelection({api, version, focusId, describe, onProtection, reload}) {
@@ -103,10 +104,7 @@ export function bulkSelection({api, version, focusId, describe, onProtection, re
     const rows = [...marked.values()];
     busy = true; workspace.inert = true; update();
     try {
-      const response = await fetch(api + "/" + action, {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({copies:rows.map(({id, spec}) => ({id, spec})), version:version()}),
-      });
+      const response = await postJson(api + "/" + action, {copies:rows.map(({id, spec}) => ({id, spec})), version:version()});
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 423) writable = false;

@@ -425,7 +425,8 @@ class RaidPanelTests(unittest.TestCase):
     def test_page_and_assets_load_without_a_catalog_and_api_reports_missing_data(self):
         (self.root / guild_raid.CATALOG).unlink()
         self.assertIn(b"Guild Raid", self.call("/"))
-        self.assertIn(b"fetch(", self.call("/raid.js"))
+        self.assertIn(b"/dashboard-api.js", self.call("/raid.js"))
+        self.assertIn(b"fetch(", self.call("/dashboard-api.js"))
         self.assertIn(b".banner", self.call("/panel.css"))
         self.assertIn(b".battlefield", self.call("/raid.css"))
         self.assertIn(b".day-card", self.call("/dka.css"))

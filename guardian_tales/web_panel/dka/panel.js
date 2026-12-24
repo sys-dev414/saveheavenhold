@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, setPending, elementIcon, feedback, setArtwork, withLoading } from "/panel.js";
 
 const elements = {None: "Basic", Darkness: "Dark", Ice: "Water", Nebula: "Space"};
@@ -101,7 +102,7 @@ async function refresh(message = "") {
   lockEditor(true);
   $("reload").disabled = true;
   try {
-    const response = await fetch("/api/dka", {cache: "no-store"});
+    const response = await readState("/api/dka");
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not load the arena catalog.");
     display(result);
@@ -133,9 +134,7 @@ $("editor").addEventListener("submit", async event => {
   $("reload").disabled = true;
   feedback("Preparing the arena calendar…");
   try {
-    const response = await fetch("/api/dka", {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
-    });
+    const response = await postJson("/api/dka", body);
     if (!response.ok) {
       const result = await response.json();
       lockEditor(response.status === 409);

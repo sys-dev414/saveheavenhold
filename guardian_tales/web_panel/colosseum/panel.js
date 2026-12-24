@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, confirmAction, feedback, listFilters, rememberFilters, restoreChoice, setPending, withLoading } from "/panel.js";
 import { equipmentColor, sizeItemSprite } from "/inventory-dom.js";
 
@@ -63,10 +64,8 @@ function sprite(h) {
 }
 
 async function request(body) {
-  const resp = await fetch("/api/colosseum", body ? {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({...body, version: data.version})
-  } : {cache:"no-store"});
+  const url = "/api/colosseum";
+  const resp = await (body ? postJson(url, {...body, version: data.version}) : readState(url));
   const result = await resp.json();
   if (!resp.ok) throw new Error(result.error || "Could not load Colosseum.");
   return result;

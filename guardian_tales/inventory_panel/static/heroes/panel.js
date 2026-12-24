@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, inventoryTile, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { heroCatalog } from "/hero-add.js";
@@ -13,11 +14,7 @@ restoreChoice($("sort"), filters.get("sort"));
 const recruits = heroCatalog(json, heroTile, id => load(id));
 
 async function json(url, body) {
-  const options = { cache: "no-store" };
-  if (body) Object.assign(options, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-  });
-  const response = await fetch(url, options);
+  const response = await (body ? postJson(url, body, {cache: "no-store"}) : readState(url));
   const result = await response.json();
   if (!response.ok) {
     const error = new Error(result.error || "Could not load the roster.");

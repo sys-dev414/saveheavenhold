@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, setPending, elementIcon, feedback, setArtwork, withLoading } from "/panel.js";
 
 const editor = $("editor");
@@ -188,8 +189,8 @@ function display(state) {
   renderLineup();
 }
 
-async function readState() {
-  const response = await fetch("/api/raid", {cache: "no-store"});
+async function readRaid() {
+  const response = await readState("/api/raid");
   const state = await response.json();
   if (!response.ok) throw new Error(state.error || "Could not load the Raid catalog.");
   return state;
@@ -199,7 +200,7 @@ async function reload() {
   $("controls").disabled = true;
   $("reload").disabled = true;
   try {
-    display(await readState());
+    display(await readRaid());
     $("controls").disabled = false;
     feedback("");
   } catch (error) {
@@ -235,16 +236,14 @@ editor.addEventListener("submit", async event => {
   let needsReload = false;
   let applied = false;
   try {
-    const response = await fetch("/api/raid", {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
-    });
+    const response = await postJson("/api/raid", body);
     if (!response.ok) {
       needsReload = response.status === 409;
       const answer = await response.json();
       throw new Error(answer.error || "Could not apply the rotation.");
     }
     applied = true;
-    display(await readState());
+    display(await readRaid());
     feedback("Rotation applied. Fully close and reopen Guardian Tales.");
   } catch (error) {
     feedback(applied ? "Rotation saved. Reload the panel to see the active lineup." : error.message, true);

@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { confirmAction, confirmDiscard, listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
 import { copyProtection } from "/copy-protection.js";
@@ -320,7 +321,7 @@ async function filter(fromSearch = false) {
   draw();
 }
 async function load() {
-  const res = await fetch(preview ? "/api/inventory" : "/api/game/equipment", {cache: "no-store"});
+  const res = await readState(preview ? "/api/inventory" : "/api/game/equipment");
   if (!res.ok) throw new Error("Could not load the equipment inventory.");
   const data = await res.json();
   listing = data;
@@ -395,9 +396,7 @@ async function updateCollection(path, body, nextId, message) {
   collectionAccess();
   body.version = listing.inventoryVersion;
   try {
-    const res = await fetch(equipmentApi + path, {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
-    });
+    const res = await postJson(equipmentApi + path, body);
     const result = await res.json();
     if (res.status === 423) editor.lock();
     if (res.status === 409) await load();
@@ -478,8 +477,7 @@ $("lock").onclick = async () => {
   if (!item) return;
   saving = true; $("lock").disabled = true;
   try {
-    const res = await fetch("/api/lock", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({id: item.id, locked: !item.locked, revision: listing.revision})});
+    const res = await postJson("/api/lock", {id: item.id, locked: !item.locked, revision: listing.revision});
     const result = await res.json();
     if (res.status === 409) await load();
     if (!res.ok) throw new Error(result.error || "Could not change protection.");
@@ -491,7 +489,7 @@ $("lock").onclick = async () => {
 $("end").onclick = async () => {
   if (!await confirmAction("End preview", "Close this preview and discard its temporary changes?", "End preview", true)) return;
   try {
-    const res = await fetch("/api/preview/close", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    const res = await postJson("/api/preview/close", {});
     if (!res.ok) throw new Error("Could not close the preview.");
     location.assign("/equipment");
   } catch (error) { note(error.message, true); }

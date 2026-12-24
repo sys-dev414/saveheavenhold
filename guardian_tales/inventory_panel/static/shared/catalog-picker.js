@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, el, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 
 function textStars(target, item) {
@@ -106,8 +107,7 @@ export function itemCatalog({section, types = new Map(), tile, drawArt, drawStar
     message = "Adding " + item.name + "…";
     state();
     try {
-      const response = await fetch(api + "/add", {method: "POST",
-        headers: {"Content-Type": "application/json"}, body: JSON.stringify({spec: item.spec, version, ...(customRelic ? {custom: true} : {})})});
+      const response = await postJson(api + "/add", {spec: item.spec, version, ...(customRelic ? {custom: true} : {})});
       const data = await response.json();
       if (!response.ok) {
         message = data.error || "Could not add the selected item.";
@@ -157,7 +157,7 @@ export function itemCatalog({section, types = new Map(), tile, drawArt, drawStar
       dialog.showModal();
       search.focus();
       try {
-        const res = await fetch(api + "/catalog", {cache: "no-store"});
+        const res = await readState(api + "/catalog");
         if (!res.ok) throw new Error("Could not load the catalog.");
         const data = await res.json();
         if (current !== request || !dialog.open) return;

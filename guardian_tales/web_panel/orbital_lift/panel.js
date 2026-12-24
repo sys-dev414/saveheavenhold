@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, notify, setPending, feedback } from "/panel.js";
 import { startBoard } from "/orbital-board.js";
 import { startTower } from "/orbital-tower.js";
@@ -21,7 +22,7 @@ function preview() {
 async function load(message = "") {
   $("controls").disabled = $("reload").disabled = true;
   try {
-    const res = await fetch(endpoint, {cache: "no-store"});
+    const res = await readState(endpoint);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load Orbital Lift progress.");
     saved = data;
@@ -48,10 +49,7 @@ $("editor").onsubmit = async event => {
   if ($("controls").disabled || $("apply").disabled) return;
   $("controls").disabled = $("reload").disabled = true;
   try {
-    const res = await fetch(endpoint, {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({version: saved.version, nextFloor: floor.valueAsNumber}),
-    });
+    const res = await postJson(endpoint, {version: saved.version, nextFloor: floor.valueAsNumber});
     const result = await res.json();
     if (!res.ok) throw new Error(result.error || "Could not save Orbital Lift progress.");
     await load("Progress saved.");
@@ -84,7 +82,7 @@ function levelButtons() {
 
 async function loadLevels(levelDraft) {
   $("level-controls").disabled = true;
-  const response = await fetch(levelEndpoint, {cache: "no-store"});
+  const response = await readState(levelEndpoint);
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Could not load enemy levels.");
   levelState = data;
@@ -106,10 +104,7 @@ async function saveEnemySettings(change) {
   $("level-controls").disabled = true;
   showLevelMessage("Saving…");
   try {
-    const response = await fetch(levelEndpoint, {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({...change, revision: levelState.revision}),
-    });
+    const response = await postJson(levelEndpoint, {...change, revision: levelState.revision});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not save enemy settings.");
     await loadLevels(levelDraft);

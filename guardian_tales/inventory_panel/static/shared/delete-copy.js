@@ -1,3 +1,4 @@
+import { postJson } from "/dashboard-api.js";
 import { $, readOnlyMessage } from "/inventory-dom.js";
 
 export function copyDeletion(api, selection, reload, note) {
@@ -49,10 +50,7 @@ export function copyDeletion(api, selection, reload, note) {
     busy = true;
     update();
     try {
-      const response = await fetch(api + (force.checked ? "/force-delete" : "/delete"), {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({id, spec, version}),
-      });
+      const response = await postJson(api + (force.checked ? "/force-delete" : "/delete"), {id, spec, version});
       const result = await response.json();
       if (!response.ok) {
         blocked = result.error || "Could not delete this copy.";

@@ -1,3 +1,4 @@
+import { readState, postBody } from "/dashboard-api.js";
 import { confirmAction, setPending, notify, withLoading } from "/panel.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
 
@@ -30,7 +31,7 @@ async function checkAccess() {
   if ((!state && !collections) || busy || document.hidden) return;
   const request = ++statusRequest;
   try {
-    const res = await fetch("/api/game/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+    const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
     if (!res.ok) throw new Error();
     const data = await res.json();
     if (request === statusRequest) access(data.writable);
@@ -40,9 +41,7 @@ async function checkAccess() {
 }
 
 async function json(url, body) {
-  const options = {cache: "no-store"};
-  if (body) Object.assign(options, {method: "POST", headers: {"Content-Type": "application/json"}, body});
-  const response = await fetch(url, options);
+  const response = await (body ? postBody(url, body, {cache: "no-store"}) : readState(url));
   const data = await response.json();
   if (!response.ok) {
     const error = new Error(data.error || "Cannot read mastery data.");

@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, confirmDiscard, feedback, listFilters, rememberFilters, setArtwork, setPending } from "/panel.js";
 
 function towerPath() { return $("tower").value === "normal" ? "/towers" : "/towers/" + $("tower").value; }
@@ -399,7 +400,7 @@ async function refresh(message = "", warning = false) {
   $("retry").hidden = true;
   $("floors-view").disabled = $("custom-view").disabled = true;
   try {
-    const response = await fetch("/api" + towerPath(), {cache: "no-store"});
+    const response = await readState("/api" + towerPath());
     const latest = await response.json();
     if (!response.ok) throw new Error(latest.error || "Could not load floors.");
     data = latest;
@@ -447,9 +448,7 @@ async function save(change) {
   if (!customView) renderMap();
   feedback("Saving changes…");
   try {
-    const response = await fetch("/api" + towerPath(), {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
-    });
+    const response = await postJson("/api" + towerPath(), body);
     if (!response.ok) {
       const result = await response.json();
       await refresh(result.error || "Could not save this floor.", true);

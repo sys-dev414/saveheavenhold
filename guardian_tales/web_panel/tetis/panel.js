@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, confirmDiscard, setPending, feedback } from "/panel.js";
 import { SpecialtyTree } from "/tetis-specialty.js";
 import { renderLoadout, loadoutChanges, loadoutValid, syncLoadoutSkills } from "/tetis-loadout.js";
@@ -66,7 +67,7 @@ function renderSeason() {
 async function load(message = "") {
   $("editor-controls").disabled = $("refresh").disabled = true;
   try {
-    const response = await fetch(endpoint, {cache: "no-store"});
+    const response = await readState(endpoint);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load Tetis progression.");
     const previous = $("season").value;
@@ -109,7 +110,7 @@ $("tetis-form").onsubmit = async event => {
   const body = {seasonId: season.id, revision: season.revision, ...changes()};
   $("editor-controls").disabled = $("refresh").disabled = true;
   try {
-    const response = await fetch(endpoint, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const response = await postJson(endpoint, body);
     if (!response.ok) {
       stale = response.status === 409;
       throw new Error((await response.json()).error || "Could not save Tetis progression.");

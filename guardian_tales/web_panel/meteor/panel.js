@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { $, setPending, feedback, setArtwork } from "/panel.js";
 
 const endpoint = "/api/meteor";
@@ -73,7 +74,7 @@ async function load(preferred = selectedId) {
   $("meteor-controls").disabled = true;
   $("meteor-retry").hidden = true;
   try {
-    const response = await fetch(endpoint, {cache: "no-store"});
+    const response = await readState(endpoint);
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not load Meteor seasons.");
     state = result;
@@ -104,11 +105,7 @@ async function save(season) {
   feedback("");
   let saved = false;
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({season, revision: state.revision})
-    });
+    const response = await postJson(endpoint, {season, revision: state.revision});
     if (!response.ok) {
       const result = await response.json();
       throw new Error(result.error || "Could not save the Meteor calendar.");

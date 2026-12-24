@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
 import { bulkSelection } from "/bulk-selection.js";
@@ -72,7 +73,7 @@ async function checkAccess() {
   if (document.hidden || saving) return;
   const id = ++accessRequest;
   try {
-    const res = await fetch("/api/game/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+    const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
     const status = res.ok && await res.json();
     if (id === accessRequest) setAccess(status.writable);
   } catch {
@@ -171,7 +172,7 @@ watchGridPageSize($("tiles"), pageSize => {
 });
 
 async function load(focusId) {
-  const response = await fetch(api, {cache: "no-store"});
+  const response = await readState(api);
   if (!response.ok) throw new Error("Could not load merch from the game save.");
   const data = await response.json();
   bulk.reset();
@@ -223,8 +224,7 @@ $("max-merch").onclick = async () => {
   document.querySelector(".workspace").inert = true;
   updateMax();
   try {
-    const res = await fetch(api + "/max", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({id, spec, version})});
+    const res = await postJson(api + "/max", {id, spec, version});
     const result = await res.json();
     if (!res.ok) {
       if (res.status === 409) await load(id);

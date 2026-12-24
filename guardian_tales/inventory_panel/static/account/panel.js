@@ -1,3 +1,4 @@
+import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
 import { profileAppearance } from "/account-appearance.js";
@@ -106,7 +107,7 @@ async function checkAccess() {
   if (!account || saving || document.hidden) return;
   const request = ++statusRequest;
   try {
-    const response = await fetch("/api/game/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+    const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
     if (!response.ok) throw new Error();
     const status = await response.json();
     if (request === statusRequest) access(status.writable);
@@ -281,7 +282,7 @@ async function load() {
   $("account-form").hidden = true;
   $("loading").hidden = false; $("loading").textContent = "Loading account…";
   try {
-    const response = await fetch(api, {cache: "no-store"});
+    const response = await readState(api);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Cannot load the account.");
     render(data);
@@ -339,7 +340,7 @@ $("apply").onclick = async () => {
   saving = true; ++statusRequest;
   $("account-form").inert = true; update();
   try {
-    const response = await fetch(api, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const response = await postJson(api, body);
     const data = await response.json();
     if (response.status === 423) access(false);
     if (response.status === 409) { stale = true; $("reload").hidden = false; }

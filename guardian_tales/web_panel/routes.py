@@ -162,6 +162,8 @@ API["/api/orbital-lift/enemy-level"] = Editor(
 )
 FILES = {"/panel.css": (ROOT / "shared/panel.css", CSS), "/panel.js": (ROOT / "shared/ui.js", JS)}
 FILES["/dashboard.css"] = (DASHBOARD / "dashboard.css", CSS)
+FILES["/dashboard-shell.js"] = (ROOT / "shared/shell.js", JS)
+FILES["/dashboard-api.js"] = (ROOT / "shared/api.js", JS)
 FILES["/backend.js"] = (ROOT / "shared/backend.js", JS)
 FILES["/tetis-specialty.js"] = (ROOT / "tetis/specialty.js", JS)
 FILES["/services.css"] = (ROOT / "shared/services.css", CSS)
