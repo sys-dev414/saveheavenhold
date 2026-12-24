@@ -1,3 +1,4 @@
+import { watchSaveAccess } from "/save-access.js";
 import { readState } from "/dashboard-api.js";
 import { confirmDiscard, listFilters, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
@@ -7,12 +8,12 @@ import { quantityEditor, quantityFormat as format } from "/quantity-editor.js";
 const api = "/api/game/consumables";
 const query = location.hash || location.search ? new URLSearchParams(location.hash.slice(1)) : listFilters();
 let visible = [], page = 0, pageSize = 24;
-let rows = [], selected = null, hasIcons = false, statusRequest = 0;
+let rows = [], selected = null, hasIcons = false;
 $("search").value = query.get("q") || "";
 
 const editor = quantityEditor($("editor"), {
   api, accessId: "access",
-  lock: () => { ++statusRequest; setAccess(false); },
+  lock: () => { saveAccess.invalidate(); setAccess(false); },
   reload: () => load(selected?.id, $("filter").value),
   saved: item => { showItem(item); drawGrid(); },
 });
@@ -33,18 +34,11 @@ function setAccess(allowed, text = readOnlyMessage) {
   editor.setWritable(writable);
 }
 
-async function checkAccess() {
-  if (editor.saving || document.hidden) return;
-  const request = ++statusRequest;
-  try {
-    const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-    if (!response.ok) throw new Error();
-    const access = await response.json();
-    if (request === statusRequest) setAccess(access.writable);
-  } catch {
-    if (request === statusRequest) setAccess(false, "Reconnect to the local save editor to apply changes.");
-  }
-}
+const saveAccess = watchSaveAccess({
+  paused: () => editor.saving,
+  update: setAccess,
+  unavailable: "Reconnect to the local save editor to apply changes.",
+});
 
 function syncUrl() {
   const params = new URLSearchParams();
@@ -137,7 +131,7 @@ async function load(id, group) {
     ...categories.values(),
   ]);
   $("filter").value = categories.has(group) ? group : "";
-  ++statusRequest;
+  saveAccess.invalidate();
   setAccess(data.writable);
   showItem(rows.find(r => r.id === id) || null);
   filter();
@@ -162,6 +156,3 @@ watchGridPageSize($("tiles"), size => {
   if (visible.length) drawGrid();
 });
 withLoading("tiles", load(Number(query.get("id")), query.get("type"))).catch(error => { $("range").textContent = error.message; });
-window.setInterval(checkAccess, 2500);
-document.addEventListener("visibilitychange", checkAccess);
-window.addEventListener("focus", checkAccess);

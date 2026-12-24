@@ -1,3 +1,4 @@
+import { watchSaveAccess } from "/save-access.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, image, inventoryTile, renderTypeFilters, selectTypeFilter, sizeItemSprite, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
@@ -5,7 +6,7 @@ import { bulkSelection } from "/bulk-selection.js";
 import { itemCatalog } from "/catalog-picker.js";
 
 let copies = [], visible = [], selected, rarity = "", page = 0, size = 24;
-let version, limits = {}, writable = false, saving = false, accessRequest = 0;
+let version, limits = {}, writable = false, saving = false;
 const api = "/api/game/merch";
 const bulk = bulkSelection({
   api, version: () => version, focusId: () => selected?.id, describe: row => row,
@@ -69,17 +70,10 @@ function setAccess(allowed) {
   updateMax();
 }
 
-async function checkAccess() {
-  if (document.hidden || saving) return;
-  const id = ++accessRequest;
-  try {
-    const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-    const status = res.ok && await res.json();
-    if (id === accessRequest) setAccess(status.writable);
-  } catch {
-    if (id === accessRequest) setAccess(false);
-  }
-}
+const saveAccess = watchSaveAccess({
+  paused: () => saving,
+  update: setAccess,
+});
 
 function sprite(row) {
   const img = image("/icon/" + row.spec + ".png");
@@ -178,7 +172,7 @@ async function load(focusId) {
   bulk.reset();
   version = data.version;
   limits = data.limits;
-  ++accessRequest;
+  saveAccess.invalidate();
   setAccess(data.writable);
   copies = data.copies.sort((a, b) => b.stars - a.stars || b.level - a.level ||
     a.name.localeCompare(b.name) || a.id - b.id);
@@ -220,7 +214,7 @@ $("max-merch").onclick = async () => {
   if ($("max-merch").disabled) return;
   const {id, spec, name} = selected;
   saving = true;
-  ++accessRequest;
+  saveAccess.invalidate();
   document.querySelector(".workspace").inert = true;
   updateMax();
   try {
@@ -245,6 +239,3 @@ withLoading("tiles", load()).catch(error => {
   $("error").hidden = false;
   $("range").textContent = "Merch unavailable";
 });
-window.setInterval(checkAccess, 2500);
-window.addEventListener("focus", checkAccess);
-document.addEventListener("visibilitychange", checkAccess);

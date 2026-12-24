@@ -1,3 +1,4 @@
+import { watchSaveAccess } from "/save-access.js";
 import { readState, postBody } from "/dashboard-api.js";
 import { confirmAction, setPending, notify, withLoading } from "/panel.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
@@ -8,7 +9,7 @@ const fields = new Map(), groups = new Map();
 let collections;
 let costs, available;
 let state, writable = false, busy = false, stale = false;
-let previewBody, timer, generation = 0, statusRequest = 0;
+let previewBody, timer, generation = 0;
 
 function show(id, text = "") {
   if (id === "message" || id === "issue") notify(text, id === "issue");
@@ -27,18 +28,11 @@ function access(allowed, reason = readOnlyMessage) {
   collections?.updateAccess();
 }
 
-async function checkAccess() {
-  if ((!state && !collections) || busy || document.hidden) return;
-  const request = ++statusRequest;
-  try {
-    const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-    if (!res.ok) throw new Error();
-    const data = await res.json();
-    if (request === statusRequest) access(data.writable);
-  } catch {
-    if (request === statusRequest) access(false, "Cannot check the game save. Apply is locked until the panel reconnects.");
-  }
-}
+const saveAccess = watchSaveAccess({
+  paused: () => (!state && !collections) || busy,
+  update: access,
+  unavailable: "Cannot check the game save. Apply is locked until the panel reconnects.",
+});
 
 async function json(url, body) {
   const response = await (body ? postBody(url, body, {cache: "no-store"}) : readState(url));
@@ -323,7 +317,7 @@ function edit() {
 }
 
 async function load() {
-  clearTimeout(timer); ++generation; ++statusRequest;
+  clearTimeout(timer); ++generation; saveAccess.invalidate();
   state = null; previewBody = null; stale = false;
   $("allocation").hidden = true;
   $("reload").hidden = true;
@@ -450,7 +444,7 @@ $("allocation").onsubmit = async event => {
   event.preventDefault();
   if ($("apply").disabled) return;
   const body = previewBody;
-  busy = true; ++statusRequest; previewBody = null;
+  busy = true; saveAccess.invalidate(); previewBody = null;
   $("allocation").inert = true; buttons();
   try {
     const result = await json(api, body);
@@ -492,6 +486,3 @@ for (const tab of switches) tab.onclick = async () => {
 };
 
 withLoading("loading", load());
-window.setInterval(checkAccess, 2500);
-document.addEventListener("visibilitychange", checkAccess);
-window.addEventListener("focus", checkAccess);

@@ -124,6 +124,11 @@ class DashboardBrowserTests(unittest.TestCase):
         current = page.locator("#current")
         self.expect(current).to_have_text("16")
         page.locator("#level").fill("45")
+        page.locator('.dashboard-tabs a[href="/raid"]').click()
+        dialog = page.get_by_role("dialog")
+        self.expect(dialog).to_contain_text("Unsaved changes")
+        dialog.get_by_role("button", name="Cancel").click()
+        self.expect(page.locator("#level")).to_have_value("45")
         page.locator("#apply").click()
         self.expect(current).to_have_text("45")
         page.locator("#restore").click()
@@ -154,6 +159,24 @@ class DashboardBrowserTests(unittest.TestCase):
         self.expect(button).to_have_text("Lock")
         page.reload()
         self.expect(button).to_have_text("Lock")
+
+    def test_access_recheck_locks_on_error_and_recovers_without_reload(self):
+        db = prepare_inventory(self.root)
+        page = self.open_dashboard(InventoryServer(0, db, self.refs, self.root))
+        button = page.locator("#copy-protection")
+        self.expect(button).to_be_enabled()
+        page.route("**/api/game/status", lambda route: route.fulfill(status=503, body="offline"))
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        self.expect(button).to_be_disabled()
+        self.expect(page.locator("#equipment-access")).to_contain_text("Cannot check")
+        page.unroute("**/api/game/status")
+        with StateLock(self.root):
+            page.evaluate("window.dispatchEvent(new Event('focus'))")
+            self.expect(page.locator("#equipment-access")).to_contain_text("close Guardian Tales")
+            self.expect(button).to_be_disabled()
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        self.expect(button).to_be_enabled()
+        self.expect(page.locator("#equipment-access")).to_be_hidden()
 
     def test_active_save_is_read_only_until_released(self):
         db = prepare_inventory(self.root)

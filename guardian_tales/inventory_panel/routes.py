@@ -24,6 +24,7 @@ FILES = {
     "/collection-bonuses.js": (STATIC / "mastery/collections.js", JS),
     "/equipment.css": (STATIC / "shared/inventory.css", CSS),
     "/inventory-dom.js": (STATIC / "shared/inventory-dom.js", JS),
+    "/save-access.js": (STATIC / "shared/save-access.js", JS),
     "/collectibles.js": (STATIC / "shared/collectibles.js", JS),
     "/quantity-editor.js": (STATIC / "shared/quantity-editor.js", JS),
     "/equipment-options.js": (STATIC / "equipment/options.js", JS),

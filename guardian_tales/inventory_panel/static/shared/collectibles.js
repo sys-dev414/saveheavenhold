@@ -1,3 +1,4 @@
+import { readSaveAccess, scheduleAccessCheck } from "/save-access.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { confirmAction, listFilters, notify, rememberFilters, withLoading } from "/panel.js";
 import { $, el, image, renderTypeFilters, selectTypeFilter, readOnlyMessage } from "/inventory-dom.js";
@@ -256,8 +257,7 @@ export function collection({ noun, groups }) {
     if (checking || saving || !version || document.hidden) return;
     checking = true;
     try {
-      const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-      const allowed = response.ok && (await response.json()).writable;
+      const allowed = await readSaveAccess();
       if (saving) return;
       if (allowed && !writable) await load();
       else writable = !!allowed;
@@ -291,7 +291,5 @@ export function collection({ noun, groups }) {
     $("placeholder").textContent = "Collection unavailable";
     note(error.message, true);
   });
-  window.setInterval(checkAccess, 2500);
-  window.addEventListener("focus", checkAccess);
-  document.addEventListener("visibilitychange", checkAccess);
+  scheduleAccessCheck(checkAccess);
 }

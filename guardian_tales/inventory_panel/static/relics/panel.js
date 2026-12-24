@@ -1,3 +1,4 @@
+import { watchSaveAccess } from "/save-access.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { confirmDiscard, listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { bulkSelection } from "/bulk-selection.js";
@@ -16,7 +17,7 @@ let page = 0, data, visible = [], draft = [], saving = false, grantDialog;
 const relicApi = "/api/game/relics";
 const refreshMaxBasicOptions = maxSelectedOptions($("max-basic-options"), $("basic"));
 const refreshMaxSubOptions = maxSelectedOptions($("max-sub-options"), $("slots"));
-let writable = false, statusRequest = 0;
+let writable = false;
 function protectionChanged(result) {
   data.revision = result.revision;
   data.inventoryVersion = result.inventoryVersion;
@@ -132,18 +133,12 @@ function setAccess(available, message = "") {
   if (!writable && $("access").textContent !== text) $("access").textContent = text;
   if (current()) updateApplyButton();
 }
-async function checkAccess() {
-  if (document.hidden || saving) return;
-  const request = ++statusRequest;
-  try {
-    const response = await readState(relicApi + "/status", {signal: AbortSignal.timeout(4000)});
-    if (!response.ok) throw new Error();
-    const status = await response.json();
-    if (request === statusRequest) setAccess(status.writable);
-  } catch {
-    if (request === statusRequest) setAccess(false, "The editor cannot check the game save. Apply is locked until it reconnects.");
-  }
-}
+const saveAccess = watchSaveAccess({
+  paused: () => saving,
+  update: setAccess,
+  unavailable: "The editor cannot check the game save. Apply is locked until it reconnects.",
+  url: relicApi + "/status",
+});
 function slotEditor(row, entry) {
   const {group, slot: index} = entry;
   const source = row[group][index], pool = slotPool(row, entry);
@@ -318,7 +313,7 @@ $("search").oninput = $("show").onchange = () => { if (data) navigate(filter); }
 $("editor").onsubmit = async e => {
   e.preventDefault();
   const changes = changedSlots(); if (saving || !writable || !changes.length) return;
-  ++statusRequest;
+  saveAccess.invalidate();
   saving = true; document.querySelector(".workspace").inert = true; updateApplyButton();
   try {
     const id = selected;
@@ -343,6 +338,3 @@ watchGridPageSize($("tiles"), pageSize => {
   drawGrid();
 });
 withLoading("tiles", load()).catch(error => { $("error").hidden = false; $("error").textContent = error.message; $("range").textContent = "Relics unavailable"; });
-window.setInterval(checkAccess, 2500);
-document.addEventListener("visibilitychange", checkAccess);
-window.addEventListener("focus", checkAccess);

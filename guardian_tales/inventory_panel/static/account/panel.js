@@ -1,3 +1,4 @@
+import { watchSaveAccess } from "/save-access.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, setPending, withLoading } from "/panel.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
@@ -18,7 +19,7 @@ const materialPickers = {
     id: "purple-coin-picker", label: "World", all: "All worlds", region: "Purple Coin balances by world",
   },
 };
-let account, writable = false, saving = false, stale = false, statusRequest = 0;
+let account, writable = false, saving = false, stale = false;
 let groupsBeforeSearch = null;
 const appearance = profileAppearance(() => {
   if (!stale) $("message").textContent = "";
@@ -103,18 +104,11 @@ function access(allowed, message = readOnlyMessage) {
   update();
 }
 
-async function checkAccess() {
-  if (!account || saving || document.hidden) return;
-  const request = ++statusRequest;
-  try {
-    const response = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-    if (!response.ok) throw new Error();
-    const status = await response.json();
-    if (request === statusRequest) access(status.writable);
-  } catch {
-    if (request === statusRequest) access(false, "Cannot verify save access. Reconnect to enable Apply.");
-  }
-}
+const saveAccess = watchSaveAccess({
+  paused: () => !account || saving,
+  update: access,
+  unavailable: "Cannot verify save access. Reconnect to enable Apply.",
+});
 
 function balanceColumns(action) {
   const columns = el("div", "balance-columns");
@@ -278,7 +272,7 @@ function render(data) {
 }
 
 async function load() {
-  ++statusRequest; account = null;
+  saveAccess.invalidate(); account = null;
   $("account-form").hidden = true;
   $("loading").hidden = false; $("loading").textContent = "Loading account…";
   try {
@@ -337,7 +331,7 @@ $("apply").onclick = async () => {
     return;
   }
   review.close();
-  saving = true; ++statusRequest;
+  saving = true; saveAccess.invalidate();
   $("account-form").inert = true; update();
   try {
     const response = await postJson(api, body);
@@ -353,11 +347,8 @@ $("apply").onclick = async () => {
     notify(error.message, true);
   } finally {
     saving = false; $("account-form").inert = false; update();
-    checkAccess();
+    saveAccess.check();
   }
 };
 
 withLoading("loading", load());
-window.setInterval(checkAccess, 2500);
-window.addEventListener("focus", checkAccess);
-document.addEventListener("visibilitychange", checkAccess);

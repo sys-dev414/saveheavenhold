@@ -1,3 +1,4 @@
+import { scheduleAccessCheck } from "/save-access.js";
 import { readState, postJson } from "/dashboard-api.js";
 import { listFilters, notify, rememberFilters, restoreChoice, withLoading } from "/panel.js";
 import { $, el, inventoryTile, watchGridPageSize, readOnlyMessage } from "/inventory-dom.js";
@@ -346,6 +347,5 @@ $("previous").onclick = () => { page--; draw(); };
 $("next").onclick = () => { page++; draw(); };
 $("refresh").onclick = () => load();
 watchGridPageSize($("tiles"), count => { pageSize = count; draw(); });
-window.addEventListener("focus", checkAccess);
-setInterval(checkAccess, 5000);
+scheduleAccessCheck(checkAccess, {interval: 5000, onVisibility: false});
 withLoading("tiles", load());

@@ -1,4 +1,5 @@
-import { readState, postJson } from "/dashboard-api.js";
+import { watchSaveAccess } from "/save-access.js";
+import { postJson } from "/dashboard-api.js";
 import { notify, setPending } from "/panel.js";
 import { $, el, maxSelectedOptions, readOnlyMessage } from "/inventory-dom.js";
 
@@ -6,7 +7,7 @@ const api = "/api/game/equipment";
 
 export function equipmentOptions(reload, onAccess) {
   let catalog, item, rules, before = {}, draft = {}, savedLocks = new Set(), locked = new Set();
-  let writable = false, busy = false, check = 0;
+  let writable = false, busy = false;
   const progression = weaponProgression(() => { message(); state(); }, format, name);
   const refreshMaxBasicOptions = maxSelectedOptions($("max-basic-options"), $("basic-stats"));
   const refreshMaxSubOptions = maxSelectedOptions($("max-sub-options"), $("sub-stats"));
@@ -36,19 +37,11 @@ export function equipmentOptions(reload, onAccess) {
     if (!writable && $("equipment-access").textContent !== text) $("equipment-access").textContent = text;
     state();
   }
-  async function poll() {
-    if (document.hidden || busy) return;
-    const request = ++check;
-    try {
-      const res = await readState("/api/game/status", {signal: AbortSignal.timeout(4000)});
-      if (!res.ok) throw new Error();
-      const status = await res.json();
-      if (request === check) access(status.writable);
-    } catch { if (request === check) access(false,true); }
-  }
-  window.setInterval(poll,2500);
-  document.addEventListener("visibilitychange",poll);
-  window.addEventListener("focus",poll);
+  const saveAccess = watchSaveAccess({
+    paused: () => busy,
+    update: access,
+    unavailable: true,
+  });
 
   function state() {
     if (!item) return;
@@ -151,7 +144,7 @@ export function equipmentOptions(reload, onAccess) {
   }
   async function apply() {
     if (!item || busy || $("apply-options").disabled) return;
-    busy=true; ++check; $("workspace").inert=true; state();
+    busy=true; saveAccess.invalidate(); $("workspace").inert=true; state();
     const body={id:item.id,version:item.version,revision:catalog.revision};
     if (optionsChanged()) {
       body.options = draft;
@@ -172,9 +165,9 @@ export function equipmentOptions(reload, onAccess) {
   }
   $("apply-options").onclick=apply;
   return {
-    load(data) { catalog=data; item=null; ++check; access(data.writable); },
+    load(data) { catalog=data; item=null; saveAccess.invalidate(); access(data.writable); },
     select,
-    lock() { ++check; access(false); },
+    lock() { saveAccess.invalidate(); access(false); },
   };
 }
 
