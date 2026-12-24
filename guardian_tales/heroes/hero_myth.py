@@ -4,6 +4,7 @@
 import json
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 
@@ -22,7 +23,7 @@ def create_tables(db):
 
 
 @lru_cache(maxsize=2)
-def rules(body):
+def rules(body, service=GLOBAL):
     tables = growth_tables(body)
     try:
         constants = json.loads(tables["constants"])
@@ -54,7 +55,7 @@ def rules(body):
         forms = {}
         for ident, source in heroes.items():
             link = source.get("MythTo") or {}
-            target_id = link.get("KakaoGlobal", link.get("Default"))
+            target_id = regional_value(link, service)
             if not target_id:
                 continue
             target = heroes.get(target_id)
@@ -100,7 +101,9 @@ def promote(account, body, operation_id, *, free=False):
                 raise ValueError("Myth identity already belongs to another request")
             return {"User": hero_resource(user, "Assets", "ItemStackables"), "UserRecord": record}
         hero = owned_character(user, ident)
-        forms, maximum, dream, rate = rules(account.references.read_bytes("static_data_get.bin"))
+        forms, maximum, dream, rate = rules(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         form = forms.get(hero.get("CharacterId"))
         if form is None:
             raise ValueError("This hero's current form has no official Myth upgrade")

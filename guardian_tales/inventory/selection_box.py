@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 
 from guardian_tales.administration.admin_test_items import save_profile
+from guardian_tales.content.regions import GLOBAL, KOREA, service_for
 from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -25,13 +26,17 @@ def create_tables(db):
 
 
 @lru_cache(maxsize=2)
-def catalog(body):
+def catalog(body, service=GLOBAL):
     tables = records(decode(body))[1]
     try:
         items = {s["Id"]: s for s in json.loads(tables["items"][1])}
         effects = {s["Id"] for s in json.loads(tables["options"][1])}
         enhance = json.loads(tables["weaponenhance"][1])
-        levels = enhance.get("LevelExps.Kong") or enhance["LevelExps"]
+        levels = (
+            enhance.get("LevelExps.KakaoKorea")
+            if service == KOREA
+            else enhance.get("LevelExps.Kong")
+        ) or enhance["LevelExps"]
         capacity = json.loads(tables["constants"][1])["DefaultInventoryLimit"]
     except (KeyError, TypeError) as exc:
         raise ValueError("Missing equipment selection box data") from exc
@@ -41,7 +46,7 @@ def catalog(body):
 
 def open_weapon_box(account, user, box_id, index):
     items, effects, levels, capacity, hammers = catalog(
-        account.references.read_bytes("static_data_get.bin")
+        account.references.read_bytes("static_data_get.bin"), service_for(account.references)
     )
     stacks = user["ItemStackables"]
     matches = [

@@ -8,6 +8,7 @@ from uuid import uuid4
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
+from guardian_tales.content.regions import service_for
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.heroes import (
@@ -194,7 +195,8 @@ class HeroEditor(GameSaveEditor):
                     "choices": [choice(i, f"Level {i}") for i in range(level + 1, cap + 1)],
                 }
 
-        caps, _, _, quest = hero_blessing.rules(self.body)
+        service = service_for(self.catalog.refs)
+        caps, _, _, quest = hero_blessing.rules(self.body, service)
         blessing = hero.get("BlessLevel", 0)
         bless_cap = caps.get(spec, 0)
         if bless_cap:
@@ -248,10 +250,10 @@ class HeroEditor(GameSaveEditor):
                     ],
                 }
 
-        myth, required, _, _ = hero_myth.rules(self.body)
+        myth, required, _, _ = hero_myth.rules(self.body, service)
         source = self.specs[spec]
         ascend_to = hero_ascent.ascended_form(
-            self.specs, source, self.ascent_rank, self.ascent_categories
+            self.specs, source, self.ascent_rank, self.ascent_categories, service
         )
         if ascend_to and breaks == required and not slots:
             actions["ascend"] = {

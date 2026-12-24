@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 
+from guardian_tales.content.regions import GLOBAL, regional_value, service_for
 from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -40,12 +41,12 @@ def create_tables(db):
 
 
 @lru_cache(maxsize=2)
-def socket_rules(body):
+def socket_rules(body, service=GLOBAL):
     tables = records(decode(body))[1]
     try:
         items = json.loads(tables["items"][1])
         inlaid = json.loads(tables["inlaid"][1])
-        capacity = inlaid["constants"]["InlaidCount"]["KakaoGlobal"]
+        capacity = regional_value(inlaid["constants"]["InlaidCount"], service)
         if not integer(capacity, 16, 1):
             raise ValueError("Invalid regional relic socket limit")
         costs = {}
@@ -149,7 +150,9 @@ def handle(account, body, operation_id, route):
                 raise ValueError("Socket request identity already belongs to another action")
             return {"User": user, "UserRecord": record}
 
-        rules = socket_rules(account.references.read_bytes("static_data_get.bin"))
+        rules = socket_rules(
+            account.references.read_bytes("static_data_get.bin"), service_for(account.references)
+        )
         inventory = owned_inventory(user)
         relic = target_row(user, inventory, relic_id, "ItemMiscs")
         if relic["ItemId"] not in rules.relics or relic["Amount"] != 1:

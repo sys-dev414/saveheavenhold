@@ -6,14 +6,14 @@ from collections import Counter
 from datetime import datetime, timezone
 from functools import lru_cache
 
-from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.administration.admin_test_items import save_profile
 from guardian_tales.administration.test_item_static import item_definitions
+from guardian_tales.content.regions import regional_value, service_for
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.content.static_tables import decode, records
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory_panel.equipment_options import generate, rules_for
-from guardian_tales.inventory_panel.equipment_ribbons import available_in_client
 from guardian_tales.inventory_panel.weapon_progression import LIMIT_BREAK_TYPES
 
 from .jewel_upgrade import owned_inventory
@@ -52,17 +52,18 @@ def catalog(body):
     return specs, effects, myth_origins
 
 
-def chain(spec, specs, to_max, now, *, max_rarity=4):
-    version = tuple(map(int, CLIENT["version"].split(".")))
+def chain(spec, specs, to_max, now, *, max_rarity=4, references=None):
+    version = client_version(references)
+    service = service_for(references)
     while spec["Rarity"] < max_rarity:
         links = spec.get("EvolveTo") or {}
         if not isinstance(links, dict):
             raise ValueError("Invalid equipment evolution link")
-        ident = links.get("KakaoGlobal", links.get("Default"))
+        ident = regional_value(links, service)
         if not ident:
             break
         target = specs.get(ident)
-        if target is None or not available_in_client(target, version, now):
+        if target is None or not available_in_client(target, version, now, service):
             break
         if (
             target["Rarity"] != spec["Rarity"] + 1
@@ -106,7 +107,7 @@ def evolved_options(saved, target, effects):
     ]
 
 
-def apply_batch(profile, ids, to_max, specs, effects, *, myth_origins=None):
+def apply_batch(profile, ids, to_max, specs, effects, *, myth_origins=None, references=None):
     user, record = profile["User"], profile["UserRecord"]
     if not integer(user.get("Cas"), MAX_REVISION - 1) or not integer(
         record.get("Cas"), MAX_REVISION - 1
@@ -135,7 +136,16 @@ def apply_batch(profile, ids, to_max, specs, effects, *, myth_origins=None):
         ):
             raise ValueError("Select a 5-star weapon eligible for Grade 6 evolution")
         steps = (
-            list(chain(source, specs, to_max, now, max_rarity=5 if grade_six else 4))
+            list(
+                chain(
+                    source,
+                    specs,
+                    to_max,
+                    now,
+                    max_rarity=5 if grade_six else 4,
+                    references=references,
+                )
+            )
             if source
             else []
         )
@@ -205,6 +215,7 @@ def evolve(account, body, operation_id, route=ROUTE):
                 specs,
                 effects,
                 myth_origins=origins if route == MYTH_ROUTE else None,
+                references=account.references,
             )
             db.executemany(
                 "DELETE FROM weapon_option_proposals WHERE item_id=?", ((i,) for i in ids)

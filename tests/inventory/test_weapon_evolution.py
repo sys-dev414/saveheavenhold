@@ -3,9 +3,13 @@
 
 import json
 import unittest
+from datetime import datetime, timezone
+from types import SimpleNamespace
 
+from guardian_tales.content.release import available_in_client, client_version
+from guardian_tales.content.versions import client_identity
 from guardian_tales.inventory.items import inventory_item
-from guardian_tales.inventory.weapon_evolution import MYTH_ROUTE, ROUTE
+from guardian_tales.inventory.weapon_evolution import MYTH_ROUTE, ROUTE, chain
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 from guardian_tales.runtime.protocol import PacketError
 from tests.account.test_snapshots import request
@@ -94,6 +98,33 @@ class WeaponEvolutionTests(VillageFixture, unittest.TestCase):
         return self.call(
             {"WeaponIds": ids, "EvolveToMaxRarity": to_max, "discountBuff": discount}, ROUTE, seq
         )
+
+    def test_kr_evolution_uses_korean_links_and_release_midnight(self):
+        refs = SimpleNamespace(client=client_identity("3.59.0"))
+        before = datetime(2026, 12, 24, 14, 59, tzinfo=timezone.utc)
+        release = before.replace(hour=15, minute=0)
+        source = dict(
+            WeaponType="shield",
+            OriginRarity=0,
+            Rarity=0,
+            NameWithoutRarity="shield",
+            EvolveTo={"KakaoGlobal": 301, "KakaoKorea": 302},
+        )
+        target = dict(
+            source,
+            Rarity=1,
+            Id=302,
+            VersionFrom={"KakaoGlobal": "v9.99.0", "KakaoKorea": "v3.59.0"},
+            DateFrom={"KakaoKorea": "2026-12-25 0:00:00"},
+        )
+        self.assertFalse(available_in_client(target, client_version(), release))
+        self.assertFalse(available_in_client(target, client_version(refs), before))
+        self.assertTrue(available_in_client(target, client_version(refs), release))
+        self.assertEqual(
+            list(chain(source, {302: target}, False, release, references=refs)), [target]
+        )
+        self.assertFalse(list(chain(source, {302: target}, False, release)))
+        self.assertFalse(list(chain(source, {302: target}, False, before, references=refs)))
 
     def test_all_starting_ranks_evolve_once_and_keep_each_copy(self):
         before = self.store.account.profile()["User"]

@@ -5,6 +5,7 @@ import json
 import unittest
 from datetime import datetime
 
+from guardian_tales.content.versions import client_identity
 from guardian_tales.inventory.awakening_materials import CONSOLIDATE, EVOLVE, SWAP
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes.guild.raid_static import compress, digest
@@ -61,6 +62,15 @@ class AwakeningMaterialTests(VillageFixture, unittest.TestCase):
 
     def amount(self, result, spec):
         return sum(r["Amount"] for r in result["User"]["ItemStackables"] if r["ItemId"] == spec)
+
+    def test_korean_weekly_limit_resets_on_monday_in_seoul(self):
+        self.store.account.references.client = client_identity("3.59.0")
+        sunday = datetime.fromisoformat("2026-12-27T14:59:59+00:00")
+        response = self.call(
+            dict(SourceItemId=805, EvolveAmount=1), EVOLVE, 70, now=sunday.timestamp()
+        )
+        (limiter,) = response["User"]["MaterialEvolveLimiters"]
+        self.assertEqual(limiter["NextResetTime"], "2026-12-28T00:00:00+09:00")
 
     def test_synthesis_charges_the_source_quantity_and_consumes_one_target_allowance(self):
         request = dict(SourceItemId=805, EvolveAmount=1)

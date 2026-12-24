@@ -4,12 +4,13 @@
 import json
 from datetime import datetime, timezone
 
-from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.content.regions import regional_value, service_for
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.core.validation import integer
 
 from .catalog_grants import CatalogGrants
 from .equipment_options import roll_new_options
-from .equipment_ribbons import available_in_client, equipment_ribbons
+from .equipment_ribbons import equipment_ribbons
 from .stack_quantities import HAMMERS
 from .weapon_progression import LIMIT_BREAK_TYPES
 
@@ -21,7 +22,8 @@ def grantable_edition(spec):
 
 
 def standard_variants(native, catalog):
-    version = tuple(map(int, CLIENT["version"].split(".")))
+    version = client_version(catalog.refs)
+    service = service_for(catalog.refs)
     now = datetime.now(timezone.utc)
     for origin in native.values():
         grade = origin.get("OriginRarity")
@@ -33,7 +35,7 @@ def standard_variants(native, catalog):
             or not (origin.get("Summonable") is True or integer(origin.get("SortingNumber")))
         ):
             continue
-        # Only follow explicit EU evolutions of an eligible player item.
+        # Only follow explicit regional evolutions of an eligible player item.
         spec = origin
         for rarity in range(grade, 6):
             if (
@@ -45,13 +47,13 @@ def standard_variants(native, catalog):
                 or spec.get("Rarity") != rarity
                 or not grantable_edition(spec)
                 or spec.get("SortingNumber") == -1
-                or not available_in_client(spec, version, now)
+                or not available_in_client(spec, version, now, service)
                 or spec != catalog.specs.get(spec["Id"])
             ):
                 break
             yield spec
             link = spec.get("EvolveTo") or {}
-            spec = native.get(link.get("KakaoGlobal", link.get("Default")))
+            spec = native.get(regional_value(link, service))
 
 
 def equipment_space_available(user, base_capacity, hammers):

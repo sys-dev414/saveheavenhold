@@ -4,7 +4,7 @@
 from datetime import datetime, timezone
 
 from guardian_tales.administration.admin_test_items import save_profile
-from guardian_tales.content.release import available_in_client
+from guardian_tales.content.release import available_in_client, client_version
 from guardian_tales.core.limits import MAX_REVISION
 from guardian_tales.core.validation import integer
 from guardian_tales.inventory.item_sell import remove_owned_items
@@ -19,7 +19,7 @@ class CollectibleInventory(GameSaveEditor):
         super().__init__(database)
         self.catalog = catalog
         self.key = key
-        self.version = tuple(map(int, catalog.refs.client["version"].split(".")))
+        self.version = client_version(catalog.refs)
         self.specs = {
             i: spec
             for i, spec in catalog.specs.items()

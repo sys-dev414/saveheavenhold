@@ -66,6 +66,17 @@ class JewelSocketTests(VillageFixture, unittest.TestCase):
         self.assertEqual(self.db.total_changes, writes)
         self.reject_without_writes({"RelicId": 52})
 
+    def test_cached_capacity_is_separate_for_each_region(self):
+        from guardian_tales.content.regions import KOREA
+        from guardian_tales.inventory.jewel_socket import socket_rules
+
+        self.rules["constants"]["InlaidCount"][KOREA] = 2
+        self.write_rules()
+        body = (self.references / "static_data_get.bin").read_bytes()
+        self.assertEqual(len(socket_rules(body).prices), 1)
+        self.assertEqual(len(socket_rules(body, KOREA).prices), 2)
+        self.assertEqual(len(socket_rules(body).prices), 1)
+
     def test_next_slot_uses_configured_price_and_retains_previous_jewel(self):
         self.rules["constants"]["InlaidCount"]["KakaoGlobal"] = 2
         self.write_rules()

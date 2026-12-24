@@ -179,6 +179,9 @@ class EngravingPreviewTests(VillageFixture, unittest.TestCase):
             "To": {"KakaoGlobal": "2099-01-01T00:00:00Z"},
         }
         self.assertEqual(engrave_reroll.gold_price(costs, [event]), 300000)
+        event["From"]["KakaoKorea"] = "1999-01-01 0:00:00"
+        event["To"]["KakaoKorea"] = "1999-01-02 0:00:00"
+        self.assertEqual(engrave_reroll.gold_price(costs, [event], "KakaoKorea"), 500000)
 
 
 class WeaponEngraveTests(VillageFixture, unittest.TestCase):
