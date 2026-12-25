@@ -68,6 +68,12 @@ function sameEncounter(a, b) {
   return a.boss === b.boss && a.element === b.element;
 }
 
+function attackLabel(mode, attack, source) {
+  const value = number.format(attack);
+  if (source === "shared") return value + " · Std = JP";
+  return mode + " · " + value + (source === "jp" ? " · JP" : "");
+}
+
 function renderAttacks(bosses) {
   const hint = $("attack-hint");
   hint.hidden = !isCustom();
@@ -78,11 +84,14 @@ function renderAttacks(bosses) {
   bosses.forEach((slot, index) => {
     const select = $("slots").children[index].querySelector('[name="attack"]');
     const values = data.attackVariants[slot.boss]?.[slot.element] || [];
+    const sources = data.attackSources?.[slot.boss]?.[slot.element] || {};
     const auto = stock?.bosses.find(other => sameEncounter(slot, other))?.attack ?? values[0];
     select.disabled = values.length < 2;
-    select.replaceChildren(new Option(auto ? "Auto · " + number.format(auto) : "Default", ""));
+    select.replaceChildren(new Option(auto ? attackLabel("Auto", auto, sources[auto]) : "Default", ""));
     if (!select.disabled) {
-      for (const value of values) select.add(new Option("Fixed · " + number.format(value), value));
+      for (const value of values) {
+        select.add(new Option(attackLabel("Fixed", value, sources[value]), value));
+      }
       if (values.includes(slot.attack)) select.value = String(slot.attack);
     }
     const active = data.active.bosses[index];

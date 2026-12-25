@@ -27,6 +27,7 @@ def encounter_catalog(body, *, custom=False):
     by_id = {row["Id"]: row for row in monsters}
     encounters = {}
     portraits = {}
+    sources = {}
     for detail in raid["BossDetails"]:
         monster = by_id.get(detail.get("MonsterId"), {})
         # Some JP variants share the standard boss's ATK and portrait.
@@ -36,6 +37,14 @@ def encounter_catalog(body, *, custom=False):
             "jp": "_jp_" in (monster.get("Name") or ""),
         }
         boss = BOSS_NAMES.get(detail.get("StageId"))
+        encounter = encounters[detail["Id"]]
+        if not custom and boss and encounter["attack"] and encounter["element"]:
+            # Collect both origins before the selector collapses identical ATK values.
+            attacks = sources.setdefault(boss, {}).setdefault(encounter["element"], {})
+            atk = encounter["attack"]
+            origin = "jp" if encounter["jp"] else "standard"
+            if attacks.setdefault(atk, origin) != origin:
+                attacks[atk] = "shared"
         frame = (monster.get("SpriteName") or {}).get("default")
         if boss and frame:
             portraits[boss] = frame
@@ -44,7 +53,7 @@ def encounter_catalog(body, *, custom=False):
         for (stage, element), choices in raid_custom.attack_variants(raid, by_id).items():
             if stage in BOSS_NAMES and element in ELEMENT_NAMES:
                 variants.setdefault(BOSS_NAMES[stage], {})[ELEMENT_NAMES[element]] = sorted(choices)
-    return encounters, portraits, variants
+    return encounters, portraits, variants, sources
 
 
 def season_view(season, encounters):
@@ -72,7 +81,7 @@ def state(references):
     ident = saved.get("season_id", catalog["default_season_id"])
     active = guild_raid.find_season(catalog, ident, saved or None)
     stock = guild_raid.find_season(catalog, ident)
-    encounters, portraits, variants = encounter_catalog(
+    encounters, portraits, variants, sources = encounter_catalog(
         references.read_bytes("static_data_get.bin")
     )
     active_encounters = encounters
@@ -83,10 +92,11 @@ def state(references):
         body = references.read_bytes(f"guild_raid_static_{digest}.bin")
         if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError("The prepared Raid tables do not match the active selection")
-        active_encounters, _, _ = encounter_catalog(body, custom=True)
+        active_encounters, _, _, _ = encounter_catalog(body, custom=True)
     return {
         "active": season_view(active, active_encounters),
         "attackVariants": variants,
+        "attackSources": sources,
         "customAttacks": saved.get("custom_attacks", [None] * 4),
         "custom": custom,
         "customHp": custom and active["round_set"] != stock["round_set"],

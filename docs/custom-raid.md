@@ -30,8 +30,11 @@ the lowest season ID in the catalog.
 rotation in the installed catalog, Auto uses the most recent matching season's
 original Raid variants, even when you rearrange the slots. For other lineups it
 chooses the lowest available Raid ATK for each boss and element. Where multiple
-variants exist, **Fixed** selects a specific stock definition. Changing the boss
-or element resets that slot to Auto. Generated elements and Sandy retain their
+variants exist, **Fixed** selects a specific stock definition. **JP** beside an
+Auto or Fixed value identifies the Japanese variant. **Std = JP** means both
+variants share that ATK. The selector lists it once and Auto still follows
+the matching season's boss record. Changing the boss or element resets that
+slot to Auto. Generated elements and Sandy retain their
 existing fallback behavior. The damage of an individual hit also depends on the
 attack used and the target's defenses.
 Reapply a previously saved custom lineup to update its automatic choices.

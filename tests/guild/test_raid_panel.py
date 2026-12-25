@@ -57,8 +57,8 @@ class RaidPanelTests(unittest.TestCase):
                     dict(
                         Id=row["id"],
                         Name=(
-                            "boss_fairy_v2_jp_fire"
-                            if name == "fairy" and season["season_id"] == 2
+                            f"boss_{name.replace(' ', '_')}_v2_jp_fire"
+                            if name in ("fairy", "viper clan leader") and season["season_id"] == 2
                             else name
                         ),
                         ElementalType="Fire",
@@ -162,7 +162,7 @@ class RaidPanelTests(unittest.TestCase):
         first, second = state["seasons"]
         self.assertEqual(first["bosses"][2]["attack"], second["bosses"][2]["attack"])
         self.assertFalse(any(slot["jp"] for slot in first["bosses"]))
-        self.assertEqual([slot["jp"] for slot in second["bosses"]], [False, False, True, False])
+        self.assertEqual([slot["jp"] for slot in second["bosses"]], [False, False, True, True])
         self.assertTrue(state["active"]["bosses"][2]["jp"])
         self.call(body=dict(mode="stock", revision=0, season=1))
         self.assertFalse(self.call()["active"]["bosses"][2]["jp"])
@@ -170,6 +170,11 @@ class RaidPanelTests(unittest.TestCase):
     def test_custom_raid_attack_choices_reuse_stock_rows_and_survive_reload(self):
         state = self.call()
         self.assertEqual(state["attackVariants"]["viper clan leader"]["fire"], [1500, 3000])
+        self.assertEqual(
+            state["attackSources"]["viper clan leader"]["fire"], {"1500": "jp", "3000": "standard"}
+        )
+        self.assertEqual(state["attackSources"]["fairy"]["fire"], {"3000": "shared"})
+        self.assertEqual(state["attackSources"]["ancient demon"]["fire"], {"3000": "standard"})
         lineup = [
             ["viper clan leader", "fire"],
             ["fairy", "fire"],
@@ -180,11 +185,14 @@ class RaidPanelTests(unittest.TestCase):
         self.call(body=custom)
         auto = self.call()
         self.assertEqual(auto["active"]["bosses"][0]["attack"], 1500)
+        self.assertTrue(auto["active"]["bosses"][0]["jp"])
+        self.assertFalse(auto["active"]["bosses"][1]["jp"])
         self.assertEqual(guild_raid.selected_season(self.refs)["bosses"][0]["id"], 2004)
         fixed = [3000, None, None, None]
         self.call(body=dict(custom, revision=auto["revision"], attacks=fixed))
         manual = self.call()
         self.assertEqual(manual["active"]["bosses"][0]["attack"], 3000)
+        self.assertFalse(manual["active"]["bosses"][0]["jp"])
         self.assertEqual(manual["customAttacks"], fixed)
         self.assertEqual(manual["active"]["hpPerBar"], 123456)
         self.assertEqual(guild_raid.selected_season(self.refs)["bosses"][0]["id"], 1004)
