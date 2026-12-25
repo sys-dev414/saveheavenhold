@@ -601,7 +601,7 @@ class BootstrapSession:
         payload = json.loads(response.body)
         if data:
             check_in = route == attendance.GUILD_ROUTE and (
-                attendance.guild_attended_today(payload.get("GuildMember"))
+                attendance.guild_attended_today(self.store.account, payload.get("GuildMember"))
                 or "UserMission" in payload
             )
             payload["UserMission"] = daily_progress.read(

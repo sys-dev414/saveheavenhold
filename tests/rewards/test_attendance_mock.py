@@ -8,6 +8,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.content.versions import KR_VERSION, client_identity
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.rewards.attendance import GUILD_ROUTE, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession
@@ -102,6 +103,40 @@ class AttendanceRewardTests(VillageFixture, unittest.TestCase):
         self.assertEqual(guild["GuildMember"]["AttendanceCount"], 201)
         for response in (monthly, guild):
             self.assertEqual(response["AddedItems"], [{"Id": 0, "ItemId": 70001, "Amount": 2}])
+
+    def test_kr_midnight_resets_both_calendars_once_across_logins(self):
+        self.store.references.client = client_identity(KR_VERSION)
+        reset = TODAY.replace(hour=15, minute=0, second=0, microsecond=0).timestamp()
+        for i, route in enumerate((ROUTE, GUILD_ROUTE)):
+            self.assertTrue(self.call(route=route, sequence=10 + i, now=reset - 1)["AddedItems"])
+        before = self.call(route="/auth/fetch-account", sequence=12, now=reset - 1)
+        self.assertEqual(before["User"]["MonthlyLoginCount"], 328)
+        after = self.call(route="/auth/fetch-account", sequence=13, now=reset)
+        self.assertEqual(after["User"]["MonthlyLoginCount"], 300)
+        for i, route in enumerate((ROUTE, GUILD_ROUTE)):
+            self.assertTrue(self.call(route=route, sequence=14 + i, now=reset)["AddedItems"])
+        saved = self.store.account.profile()
+        self.assertEqual(saved["User"]["MonthlyLoginCount"], 301)
+        self.assertEqual(saved["GuildMember"]["AttendanceCount"], 201)
+        tomorrow = (TODAY + timedelta(days=1)).date().isoformat()
+        self.assertTrue(saved["User"]["LastAttendanceDate"].startswith(tomorrow + "T00:00:00"))
+        self.open_session()
+        self.store.references.client = client_identity(KR_VERSION)
+        for i, route in enumerate((ROUTE, GUILD_ROUTE)):
+            for j, offset in enumerate((60, 9 * 3600, DAY - 1)):
+                retry = self.call(route=route, sequence=20 + 3 * i + j, now=reset + offset)
+                self.assertEqual(retry["AddedItems"], [])
+        self.assertEqual(self.store.account.profile()["User"], saved["User"])
+
+    def test_kr_existing_utc_claim_after_korean_midnight_stays_claimed(self):
+        self.store.references.client = client_identity(KR_VERSION)
+        profile = self.store.account.profile()
+        stamp = TODAY.replace(hour=16, minute=30)
+        profile["User"]["LastAttendanceDate"] = stamp.isoformat()
+        self.save_profile(profile)
+        retry = self.call(route=ROUTE, now=stamp.timestamp() + 9 * 3600)
+        self.assertEqual(retry["AddedItems"], [])
+        self.assertEqual(retry["User"]["MonthlyLoginCount"], 327)
 
     def test_failed_inventory_delivery_keeps_both_calendar_and_reward_unclaimed(self):
         self.db.execute(

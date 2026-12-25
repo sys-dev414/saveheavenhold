@@ -1649,7 +1649,7 @@ When the native monthly calendar is unavailable, the fresh-account attendance re
 `origin_group`, `active_group` and `groups`. Each group contains rows with `Day` and
 `Rewards`, and each reward has an `ItemId` and `Amount`. Fresh guests can claim daily
 attendance before finishing the prologue. A direct claim without a request ID uses the
-UTC date to replay its receipt across restarts.
+service date (UTC on Global, KST on KR) to replay its receipt across restarts.
 `tests/fixtures/reference/attendance_catalog.json` illustrates that structure with
 synthetic test rows. It is intentionally not a complete monthly catalog.
 
@@ -2417,7 +2417,9 @@ The local backend uses the matching client's `attendance` table for both
 calendars. Daily Login advances through 28 claims and Guild Attendance through
 seven. Each calendar starts again at Day 1 of its active reward group on the
 next eligible day. The two calendars can both be claimed on the same day.
-They reset at midnight UTC, the same time advertised to the client.
+Both reset at midnight in the selected service's time zone (UTC on Global,
+KST on KR). The backend interprets existing timestamps in that same zone,
+including UTC timestamps from older KR saves. It does not rewrite past claims.
 
 Claim through the normal Daily Login calendar and the guild's Attendance button.
 The responses include the actual items for the native reward popup. Currency,

@@ -9,6 +9,7 @@ from functools import lru_cache
 from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.content.regions import timezone_for
 from guardian_tales.content.static_tables import source_tables
 from guardian_tales.core.limits import INT_MAX, MAX_REVISION
 from guardian_tales.core.validation import integer
@@ -71,27 +72,28 @@ def reward_schedule(account, kind):
     return None
 
 
-def clock(now=None):
+def clock(account, now=None):
     now = datetime.fromtimestamp(time.time(), timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.utcoffset() is None:
         raise ValueError("Attendance clock must have a timezone")
-    return now.astimezone(timezone.utc)
+    return now.astimezone(timezone_for(account.references))
 
 
-def attendance_date(stamp):
+def attendance_date(stamp, zone):
     if not isinstance(stamp, str) or not TIMESTAMP.fullmatch(stamp):
         raise ValueError("Invalid saved attendance date")
     try:
-        return datetime.fromisoformat(stamp).astimezone(timezone.utc).date()
+        return datetime.fromisoformat(stamp).astimezone(zone).date()
     except (ValueError, OverflowError) as exc:
         raise ValueError("Invalid saved attendance date") from exc
 
 
-def guild_attended_today(member, now=None):
+def guild_attended_today(account, member, now=None):
+    now = clock(account, now)
     return bool(
         member
         and member.get("LastAttendanceAt")
-        and attendance_date(member["LastAttendanceAt"]) == clock(now).date()
+        and attendance_date(member["LastAttendanceAt"], now.tzinfo) == now.date()
     )
 
 
@@ -124,7 +126,8 @@ def calendar_profile(account, profile):
     count = user.get("MonthlyLoginCount")
     if type(count) is int and count % 100 == 28:
         schedule = reward_schedule(account, MONTHLY)
-        if schedule and attendance_date(user["LastAttendanceDate"]) < clock().date():
+        now = clock(account)
+        if schedule and attendance_date(user["LastAttendanceDate"], now.tzinfo) < now.date():
             profile = dict(profile, User=dict(user, MonthlyLoginCount=schedule[2] * 100))
     if "GuildMember" in profile:
         profile = dict(profile, GuildMember=guild_member_view(account, profile["GuildMember"]))
@@ -143,10 +146,10 @@ def claim_rewards(account, body, operation_id, kind, schedule, now=None):
 
     guild = kind == GUILD
     guest_daily = not guild and not is_imported(account.db)
-    now = clock(now)
+    now = clock(account, now)
     day = now.date().isoformat()
     if guest_daily and operation_id is None:
-        # Direct guest claims use the UTC day as their retry identity.
+        # Direct guest claims use the service day as their retry identity.
         operation_id = f"guest-daily:{day}"
     if (
         body not in (None, {})
@@ -181,7 +184,7 @@ def claim_rewards(account, body, operation_id, kind, schedule, now=None):
         stamp_key = "LastAttendanceAt" if guild else "LastAttendanceDate"
         count_key = "AttendanceCount" if guild else "MonthlyLoginCount"
         saved = member.get(stamp_key)
-        last = attendance_date(saved) if saved is not None or not guild else None
+        last = attendance_date(saved, now.tzinfo) if saved is not None or not guild else None
         if last is not None and last > now.date():
             raise ValueError("Saved attendance date is in the future")
         calendar = "guild_attendance_claims" if guild else "attendance_claims"
@@ -284,10 +287,10 @@ def claim(account, body, operation_id, now=None):
         "SELECT 1 FROM attendance_mock_requests WHERE operation_id=?", (operation_id,)
     ).fetchone():
         return response(profile)
-    now = clock(now)
+    now = clock(account, now)
     day = now.date().isoformat()
     user, record = profile["User"], profile["UserRecord"]
-    last = attendance_date(user.get("LastAttendanceDate"))
+    last = attendance_date(user.get("LastAttendanceDate"), now.tzinfo)
     if last > now.date():
         raise ValueError("Saved attendance date is in the future")
     saved_day = account.db.execute("SELECT 1 FROM attendance_claims WHERE day=?", (day,)).fetchone()

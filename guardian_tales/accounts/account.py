@@ -428,7 +428,9 @@ class AccountStore:
     def claim_guild_attendance(self, request, operation_id):
         result = attendance.claim_guild(self, request, operation_id)
         # A retry can recover a mission update that failed after the claim committed.
-        if "GuildMember" not in result or attendance.guild_attended_today(result["GuildMember"]):
+        if "GuildMember" not in result or attendance.guild_attended_today(
+            self, result["GuildMember"]
+        ):
             result.update(guild_meteor.attendance(self))
         return result
 
