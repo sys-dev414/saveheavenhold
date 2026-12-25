@@ -31,7 +31,14 @@ MANIFEST_KEYS = {"static_data_sha256", "static_data_checksum", "static_data_revi
 
 
 def prepare(
-    references, season, previous_revision=0, *, lineup=None, rotation_tables=False, hp_per_bar=None
+    references,
+    season,
+    previous_revision=0,
+    *,
+    lineup=None,
+    rotation_tables=False,
+    hp_per_bar=None,
+    attacks=None,
 ):
     source = references.directory / "static_data_get.bin"
     if not source.is_file() or not 5 <= source.stat().st_size <= MAX_PACKET:
@@ -91,7 +98,7 @@ def prepare(
 
         monsters = json.loads(updates["monsters"])
         monster_count = len(monsters)
-        season = build_season(raid, monsters, season, selected, lineup)
+        season = build_season(raid, monsters, season, selected, lineup, attacks=attacks)
         if hp_per_bar is not None:
             season = set_hp_per_bar(raid, season, selected, hp_per_bar)
         if (
@@ -182,6 +189,8 @@ def prepare(
         manifest["rotation_tables"] = True
     if lineup is not None:
         manifest["custom_season"] = season
+        if attacks and any(attacks):
+            manifest["custom_attacks"] = attacks
     return manifest
 
 

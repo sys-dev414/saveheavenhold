@@ -1,7 +1,7 @@
 # Custom Raid user guide
 
-Use `raid-season custom` to select four fights for local Guild Raid on the
-Guardian Tales 3.57.0 client. Run the command in PowerShell from the project
+Use `raid-season custom` to select four fights for local Guild Raid on a
+supported Global or KR client. Run the command in PowerShell from the project
 folder. Keep the backend, CDN, and Android bridge running.
 
 ## Browser panel
@@ -16,10 +16,26 @@ Select a numbered platform on the map or a boss in the lineup to inspect its
 name and element. Browsing encounters keeps your pending edits in the form.
 **Catalog default** means a season is defined but its local calendar has yet to
 be applied. Use **Original season** to preview and apply a stock rotation.
+The season selector shows **JP 2/4** when two of the four bosses use Japanese
+Raid variants. A **JP** badge identifies each one beside its ATK in the preview
+and active lineup. The badge follows the monster's internal name, including
+variants with the same ATK as their standard counterpart.
+
 Use **Custom lineup** to choose four boss and element pairs. A boss can appear
 twice with different elements. Enter a positive HP per bar for all four fights,
 or leave it blank for the original values in each round. Custom rotations use
 the lowest season ID in the catalog.
+
+**Boss ATK** defaults to **Auto**. If all four bosses and elements match a
+rotation in the installed catalog, Auto uses the most recent matching season's
+original Raid variants, even when you rearrange the slots. For other lineups it
+chooses the lowest available Raid ATK for each boss and element. Where multiple
+variants exist, **Fixed** selects a specific stock definition. Changing the boss
+or element resets that slot to Auto. Generated elements and Sandy retain their
+existing fallback behavior. The damage of an individual hit also depends on the
+attack used and the target's defenses.
+Reapply a previously saved custom lineup to update its automatic choices.
+The CLI uses Auto. **Original season** always preserves the selected season's definitions.
 
 Choose **Apply rotation**, wait for confirmation, then fully close and reopen
 Guardian Tales. Use the reload button beside **Active lineup** to read changes

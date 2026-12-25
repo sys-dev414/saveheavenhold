@@ -132,6 +132,15 @@ def selected_season(references, catalog=None):
     return find_season(catalog, season_id, selection)
 
 
+def validate_attacks(attacks):
+    if (
+        not isinstance(attacks, list)
+        or len(attacks) != 4
+        or any(value is not None and not integer(value) for value in attacks)
+    ):
+        raise ValueError("Expected four Raid ATK choices (null for automatic)")
+
+
 def load_selection(references):
     from .raid_static import MANIFEST_KEYS, validate_manifest
 
@@ -142,7 +151,7 @@ def load_selection(references):
         selection = references.json(SELECTION)
         if (
             not isinstance(selection, dict)
-            or set(selection) - {"rotation_tables", "custom_season"}
+            or set(selection) - {"rotation_tables", "custom_season", "custom_attacks"}
             not in ({"client", "season_id"}, {"client", "season_id"} | MANIFEST_KEYS)
             or selection["client"] != references.client
             or not integer(selection["season_id"])
@@ -154,6 +163,10 @@ def load_selection(references):
             selection["rotation_tables"] is not True or not MANIFEST_KEYS <= selection.keys()
         ):
             raise ValueError("Invalid local Raid rotation flag")
+        if "custom_attacks" in selection:
+            if "custom_season" not in selection:
+                raise ValueError("ATK choices require a custom Raid rotation")
+            validate_attacks(selection["custom_attacks"])
         if "custom_season" in selection:
             custom = selection["custom_season"]
             validate_season(custom)
@@ -181,8 +194,18 @@ class RaidSelectionChanged(ValueError):
 
 
 def select_season(
-    references, season_id=None, *, lineup=None, hp_per_bar=None, expected_revision=None
+    references,
+    season_id=None,
+    *,
+    lineup=None,
+    hp_per_bar=None,
+    expected_revision=None,
+    attacks=None,
 ):
+    if attacks is not None:
+        if lineup is None:
+            raise ValueError("ATK choices require a custom Raid rotation")
+        validate_attacks(attacks)
     if hp_per_bar is not None and (lineup is None or not integer(hp_per_bar)):
         raise ValueError("Custom Raid HP per bar must be a positive 32-bit integer")
     catalog = load_catalog(references)
@@ -198,10 +221,10 @@ def select_season(
             raise RaidSelectionChanged(
                 "The Raid selection changed. Reload the panel before applying."
             )
-        return publish_selection(references, season, lineup, hp_per_bar, previous)
+        return publish_selection(references, season, lineup, hp_per_bar, previous, attacks=attacks)
 
 
-def publish_selection(references, season, lineup, hp_per_bar, previous):
+def publish_selection(references, season, lineup, hp_per_bar, previous, *, attacks=None):
     from guardian_tales.core.atomic import atomic_replace
 
     from .raid_static import prepare
@@ -211,6 +234,7 @@ def publish_selection(references, season, lineup, hp_per_bar, previous):
         season,
         previous.get("static_data_revision", 0),
         lineup=lineup,
+        attacks=attacks,
         rotation_tables=previous.get("rotation_tables", False),
         hp_per_bar=hp_per_bar,
     )

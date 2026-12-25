@@ -88,7 +88,7 @@
   display: flex; align-items: center; gap: 10px; font-size: .84rem; color: var(--muted); font-weight: 600;
 }
 .settings strong { color: var(--ink); font-size: .98rem; }
-#stock select { width: clamp(145px, 16vw, 230px); height: 36px; }
+#stock select { width: clamp(180px, 16vw, 230px); height: 36px; }
 #hp-field input { width: 266px; height: 36px; }
 #hp-field small { margin-left: 0; }
 #stock-hp strong, .saved-hp strong { color: #b9eaff; font-variant-numeric: tabular-nums; }
@@ -113,9 +113,22 @@
 .card-art img { filter: drop-shadow(0 3px 2px #09142780); }
 .card-art:not(:has(img:not([hidden])))::after { content: attr(data-slot); font: 750 1.8rem/1 Consolas, monospace; color: var(--tone); }
 .stock-name { margin: 4px auto; font-weight: 700; font-size: 1.04rem; overflow-wrap: anywhere; }
+.raid-stats {
+  display: flex; align-items: center; gap: 7px; color: var(--muted);
+  font-size: .76rem; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 19px;
+}
+.inspect .raid-stats { justify-content: center; margin-top: auto; }
+.jp-badge {
+  padding: 2px 5px; border-radius: 4px; background: #482c44; border: 1px solid #99536e;
+  color: #ffc2d6; font: 800 .66rem/1.1 "Segoe UI", sans-serif; letter-spacing: .04em;
+}
 .slot-fields { display: grid; gap: 8px; padding: 11px 12px 14px; border-top: 1px solid var(--line); background: #0c192c61; }
 .slot-fields label { min-width: 0; display: grid; gap: 4px; color: var(--muted); font-size: .76rem; font-weight: 650; }
 .slot-fields select { height: 35px; font-size: .87rem; font-weight: 550; }
+.slot-fields select[name="attack"] { font-variant-numeric: tabular-nums; color: #b9eaff; }
+.slot-fields select[name="attack"]:disabled { color: var(--muted); opacity: 1; }
+#attack-hint { margin: 10px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+#attack-hint.refresh { color: var(--gold); }
 .actions { justify-content: end; }
 .saved { position: relative; background: #18263a; }
 .saved summary {

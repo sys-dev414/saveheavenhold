@@ -222,10 +222,42 @@ def add_sandy_carryover_event(stages):
     matches[0]["Event"].append(SANDY_CARRYOVER_EVENT)
 
 
-def build_season(raid, monsters, season, season_row, lineup):
+def attack_variants(raid, by_id):
+    """Only offer real Raid definitions for the same stage and element."""
+    variants = {}
+    for row in sorted(raid["BossDetails"], key=lambda r: r["Id"]):
+        monster = by_id.get(row.get("MonsterId"), {})
+        attack = monster.get("StaticAtk")
+        if type(attack) is int and attack > 0 and row["StageId"] != BOSS_STAGES["sandmonster"]:
+            key = (row["StageId"], monster.get("ElementalType"))
+            variants.setdefault(key, {}).setdefault(attack, row)
+    return variants
+
+
+def matching_rotation(raid, by_id, details, lineup):
+    """Match the newest complete stock lineup, independent of slot order."""
+    wanted = {(BOSS_STAGES[b], ELEMENTS[e][0]) for b, e in lineup}
+    sets = {}
+    for row in raid["Boss"]:
+        detail = details[row["Id"]]
+        monster = by_id.get(detail.get("MonsterId"))
+        if not monster:
+            continue
+        key = (detail["StageId"], monster.get("ElementalType"))
+        sets.setdefault(row["SetId"], {})[key] = detail
+    for stock in sorted(raid["Seasons"], key=lambda s: s["Id"], reverse=True):
+        rotation = sets.get(stock["BossSet"], {})
+        if rotation.keys() == wanted:
+            return rotation
+    return {}
+
+
+def build_season(raid, monsters, season, season_row, lineup, *, attacks=None):
     by_id = {monster["Id"]: monster for monster in monsters}
     by_name = {monster["Name"]: monster for monster in monsters}
     details = {detail["Id"]: detail for detail in raid["BossDetails"]}
+    rotation = matching_rotation(raid, by_id, details, lineup)
+    variants = attack_variants(raid, by_id)
     next_boss = count(max(details.keys() | {boss["Id"] for boss in raid["Boss"]}) + 1)
     available_monster_ids = (i for i in range(799999, 799699, -1) if i not in by_id)
     boss_set = (
@@ -250,7 +282,17 @@ def build_season(raid, monsters, season, season_row, lineup):
         )
         if not candidates:
             raise ValueError(f"No matching stage definition for {boss}")
-        detail = next(
+        key = (stage_id, elemental_type)
+        choices = variants.get(key, {})
+        attack = attacks[slot - 1] if attacks is not None else None
+        detail = rotation.get(key)
+        if attack is not None:
+            if len(choices) < 2 or attack not in choices:
+                raise ValueError(f"Unavailable ATK variant for {boss} ({element})")
+            detail = choices[attack]
+        elif detail is None and choices:
+            detail = choices[min(choices)]
+        detail = detail or next(
             (
                 row
                 for row in candidates

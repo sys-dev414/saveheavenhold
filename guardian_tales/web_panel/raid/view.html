@@ -46,6 +46,7 @@
             <div id="stock-hp" hidden><span>Round 1 · HP per bar</span><strong></strong></div>
           </div>
           <ol class="encounters" id="slots" aria-label="Raid encounters"></ol>
+          <p id="attack-hint" hidden></p>
         </div>
         <div class="actions">
           <span>Reopen the game after applying.</span>
@@ -75,10 +76,12 @@
       <span class="card-heading"><span class="slot-num"><span class="slot-prefix">Encounter </span><b></b></span><span class="card-element"></span></span>
       <span class="card-art"><img class="boss-portrait" alt="" hidden></span>
       <span class="stock-name"></span>
+      <span class="raid-stats" hidden></span>
     </button>
     <div class="slot-fields">
       <label>Boss<select name="boss" required></select></label>
       <label>Element<select name="element" required></select></label>
+      <label>Boss ATK<select name="attack"><option value="">Auto</option></select></label>
     </div>
   </li>
 </template>

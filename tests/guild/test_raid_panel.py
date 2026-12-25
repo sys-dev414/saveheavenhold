@@ -56,8 +56,17 @@ class RaidPanelTests(unittest.TestCase):
                 monsters.append(
                     dict(
                         Id=row["id"],
-                        Name=name,
+                        Name=(
+                            "boss_fairy_v2_jp_fire"
+                            if name == "fairy" and season["season_id"] == 2
+                            else name
+                        ),
                         ElementalType="Fire",
+                        StaticAtk=(
+                            1500
+                            if name == "viper clan leader" and season["season_id"] == 2
+                            else 3000
+                        ),
                         Class=name,
                         SpriteName={"default": "native_" + name.replace(" ", "_")},
                     )
@@ -148,6 +157,63 @@ class RaidPanelTests(unittest.TestCase):
         self.assertEqual(guild_raid.selected_season(self.refs)["season_id"], 2)
         self.assertEqual(self.source.read_bytes(), original)
 
+    def test_jp_badge_uses_the_selected_monster_even_with_identical_attack(self):
+        state = self.call()
+        first, second = state["seasons"]
+        self.assertEqual(first["bosses"][2]["attack"], second["bosses"][2]["attack"])
+        self.assertFalse(any(slot["jp"] for slot in first["bosses"]))
+        self.assertEqual([slot["jp"] for slot in second["bosses"]], [False, False, True, False])
+        self.assertTrue(state["active"]["bosses"][2]["jp"])
+        self.call(body=dict(mode="stock", revision=0, season=1))
+        self.assertFalse(self.call()["active"]["bosses"][2]["jp"])
+
+    def test_custom_raid_attack_choices_reuse_stock_rows_and_survive_reload(self):
+        state = self.call()
+        self.assertEqual(state["attackVariants"]["viper clan leader"]["fire"], [1500, 3000])
+        lineup = [
+            ["viper clan leader", "fire"],
+            ["fairy", "fire"],
+            ["ancient demon", "fire"],
+            ["fairy", "light"],
+        ]
+        custom = dict(mode="custom", revision=0, lineup=lineup, hpPerBar=123456)
+        self.call(body=custom)
+        auto = self.call()
+        self.assertEqual(auto["active"]["bosses"][0]["attack"], 1500)
+        self.assertEqual(guild_raid.selected_season(self.refs)["bosses"][0]["id"], 2004)
+        fixed = [3000, None, None, None]
+        self.call(body=dict(custom, revision=auto["revision"], attacks=fixed))
+        manual = self.call()
+        self.assertEqual(manual["active"]["bosses"][0]["attack"], 3000)
+        self.assertEqual(manual["customAttacks"], fixed)
+        self.assertEqual(manual["active"]["hpPerBar"], 123456)
+        self.assertEqual(guild_raid.selected_season(self.refs)["bosses"][0]["id"], 1004)
+        self.call(body=dict(custom, revision=manual["revision"], attacks=[None] * 4))
+        restored = self.call()
+        self.assertEqual(restored["active"], auto["active"])
+        self.assertEqual(restored["customAttacks"], [None] * 4)
+        self.call(body=dict(mode="stock", revision=restored["revision"], season=1))
+        self.assertEqual(self.call()["active"]["bosses"][3]["attack"], 3000)
+
+    def test_auto_prefers_the_complete_stock_rotation_even_when_its_attack_is_higher(self):
+        lines, tables = raid_static.records(raid_static.decode(self.source.read_bytes()))
+        monsters = json.loads(tables["monsters"][1])
+        # A different Fairy element distinguishes the second season from the first.
+        next(m for m in monsters if m["Id"] == 2003)["ElementalType"] = "Light"
+        index = tables["monsters"][0]
+        content = json.dumps(monsters)
+        lines[index + 1] = content + "\n"
+        lines[index + 3] = raid_static.digest(content.encode()) + "\n"
+        self.source.write_bytes(raid_static.compress("".join(lines).encode()))
+        state = self.call()
+        for season, attack in zip(state["seasons"], (3000, 1500)):
+            lineup = [[slot["boss"], slot["element"]] for slot in reversed(season["bosses"])]
+            self.call(
+                body=dict(mode="custom", revision=state["revision"], lineup=lineup, hpPerBar=None)
+            )
+            state = self.call()
+            self.assertEqual(state["active"]["bosses"][0]["attack"], attack)
+
     def test_bad_or_foreign_submissions_preserve_selection(self):
         self.call(body=dict(mode="stock", revision=0, season=1))
         path = self.root / guild_raid.SELECTION
@@ -164,6 +230,11 @@ class RaidPanelTests(unittest.TestCase):
             (dict(stock, revision=True), {}, 400),
             (dict(custom, hpPerBar=0), {}, 400),
             (dict(custom, hpPerBar=2147483648), {}, 400),
+            (dict(custom, attacks=[None] * 3), {}, 400),
+            (dict(custom, attacks=[True, None, None, None]), {}, 400),
+            (dict(custom, attacks=[1500, None, None, None]), {}, 400),
+            (dict(custom, attacks=[None, 3000, None, None]), {}, 400),
+            (dict(stock, attacks=[None] * 4), {}, 400),
             (dict(custom, lineup=lineup[:3]), {}, 400),
             (dict(custom, lineup=[lineup[0]] * 4), {}, 400),
             (dict(custom, lineup=[["unknown", "fire"], *lineup[1:]]), {}, 400),
