@@ -161,6 +161,11 @@ The first Sandmonster in a custom lineup appears as **Sandy (jailed for your
 crimes)**. With multiple Sandmonsters, the later slots also show their element
 in the name.
 
+Custom Raid uses the original Light monster for Altered Mad Panda MK-3
+(named `boss_mech_guild_fury_v2_lignt` in the catalog). Its Raid protection
+level is 750 (75%). Reapply an older custom lineup containing this encounter
+and reopen the game to replace the previously generated copy.
+
 ### Sandy and big hits
 
 Sandy's original AI replaces the usual Raid damage handler. The usual handler

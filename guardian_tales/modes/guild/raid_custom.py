@@ -306,6 +306,9 @@ def build_season(raid, monsters, season, season_row, lineup, *, attacks=None):
             original = by_id[base["MonsterId"]]
             sibling_name = original["Name"].rsplit("_", 1)[0] + "_" + suffix
             sibling = by_name.get(sibling_name) if "_v2_" in original["Name"] else None
+            if sibling is None and sibling_name == "boss_mech_guild_fury_v2_light":
+                # The native Light row is spelled "lignt" in Global 3.57–3.58 and KR 3.59.
+                sibling = by_name.get("boss_mech_guild_fury_v2_lignt")
             if sibling is not None and (
                 sibling["Class"] != original["Class"]
                 or sibling.get("ElementalType") != elemental_type

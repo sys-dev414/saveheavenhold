@@ -28,6 +28,7 @@ from guardian_tales.modes.guild.raid_custom import (
     SANDY_CARRYOVER_EVENT,
     SANDY_CARRYOVER_MARKER,
     append_binary_monsters,
+    build_season,
     parse_lineup,
     use_local_presentation,
 )
@@ -351,6 +352,34 @@ class RaidStaticTests(unittest.TestCase):
             self.assertGreater(restored[table][2], updated[table][2])
         self.assertEqual(self.source.read_bytes(), original)
         self.assertEqual(catalog_file.read_bytes(), original_catalog)
+
+    def test_custom_mad_panda_light_reuses_native_lignt_row_and_protection(self):
+        basic = {
+            "Id": 790000,
+            "Name": "boss_mech_guild_fury_v2_none",
+            "Class": "monster_boss_mech_guild_fury_fix",
+            "ElementalType": "None",
+            "Options": [{"OptionId": 400005, "Level": 730}],
+        }
+        light = dict(
+            basic,
+            Id=790001,
+            Name="boss_mech_guild_fury_v2_lignt",
+            ElementalType="Light",
+            Options=[{"OptionId": 400005, "Level": 750}],
+        )
+        season = {"Id": 1, "BossSet": 1}
+        raid = {
+            "Seasons": [season],
+            "Boss": [],
+            "BossDetails": [{"Id": 1790000, "StageId": 810010021, "MonsterId": basic["Id"]}],
+        }
+        monsters = copy.deepcopy([basic, light])
+        selected = build_season(raid, monsters, {}, season, [("altered mad panda mk-3", "light")])
+        detail = raid["BossDetails"][-1]
+        self.assertEqual(selected["bosses"][0]["id"], detail["Id"])
+        self.assertEqual(detail["MonsterId"], light["Id"])
+        self.assertEqual(monsters, [basic, light])
 
     def test_custom_lineup_rejects_duplicates_and_unknown_choices(self):
         for text in (
