@@ -16,7 +16,7 @@ from tkinter import filedialog, messagebox
 
 from guardian_tales.content.content_pack import check
 from guardian_tales.content.versions import installed_version, is_kr
-from guardian_tales.launcher import dialogs, profiles, updates
+from guardian_tales.launcher import diagnostics, dialogs, profiles, updates
 from guardian_tales.launcher.dialogs import InlineStatus as InlineStatus
 from guardian_tales.launcher.dialogs import UpdatePreview
 from guardian_tales.launcher.dialogs import dark_title_bar as dark_title_bar
@@ -188,6 +188,7 @@ class Launcher(LauncherView):
             return
         self.session, self.settings_path, self.settings = profile
         self.region = label
+        self.last_issue = None
         self.cli = self.initial_cli()
         self.target.set(HOST)
         self.choices = {HOST: None}
@@ -217,6 +218,7 @@ class Launcher(LauncherView):
         self.closing = False
         self.restart = False
         self.package = self.update_package()
+        self.last_issue = None
         self.actions = []
         self.profile_ready = None
         self.pack_state = tk.StringVar()
@@ -271,6 +273,46 @@ class Launcher(LauncherView):
         saved = (self.session.state / "server.sqlite3").is_file()
         self.refresh_controls(content=content, pending=pending, saved=saved)
 
+    def copy_diagnostics(self):
+        # Keep the regular task queue, recovery controls and any error message intact.
+        session, region, issue = self.session, self.region, self.last_issue
+        self.diagnostics_button.configure(text="Collecting…", state="disabled")
+
+        def collect():
+            try:
+                text = diagnostics.report(
+                    session,
+                    region,
+                    self.package,
+                    self.updater,
+                    mac=self.update_platform == "macOS",
+                    issue=issue,
+                )
+            except Exception:
+                # A diagnostic failure must never fall back to copying an exception or log.
+                text = None
+            self.events.put(("diagnostics", (session, text)))
+
+        threading.Thread(target=collect, daemon=True).start()
+
+    def finish_diagnostics(self, session, text):
+        button = self.diagnostics_button
+        if self.closing and not self.session.workers:
+            return
+        if session is not self.session or self.closing:
+            button.configure(text="Copy diagnostics", state="normal")
+            return
+        copied = False
+        if text:
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(text)
+                copied = True
+            except tk.TclError:
+                pass
+        button.configure(text="Copied!" if copied else "Copy failed")
+        self.root.after(2200, lambda: button.configure(text="Copy diagnostics", state="normal"))
+
     def report(self, text):
         self.events.put(("status", text))
 
@@ -305,6 +347,9 @@ class Launcher(LauncherView):
     def poll(self):
         while not self.events.empty():
             kind, value = self.events.get()
+            if kind == "diagnostics":
+                self.finish_diagnostics(*value)
+                continue
             if kind == "status":
                 self.feedback.set(value)
                 continue
@@ -323,6 +368,12 @@ class Launcher(LauncherView):
                 if isinstance(value, SessionIssue):
                     self.show_issue(value)
                 else:
+                    self.last_issue = {
+                        self.files_status: diagnostics.Issue.SETUP,
+                        self.account_status: diagnostics.Issue.ACCOUNT,
+                        self.mumu_status: diagnostics.Issue.DEVICE,
+                        self.update_status: diagnostics.Issue.UPDATE,
+                    }.get(self.feedback, diagnostics.classify(value))
                     detail = str(value) or "Operation failed."
                     self.feedback.set(detail.splitlines()[0][:150], warning=True)
                     self.feedback.offer(
@@ -358,6 +409,7 @@ class Launcher(LauncherView):
             self.offline.discard(self.target.get())
             self.apks(update=issue)
             return
+        self.last_issue = diagnostics.classify(issue)
         actions = {
             "Refresh MuMu": self.detect,
             "Locate MuMu": self.pick_cli,

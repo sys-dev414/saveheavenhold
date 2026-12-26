@@ -69,6 +69,10 @@ class LauncherView:
             self.button(
                 footer, "Check for updates", self.check_updates, style="Link", icon="update"
             ).pack(side="right")
+        self.diagnostics_button = self.button(
+            footer, "Copy diagnostics", self.copy_diagnostics, style="Link", icon="files"
+        )
+        self.diagnostics_button.pack(side="right", padx=(0, 12) if self.package else 0)
         update_area = tk.Frame(root, bg=BG, padx=26)
         update_area.pack(side="bottom", fill="x")
         self.update_status = InlineStatus(update_area)
@@ -436,7 +440,9 @@ class LauncherView:
 
     def _refresh_setup_actions(self, content, saved, running):
         for widget in self.actions:
-            widget["state"] = "disabled" if self.busy or running else "normal"
+            # Diagnostics owns its busy state and stays available during play and recovery.
+            if widget is not self.diagnostics_button:
+                widget["state"] = "disabled" if self.busy or running else "normal"
         for button in (
             self.retry_button,
             self.dump_button,

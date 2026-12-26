@@ -40,6 +40,8 @@ On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main
 
 **Update the portable launcher.** Close the game, stop your session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Choose **Check for updates** at the bottom of the window to compare the installed and available versions, build numbers and download size. Read **What's new**, then choose **Later** to cancel or **Update & restart** to download. Older launchers still show their original confirmation prompt until updated. The launcher checks the published size and SHA-256 from GitHub, tests the new runtime and restarts into it. Continue to open the original **Launcher.exe**. The account, resources, certificates and selected instance stay in the same **Player data** folder. An interrupted download can be retried from the same button.
 
+For support, click [**Copy diagnostics**](setup.md#copy-diagnostics) in the footer and review the report before sharing. For in-game errors, do this before stopping the session. Nothing is sent automatically.
+
 ## Updating an older installation
 
 If your launcher predates the repository rename (build 14 or earlier), download the [Windows x64 ZIP from Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) once and extract it to a new folder. Stop your session and close the old launcher. Copy its **Player data** folder next to the new **Launcher.exe**, then open it. Your account, resources and emulator selection will be there. From build 15 onward, **Check for updates** uses the permanent GitHub repository ID.

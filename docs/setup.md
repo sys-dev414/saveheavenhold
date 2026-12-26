@@ -145,6 +145,30 @@ Installation needs setuptools for the build but adds no runtime dependencies.
 `gt-local` exposes the same commands as `python -m guardian_tales`. Runtime paths
 are relative to your working directory, not the installed package directory.
 
+## Copy diagnostics
+
+On Windows and macOS, click **Copy diagnostics** in the launcher footer after a
+problem. Wait for **Copied!**, paste into a draft and review it before sharing.
+Nothing is uploaded. Include what you clicked and what you expected.
+
+The report covers the selected region, launcher and game versions, installation
+status, file sizes checked against the manifest for listed catalogs and APKs,
+save presence, certificate expiry, local services and the last launcher error
+category recorded since opening the launcher or switching regions. Size checks
+do not validate file contents. **Not listed** means the manifest has no entries
+for that check.
+
+For an in-game issue, copy while the launcher's backend is running. The report
+checks its local health endpoint for version mismatches, unsupported requests,
+interrupted or invalid messages and rejected requests. It lists up to four known
+rejected operation names. The counters can cover previous sessions, so these
+are clues and do not identify the last failure. Client-only crashes, rendering
+issues and freezes may leave no trace here.
+
+The report excludes account identifiers, save contents, paths, device names,
+network addresses, keys, raw logs, exception text and request bodies. Copying
+does not open the save file, run emulator commands or change the session.
+
 ## Troubleshooting
 
 | Symptom | Check |

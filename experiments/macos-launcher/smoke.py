@@ -505,6 +505,25 @@ def check_mac_session_worker(folder):
         assert all(call.args[0]() for call in wait_for.call_args_list)
 
 
+def check_diagnostics(preview):
+    root = preview.root
+    with (
+        patch.object(root, "clipboard_clear") as clear,
+        patch.object(root, "clipboard_append") as append,
+    ):
+        preview.diagnostics_button.invoke()
+        deadline = time.monotonic() + 5
+        while not append.called and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.02)
+        clear.assert_called_once_with()
+        append.assert_called_once()
+        report = append.call_args.args[0]
+        assert "Platform: macOS" in report and "Region: KR" in report
+        assert str(preview.session.profile) not in report
+        assert preview.diagnostics_button.cget("text") == "Copied!"
+
+
 def check_bundle_update(app, archive):
     import mac_updates
     from preview import Preview
@@ -589,6 +608,7 @@ def check_bundle_update(app, archive):
                 ):
                     preview = Preview(root, profile)
                 assert preview.region == "KR" and preview.session.profile == kr
+                check_diagnostics(preview)
                 button = next(b for b in preview.actions if b.cget("text") == "Check for updates")
                 button.invoke()
                 deadline = time.monotonic() + 90

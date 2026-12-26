@@ -114,6 +114,55 @@ class LauncherViewTests(unittest.TestCase):
         ui.render()
         return ui, target
 
+    def test_diagnostics_copy_during_play_preserves_feedback_and_task(self):
+        ui, _ = self.apk_update_launcher()
+        ui.show_issue(SessionIssue("PRIVATE emulator path", "Refresh MuMu"))
+        ui.session.workers["game"] = Mock()
+        ui.session.workers["game"].poll.return_value = None
+        ui.busy = True
+        ui.render()
+        with (
+            patch.object(ui.root, "clipboard_clear") as clear,
+            patch.object(ui.root, "clipboard_append") as append,
+            patch.object(ui.feedback, "set") as feedback,
+        ):
+            ui.diagnostics_button.invoke()
+            append.assert_not_called()
+            ui.poll()
+            clear.assert_called_once_with()
+            append.assert_called_once()
+            text = append.call_args.args[0]
+            self.assertIn("Platform: Windows", text)
+            self.assertIn("Backend: Running", text)
+            self.assertIn("Emulator connection", text)
+            self.assertNotIn("PRIVATE", text)
+            self.assertNotIn("Test Instance", text)
+            self.assertEqual(ui.diagnostics_button.cget("text"), "Copied!")
+            feedback.assert_not_called()
+            self.assertTrue(ui.busy)
+
+    def test_diagnostics_discarded_after_region_change_or_copy_failure(self):
+        import tkinter as tk
+
+        ui = self.empty_launcher()
+        ui.show_issue(SessionIssue("PRIVATE", "Retry"))
+        with (
+            patch.object(ui.root, "clipboard_clear") as clear,
+            patch.object(ui.root, "clipboard_append") as append,
+        ):
+            ui.diagnostics_button.invoke()
+            ui.switch_region("KR")
+            ui.poll()
+            self.assertIsNone(ui.last_issue)
+            clear.assert_not_called()
+            append.assert_not_called()
+            clear.side_effect = tk.TclError("PRIVATE")
+            ui.diagnostics_button.invoke()
+            ui.poll()
+            append.assert_not_called()
+            self.assertEqual(ui.diagnostics_button.cget("text"), "Copy failed")
+            self.assertFalse(ui.busy)
+
     def test_profiles_keep_global_paths_and_reject_switching_active_sessions(self):
         ui, target = self.apk_update_launcher()
         original = ui.session.profile
