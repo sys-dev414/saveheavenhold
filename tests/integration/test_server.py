@@ -191,11 +191,40 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(counters["rejected_api:/auth/fetch-account"], 1)
         errors = self.server.status()["session_errors"]
         self.assertEqual(errors["rejected_api:/auth/fetch-account"], 1)
+        reasons = self.server.status()["rejection_reasons"]
+        self.assertEqual(reasons["/auth/fetch-account"]["code"], "sign_in")
+        self.assertNotIn("synthetic-private-value", json.dumps(reasons))
         self.assertNotIn("synthetic-private-value", json.dumps(errors))
         self.assertNotIn("synthetic-private-value", json.dumps(counters))
         self.assertNotIn("PrivateField", json.dumps(counters))
         self.assertEqual(self.server.guests.account.profile(), before)
         await self.finish(writer)
+
+    async def test_status_keeps_only_latest_safe_reason_per_route_until_restart(self):
+        from guardian_tales.launcher.diagnostics import _health
+
+        route = "/preset/set-presets"
+        for body, expected in (
+            (b"PRIVATE invalid JSON", "Invalid or unsupported request body"),
+            (b'{"Name":"PRIVATE"}', "Sign-in required"),
+        ):
+            reader, writer = await self.connect()
+            seed = struct.unpack("<I", await reader.readexactly(4))[0]
+            writer.write(encode_wire(Packet(0, body, body_type=1, api=route, sequence_id=1), seed))
+            await writer.drain()
+            self.assertEqual(await asyncio.wait_for(reader.read(), 3), b"")
+            await self.finish(writer)
+            signals = await asyncio.to_thread(
+                _health, self.server.ports["status"], self.server.client_version
+            )
+            self.assertEqual(signals.count("Rejected:"), 1)
+            self.assertIn(f"Rejected: {route} - {expected} [ref ", signals)
+            self.assertNotIn("PRIVATE", signals)
+        await self.server.close()
+        self.server = LocalServer(self.temp.name, 0, 0, 0)
+        await self.server.start()
+        self.assertEqual(self.server.status()["rejection_reasons"], {})
+        self.assertEqual(self.server.status()["counters"]["rejected_api:" + route], 2)
 
     async def test_idle_authenticated_client_can_resume_without_a_heartbeat(self):
         wait_for = asyncio.wait_for

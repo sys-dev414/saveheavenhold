@@ -24,6 +24,7 @@ from .client_cert import prepare_server_tls
 from .platform import PLATFORM_ROUTES
 from .platform import dispatch as dispatch_platform
 from .protocol import PacketError, decode_frame, encode_wire, frame_length, make_pong
+from .rejection_reasons import rejection_detail
 from .service_control import register, restart_worker
 from .state_lock import StateLock
 
@@ -52,6 +53,7 @@ class LocalServer:
         self.http_connections = set()
         self.tasks = set()
         self._session_errors = {}
+        self._rejection_reasons = {}
         self.state_lock = StateLock(self.data_dir).acquire()
         try:
             self.db = sqlite3.connect(self.data_dir / "server.sqlite3")
@@ -105,6 +107,7 @@ class LocalServer:
             active_connections=len(self.active),
             counters=dict(self.db.execute("SELECT name,value FROM counters")),
             session_errors=self._session_errors.copy(),
+            rejection_reasons=self._rejection_reasons.copy(),
             supported=[
                 "TLS",
                 "application_handshake",
@@ -272,8 +275,10 @@ class LocalServer:
                 elif request["api"] in BOOTSTRAP_ROUTES:
                     try:
                         response = session.handle(request)
-                    except PacketError:
+                    except PacketError as error:
                         self.bump("rejected_api:" + request["api"])
+                        # The route is registered above. Keep only the latest safe detail.
+                        self._rejection_reasons[request["api"]] = rejection_detail(error)
                         raise
                     self.bump("api:" + request["api"])
                 else:

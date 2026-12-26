@@ -161,8 +161,20 @@ for that check.
 For an in-game issue, copy while the launcher's backend is running. The report
 checks its local health endpoint for version mismatches, unsupported requests,
 interrupted or invalid messages and rejected requests. It lists up to four
-distinct rejected operations, most recent first. Only errors since the current
-game backend started are included. Restarting the backend clears this list.
+distinct rejected operations, most recent first, with the latest known reason
+for each. For example, `Rejected: /preset/set-presets - Invalid or duplicate hero`
+means the preset failed the hero check. Reasons are predefined categories.
+Unrecognized errors and older backends without reason codes show **Reason
+unavailable**. No exception messages or request values are copied.
+
+A short `[ref XXXXXXXX-123]` points to the check in the backend code, including
+when the reason is unavailable. It is derived only from the public module name
+and source line. Developers can look it up from the matching release checkout
+with `python -m guardian_tales.runtime.rejection_reasons XXXXXXXX-123`, replacing
+the example with the reported reference. Line numbers may change between builds.
+
+Only errors since the current game backend started are included. Restarting the
+backend clears this list.
 Reopening the game while the backend is still running keeps the same session.
 If session data is unavailable, the launcher never substitutes historical totals.
 Client-only crashes, rendering issues and freezes may leave no trace here.

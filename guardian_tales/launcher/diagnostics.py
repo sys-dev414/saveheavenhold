@@ -14,6 +14,7 @@ from guardian_tales.content.versions import BUILDS, is_kr, manifest_version
 from guardian_tales.launcher.setup import content_pending, content_status
 from guardian_tales.launcher.startup import SessionIssue
 from guardian_tales.runtime.client_cert import _expires_at
+from guardian_tales.runtime.rejection_reasons import rejection_label
 
 _UNREADABLE = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 _HEALTH_PORTS = {17658: 17657, 19658: 19657}
@@ -157,7 +158,7 @@ def _worker(session, name):
     return "Running" if process.poll() is None else "Exited"
 
 
-def _game_signals(counters):
+def _game_signals(counters, reasons=None):
     # Never echo arbitrary counter keys, even from a local service.
     def recorded(key):
         value = counters.get(key)
@@ -182,8 +183,14 @@ def _game_signals(counters):
             and key.removeprefix("rejected_api:") in BOOTSTRAP_ROUTES
             and recorded(key)
         ]
-        shown = ", ".join(rejected[:4]) or "Unrecognized request"
-        signals.append("Rejected: " + shown + (" (more)" if len(rejected) > 4 else ""))
+        if not isinstance(reasons, dict):
+            reasons = {}
+        for route in rejected[:4]:
+            signals.append(f"Rejected: {route} - {rejection_label(reasons.get(route))}")
+        if not rejected:
+            signals.append("Rejected: Unrecognized request")
+        elif len(rejected) > 4:
+            signals.append("(more rejected operations)")
     return "\n".join(signals) or "No recorded request errors"
 
 
@@ -203,7 +210,9 @@ def _health(port, version):
             return "Unexpected status response"
         # Older backends only expose lifetime totals. Never attribute those to this run.
         errors = status.get("session_errors")
-        return _game_signals(errors) if isinstance(errors, dict) else "Session errors unavailable"
+        if not isinstance(errors, dict):
+            return "Session errors unavailable"
+        return _game_signals(errors, status.get("rejection_reasons"))
     except (HTTPException, *_UNREADABLE):
         return "Status unavailable"
     finally:

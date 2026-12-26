@@ -13,6 +13,92 @@ from guardian_tales.launcher import diagnostics
 from guardian_tales.launcher.session import Session, SessionIssue
 
 
+class RejectionReasonTests(unittest.TestCase):
+    def test_preset_reasons_use_real_validation_failures(self):
+        from guardian_tales.runtime.rejection_reasons import rejection_code, rejection_label
+        from guardian_tales.teams.preset_groups import validate_members
+
+        profile = {"User": {"Characters": [{"Id": 1}], "ItemWeapons": [], "ItemMiscs": []}}
+        for members, label in (
+            ([{"Id": 1}, {"Id": 1}], "Invalid or duplicate hero"),
+            ([{"Id": 1, "Weapon1": 789}], "Invalid or missing inventory equipment"),
+        ):
+            with self.assertRaises(ValueError) as caught:
+                validate_members(profile, members)
+            self.assertEqual(rejection_label({"code": rejection_code(caught.exception)}), label)
+
+    def test_support_reference_locates_wrapped_check_without_using_request_data(self):
+        import subprocess
+        import sys
+
+        from guardian_tales.runtime.protocol import PacketError
+        from guardian_tales.runtime.rejection_reasons import rejection_detail
+        from guardian_tales.teams.preset_groups import validate_members
+
+        def check(hero):
+            try:
+                try:
+                    validate_members(
+                        {"User": {"Characters": [], "ItemWeapons": [], "ItemMiscs": []}},
+                        [{"Id": hero}],
+                    )
+                except ValueError as exc:
+                    raise PacketError(str(exc)) from exc
+            except PacketError as exc:
+                return rejection_detail(exc)
+
+        detail = check(789)
+        self.assertEqual(detail, check(456))
+        self.assertEqual(set(detail), {"code", "ref"})
+        self.assertEqual(detail["code"], "preset_hero")
+        result = subprocess.check_output(
+            [sys.executable, "-m", "guardian_tales.runtime.rejection_reasons", detail["ref"]],
+            text=True,
+        )
+        self.assertRegex(result.strip(), r"^guardian_tales/teams/preset_groups[.]py:[0-9]+$")
+
+    def test_only_predefined_labels_are_used(self):
+        from guardian_tales.runtime.rejection_reasons import rejection_code, rejection_label
+
+        for message, expected in (
+            ("Saved attendance date is in the future", "Invalid or future attendance date"),
+            (
+                "Pending option proposal no longer matches the saved equipment",
+                "Pending options no longer match equipment",
+            ),
+            (
+                "Complete every requested challenge before claiming the batch",
+                "Incomplete challenge in batch",
+            ),
+            ("Invalid saved PRIVATE", "Saved data failed validation"),
+            ("Preset edit request identity was reused with different data", "Conflicting retry"),
+            (str(Path(tempfile.gettempdir()) / "PRIVATE" / "12345"), "Reason unavailable"),
+            ({"id": "PRIVATE"}, "Reason unavailable"),
+        ):
+            code = rejection_code(ValueError(message))
+            self.assertNotIn("PRIVATE", code)
+            self.assertEqual(rejection_label({"code": code}), expected)
+
+    def test_legacy_or_untrusted_status_cannot_inject_reason_text(self):
+        route = "/preset/set-presets"
+        errors = {"rejected_api:" + route: 1}
+        for reasons in (
+            None,
+            {},
+            ["PRIVATE"],
+            {route: ["PRIVATE"]},
+            {route: "preset_hero\nPRIVATE"},
+            {route: "PRIVATE"},
+            {route: {"code": ["PRIVATE"]}},
+            {route: {"code": "PRIVATE", "ref": "PRIVATE"}},
+            {route: {"code": "unknown", "ref": "DEADBEEF-123\nPRIVATE"}},
+        ):
+            self.assertEqual(
+                diagnostics._game_signals(errors, reasons),
+                "Rejected: /preset/set-presets - Reason unavailable",
+            )
+
+
 class DiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / "PRIVATE"
@@ -77,6 +163,11 @@ class DiagnosticsTests(unittest.TestCase):
                     "rejected_api:/auth/fetch-account": 4,
                     "unsupported_client_version": 1,
                 },
+                "rejection_reasons": {
+                    "/preset/set-presets": {"code": "preset_hero", "ref": "DEADBEEF-123"},
+                    "/auth/fetch-account": {"code": "sign_in"},
+                    "/PRIVATE": "PRIVATE",
+                },
                 "session_errors": {
                     "rejected_api:/preset/set-presets": 2,
                     "rejected_api:/PRIVATE": 1,
@@ -104,7 +195,7 @@ class DiagnosticsTests(unittest.TestCase):
             "Save: Present",
             "Bridge: Restore pending",
             "Game backend",
-            "Rejected: /preset/set-presets",
+            "Rejected: /preset/set-presets - Invalid or duplicate hero [ref DEADBEEF-123]",
             "Unsupported request",
             "Invalid or interrupted message",
             "current backend session only",
@@ -149,8 +240,11 @@ class DiagnosticsTests(unittest.TestCase):
         }
         self.assertEqual(
             diagnostics._game_signals(errors),
-            "Rejected: /item/change-options, /user/claim-daily-attendance, "
-            "/preset/set-presets, /auth/fetch-account (more)",
+            "Rejected: /item/change-options - Reason unavailable\n"
+            "Rejected: /user/claim-daily-attendance - Reason unavailable\n"
+            "Rejected: /preset/set-presets - Reason unavailable\n"
+            "Rejected: /auth/fetch-account - Reason unavailable\n"
+            "(more rejected operations)",
         )
 
     def test_port_conflict_is_classified_without_copying_exception_messages(self):
