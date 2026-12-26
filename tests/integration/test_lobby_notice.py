@@ -10,7 +10,12 @@ from unittest.mock import patch
 
 from guardian_tales.content.reference import ReferenceData
 from guardian_tales.lobby_ui import lobby_notice as notice
-from guardian_tales.lobby_ui import lobby_notice_art, lobby_notice_details, lobby_settings
+from guardian_tales.lobby_ui import (
+    lobby_notice_art,
+    lobby_notice_details,
+    lobby_overview,
+    lobby_settings,
+)
 from guardian_tales.modes.guild.raid_static import (
     compress,
     decode,
@@ -322,3 +327,101 @@ class LobbyNoticeTests(unittest.TestCase):
             )
             self.assertFalse(illustrated)
             self.assertEqual(tile.getpixel((412, 82)), (28, 46, 65, 255))
+
+    def test_notice_tracks_design_and_available_renderer_without_churning_revisions(self):
+        self.configure(True, 2, mode="settings")
+        cards = [{"name": "Guild Raid", **lobby_settings.card("Season 1")}]
+        with (
+            patch.object(lobby_settings, "report", return_value=cards),
+            patch.object(lobby_notice_art, "renderer", return_value="text") as renderer,
+        ):
+            self.assertEqual(notice.selection(self.refs), ("settings-2", 2))
+            self.assertEqual(notice.selection(self.refs), ("settings-2", 2))
+            renderer.return_value = "art"
+            self.assertEqual(notice.selection(self.refs), ("settings-3", 3))
+            with patch.object(lobby_notice_art, "DESIGN", "next-design"):
+                self.assertEqual(notice.selection(self.refs), ("settings-4", 4))
+                self.assertEqual(notice.selection(self.refs), ("settings-4", 4))
+        snapshots = json.loads((self.directory / notice.REPORTS).read_bytes())
+        self.assertEqual([s["revision"] for s in snapshots], [4, 3])
+
+    def test_temporary_art_failure_does_not_cache_fallback(self):
+        data = json.dumps([{"name": "Guild Raid", **lobby_settings.card("Season 5")}])
+        with (
+            patch.object(lobby_notice_art, "renderer", return_value="art"),
+            patch.object(lobby_notice_art, "banner", side_effect=[OSError(), b"restored"]),
+        ):
+            with self.assertLogs(lobby_notice_art.__name__, level="WARNING"):
+                text = lobby_notice_art.render(self.directory, data, "png", 5)
+            self.assertTrue(text.startswith(b"\x89PNG"))
+            self.assertEqual(lobby_notice_art.render(self.directory, data, "png", 5), b"restored")
+
+    def test_overview_isolates_failed_modes_and_keeps_account_in_details(self):
+        with (
+            patch.object(lobby_overview, "read_profile", return_value={"User": {}}),
+            patch.object(
+                lobby_overview, "account_card", return_value=lobby_settings.card("Guardian Lv. 100")
+            ),
+            patch.object(lobby_overview, "towers_card", side_effect=ValueError),
+            self.assertLogs(lobby_settings.__name__, level="WARNING"),
+        ):
+            cards = lobby_settings.report(self.refs, None)
+        self.assertEqual(
+            [c["name"] for c in lobby_notice_art.overview(cards)],
+            [
+                "Guild Raid",
+                "Dungeon Kingdom Arena",
+                "Colosseum",
+                "Guild Wars",
+                "Meteor Excavation",
+                "Kama-ZONE",
+                "Expedition",
+                "Towers",
+                "Orbital Lift",
+                "Tetis",
+            ],
+        )
+        self.assertEqual(cards[7]["status"], "Unavailable")
+        self.assertNotIn("Original boss", lobby_notice_art.compact(cards[7]))
+        self.assertEqual(cards[-1]["name"], "Account")
+        with patch.dict(sys.modules, {"PIL": None}):
+            html = lobby_notice_details.detail_page(self.refs, cards)
+        self.assertEqual(html.count(b"<article "), 11)
+        self.assertIn(b"Guardian Lv. 100", html)
+
+    def test_dka_record_only_for_matching_practice_and_guild(self):
+        profile = {"GuildMember": {"GuildId": 8}}
+        selection = {"variant": 1, "day": 1, "practice_revision": 7}
+        variant = {"days": [{"id": 18}], "season_id": 39}
+        state = {
+            "key": [8, 39, 1, 1, 7],
+            "record": {"Damage": 15000, "Score": 4000, "Characters": []},
+        }
+        with patch.object(lobby_overview.solo_dungeons, "active", return_value=state):
+
+            def best():
+                return lobby_overview.arena_best(
+                    self.refs, object(), profile, selection, variant, False
+                )
+
+            self.assertEqual(best(), {"damage": 15000, "score": 4000, "portraits": []})
+            selection["practice_revision"] = 8
+            self.assertEqual(best(), {})
+            selection["practice_revision"] = 7
+            profile["GuildMember"]["GuildId"] = 10
+            self.assertEqual(best(), {})
+
+    def test_move_displays_variant_and_escapes_rival_names(self):
+        raid = {
+            "name": "Guild Raid",
+            **lobby_settings.card("Season 11", details=[("Boss", "Light")], attacks=[(1000, True)]),
+        }
+        team = {"name": "A <script> & B", "auto": True, "faces": []}
+        arena = {"name": "Colosseum", **lobby_settings.card("Custom", teams=[team])}
+        with patch.dict(sys.modules, {"PIL": None}):
+            html = lobby_notice_details.detail_page(self.refs, [raid, arena]).decode()
+        self.assertIn("1,000 ATK", html)
+        self.assertIn("JP", html)
+        self.assertIn("A &lt;script&gt; &amp; B", html)
+        self.assertIn("Auto", html)
+        self.assertNotIn("<script", html)

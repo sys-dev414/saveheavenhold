@@ -90,7 +90,9 @@ def selection(references, db=None):
         rows = report(references, db) if enabled and mode == "settings" else []
         contents = [enabled, mode, generation, rows]
         if rows:
-            contents.append("illustrated-details-v2")
+            from .lobby_notice_art import DESIGN, renderer
+
+            contents.extend((DESIGN, renderer(), references.client))
         signature = hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
         if history and history[0]["signature"] == signature:
             revision = history[0]["revision"]
@@ -134,7 +136,9 @@ def image(directory, relative):
 
         for snapshot in json.loads(cache.read_bytes()):
             if snapshot["revision"] == int(match[1]) and snapshot["cards"]:
-                return render(Path(directory), json.dumps(snapshot["cards"]), match[2])
+                return render(
+                    Path(directory), json.dumps(snapshot["cards"]), match[2], snapshot["revision"]
+                )
     return None
 
 

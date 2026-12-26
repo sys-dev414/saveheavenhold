@@ -7,7 +7,7 @@ from io import BytesIO
 
 from guardian_tales.content.reference import TEMPLATES
 
-from .lobby_notice_art import mode_illustration, panel_image
+from .lobby_notice_art import attack_label, client_label, face_image, mode_illustration, panel_image
 
 STYLES = TEMPLATES / "lobby_details.css"
 SHORT_NAMES = {"Guild Raid": "Raid", "Dungeon Kingdom Arena": "DKA"}
@@ -62,7 +62,8 @@ def lineup(refs, card, raid):
         path = f"/raid/bosses/{key}.png" if raid else f"/dka/slimes/{key}.png"
         active = not raid and index + 1 == card.get("selectedDay")
         if raid:
-            slot, name, note = f"Encounter {index + 1:02}", label, value
+            slot, name = f"Encounter {index + 1:02}", label
+            note = " · ".join(filter(None, [value, attack_label(card, index)]))
         else:
             name, _, note = value.partition(" · ")
             slot = label
@@ -104,8 +105,73 @@ def stage_groups(rows):
     return group("Stage levels", "".join(sections))
 
 
+def faces(refs, frames):
+    output = []
+    for frame in frames[:4]:
+        try:
+            image = face_image(refs, frame)
+        except ImportError:
+            image = None
+        if image is None:
+            output.append('<span class="no-face" aria-label="Hero">◆</span>')
+        else:
+            image.thumbnail((96, 96))
+            output.append(image_tag(image, "face", format="PNG"))
+    return '<div class="faces">' + "".join(output) + "</div>"
+
+
+def rivals(refs, teams):
+    entries = []
+    for i, team in enumerate(teams, 1):
+        slot = f"Opponent {i:02}" if len(teams) > 1 else "Defense"
+        if team["auto"]:
+            slot += " · Auto"
+        entries.append(
+            f'<li><span class="slot">{slot}</span><strong>{escape(team["name"])}</strong>{faces(refs,team["faces"])}</li>'
+        )
+    return group("Practice opponents", '<ol class="lineup rivals">' + "".join(entries) + "</ol>")
+
+
+def record(refs, card):
+    best = card.get("best")
+    if not best:
+        return group("Personal best", '<p class="empty">No record for this rotation and day.</p>')
+    return group(
+        "Personal best",
+        '<div class="best">'
+        + facts([("Score", f"{best['score']:,}"), ("Damage", f"{best['damage']:,}")])
+        + faces(refs, best["portraits"])
+        + "</div>",
+    )
+
+
+def account_details(card):
+    bonuses = card.get("bonuses") or [("Collection data", "Unavailable")]
+    content = card.get("experimental") or [("Items and heroes", "None")]
+    return (
+        group("Progress", facts(card["details"]))
+        + group("Custom collection bonuses", facts(bonuses))
+        + group("Experimental inventory", facts(content))
+    )
+
+
 def mode_details(refs, card):
     name, rows = card["name"], card["details"]
+    if card.get("status") == "Unavailable":
+        return '<p class="empty">No settings are available for this mode.</p>'
+    if name == "Account":
+        return account_details(card)
+    if name == "Colosseum" and card.get("teams"):
+        return rivals(refs, card["teams"])
+    if name == "Towers":
+        boss = card.get("boss", "Original boss")
+        if card.get("phase"):
+            boss += f" · {card['phase']}"
+        return group("Normal Tower", facts([("Floor 40", boss)])) + (
+            group("Edited floors", facts(rows)) if rows else ""
+        )
+    if name == "Meteor Excavation":
+        return group("Excavation", facts(rows or [("Schedule", "Original calendar")]))
     if name == "Orbital Lift":
         parts = []
         if floor := card.get("currentFloor"):
@@ -119,9 +185,16 @@ def mode_details(refs, card):
             parts.append(group("Edited floors", facts(rows)))
         return "".join(parts)
     if not rows:
-        return ""
-    if name in ("Guild Raid", "Dungeon Kingdom Arena"):
-        return lineup(refs, card, name == "Guild Raid")
+        hints = {
+            "Expedition": "No custom stage levels are applied.",
+            "Guild Wars": "No practice phase is selected.",
+            "Kama-ZONE": "The installed regional schedule is in use.",
+        }
+        return '<p class="empty">' + hints.get(name, "No additional settings.") + "</p>"
+    if name == "Dungeon Kingdom Arena":
+        return record(refs, card) + lineup(refs, card, False)
+    if name == "Guild Raid":
+        return lineup(refs, card, True)
     if name == "Expedition":
         return stage_groups(rows)
     if name == "Kama-ZONE":
@@ -158,7 +231,9 @@ def detail_page(refs, cards):
             f'<input class="switch" type="radio" id="{toggle}" name="mode" aria-label="{name}" '
             f'aria-controls="{panel}"{" checked" if index == 0 else ""}>'
         )
-        labels.append(f'<label for="{toggle}">{short}</label>')
+        status = escape(card.get("status", "Original"))
+        badge = "◆" if card["name"] == "Account" else f"{index+1:02}"
+        labels.append(f'<label for="{toggle}"><small>{badge}</small>{short}</label>')
         rules.extend(
             (
                 f"#{toggle}:checked ~ main #{panel} {{display:block}}",
@@ -168,20 +243,22 @@ def detail_page(refs, cards):
         )
         caption = f'<p>{escape(card["caption"])}</p>' if card["caption"] else ""
         hp = f'<p class="hp">{escape(card["hp"])}</p>' if card.get("hp") else ""
+        state = f'<span class="state" data-state="{status}">{status}</span>'
         pages.append(
             f'<article id="{panel}" aria-labelledby="{panel}-title"><header class="hero">'
-            f'{heading_art(refs, card)}<div class="hero-copy"><h2 id="{panel}-title">{name}</h2>'
+            f'{heading_art(refs, card)}<div class="hero-copy"><h2 id="{panel}-title">{name} {state}</h2>'
             f'<strong>{escape(card["summary"])}</strong>{caption}{hp}</div></header>'
             f"{mode_details(refs, card)}</article>"
         )
+    region = escape(client_label(refs))
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>Game mode settings</title><style>"
+        "<title>Guardian Tales · Game overview</title><style>"
         + STYLES.read_text(encoding="utf-8")
         + "\n".join(rules)
         + '</style></head><body><div class="reader">'
-        '<header class="mast"><h1>Game mode settings</h1></header><div class="layout">'
+        f'<header class="mast"><div><b>Guardian Tales</b><h1>Game overview</h1></div><span>{region}</span></header><div class="layout">'
         + "".join(controls)
         + '<div class="modes">'
         + "".join(labels)

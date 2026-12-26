@@ -11,14 +11,22 @@ pack. For an existing setup, update the project, restart the local backend and
 CDN processes, then fully reopen the game and enter the local lobby. The existing
 content pack and save are sufficient. On login, the backend reads the applied
 mode selections and the local save, then publishes a read-only snapshot.
-Changes in those values automatically receive a new banner URL. **Move** opens
-an English, read-only guide to that snapshot. Select a mode to see the Raid
-encounters, the selected day and weaknesses in the DKA rotation, the Kama-ZONE
-calendar and benefits, or the Expedition stage overrides grouped by area.
-The Orbital Lift guide lists the next floor's effective enemy level and formation;
-Tetis separates loadout, progress and specialties. Mode selection and expandable
-stage lists work without JavaScript. Images are embedded in the page, which
-also works without access to the web panel.
+The banner identifies the region and version and summarizes the ten game
+modes. Changes to the snapshot, design revision or detected artwork packages
+give the banner a new URL. **Move** opens an English, read-only view of the
+same snapshot. It works offline without JavaScript or a running web panel.
+
+- Raid lists the bosses, elements, ATK and JP variants. DKA shows the selected
+  day, slime weaknesses and any personal record for that rotation and day.
+- Colosseum shows practice defenses and repeated slots. Guild Wars shows the
+  practice phase. Meteor Excavation shows the season and, for a manually
+  activated event, time remaining when the snapshot was taken.
+- Kama-ZONE shows the calendar and benefits. Expedition groups stage overrides
+  by area. Towers lists edited levels and the Normal Tower floor 40 boss.
+- Orbital Lift shows the next floor's level and formation. Tetis separates
+  loadout, progress and specialties.
+- With a local profile, **Account** summarizes Guardian level, hero and equipment
+  counts, Mastery investment, custom collection bonuses and experimental items.
 
 The standard Python installation can serve the summary as a text banner.
 With Pillow (the `lobby-notice` extra), the optional `panel-art` extra and matching content,

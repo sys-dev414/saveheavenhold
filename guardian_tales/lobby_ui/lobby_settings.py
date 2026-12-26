@@ -4,7 +4,6 @@
 import hashlib
 import logging
 import re
-import sqlite3
 
 from guardian_tales.modes.expedition import expedition, expedition_levels
 from guardian_tales.modes.guild import guild_war, guild_war_static, punchking, punchking_static
@@ -17,9 +16,8 @@ from guardian_tales.web_panel.dka.sprites import FRAMES as SLIME_FRAMES
 from guardian_tales.web_panel.kamazone.season_art import SEASONS as SEASON_ART
 from guardian_tales.web_panel.raid import adapter as raid
 
-
-def card(summary, caption="", details=(), **extra):
-    return dict(summary=summary, caption=caption, details=list(details), **extra)
+from . import lobby_overview as overview
+from .lobby_overview import card as card
 
 
 def raid_card(refs):
@@ -37,12 +35,17 @@ def raid_card(refs):
         kind,
         bosses,
         hp=f"{season['hpPerBar']:,} HP per bar",
+        status="Custom" if state["custom"] else "Original",
+        attacks=[(slot.get("attack"), slot.get("jp", False)) for slot in season["bosses"]],
         portraits=[state["bossPortraits"].get(slot["boss"]) for slot in season["bosses"]],
     )
 
 
-def dka_card(refs):
+def dka_card(refs, db=None, profile=None):
     saved, _ = punchking_static.effective_selection(refs)
+    stock = not saved
+    if stock and (refs.directory / punchking_static.CATALOG).is_file():
+        saved = overview.stock_arena(refs, punchking.load_catalog(refs)["variants"])
     if not saved:
         return card("No practice rotation")
     variant = next(
@@ -57,12 +60,20 @@ def dka_card(refs):
             day["weak_point"], day["weak_point"]
         )
         days.append((element.lower(), slime, weakness))
+    try:
+        best = overview.arena_best(refs, db, profile or {}, saved, variant, stock)
+    except overview.UNAVAILABLE:
+        best = {}
     number = saved["day"]
     element, slime, _ = days[number - 1]
     return card(
         f"Rotation {variant['id']} · Day {number}",
         f"Season {variant['season_id']} · {slime}",
         [(f"Day {i}", f"{name} · {weakness}") for i, (_, name, weakness) in enumerate(days, 1)],
+        status=(
+            "Active" if stock else "Custom" if punchking_static.load_selection(refs) else "Practice"
+        ),
+        best=best,
         selectedDay=number,
         slimeElements=[key if key in SLIME_FRAMES else None for key, _, _ in days],
         sprite=f"/dka/slimes/{element}.png" if element in SLIME_FRAMES else None,
@@ -103,6 +114,7 @@ def kama_card(refs):
         f"{'Old season' if archived else 'Season'} {ident}",
         f"{name} · {phase}",
         details,
+        status="Custom",
         backdrop=f"/kamazone/seasons/{art.hero}.png" if art else None,
     )
 
@@ -134,7 +146,10 @@ def expedition_card(refs):
             (f"{name} ({s['stage_id']})", f"Lv. {s['original_level']} → {s['enemy_level']}")
         )
     return card(
-        f"Enemy level {low}" if low == high else f"Enemy levels {low}–{high}", count, details
+        f"Enemy level {low}" if low == high else f"Enemy levels {low}–{high}",
+        count,
+        details,
+        status="Custom",
     )
 
 
@@ -161,7 +176,13 @@ def war_card(refs):
         details.append(
             ("Castle", str(saved["local_attack_castle"] or saved["local_defense_castle"] or "None"))
         )
-    return card(phase, f"Season {saved['season_id']}", details, sprite=f"/guild-war/{icon}.png")
+    return card(
+        phase,
+        f"Season {saved['season_id']}",
+        details,
+        status="Active",
+        sprite=f"/guild-war/{icon}.png",
+    )
 
 
 def orbital_card(refs, db):
@@ -221,7 +242,9 @@ def orbital_card(refs, db):
             backdrop="/orbital-lift/scenery/mars-bg.webp",
             sprite="/orbital-lift/scenery/ic_tower1000_clear_00.webp",
         )
-    return card(summary, caption, details, **extra)
+    return card(
+        summary, caption, details, status="Custom" if level or boards else "Original", **extra
+    )
 
 
 def tetis_card(refs, db):
@@ -269,27 +292,34 @@ def tetis_card(refs, db):
         + f" · Tactic Lv. {current['level']}"
         + (" · Map trial" if trial else ""),
         details,
+        status="Experimental" if trial else "Active",
     )
 
 
 def report(refs, db):
-    modes = (
+    profile = overview.read_profile(db)
+    modes = [
         ("Guild Raid", raid_card),
-        ("Dungeon Kingdom Arena", dka_card),
+        ("Dungeon Kingdom Arena", lambda refs: dka_card(refs, db, profile)),
+        ("Colosseum", lambda refs: overview.colosseum_card(refs, db, profile)),
+        ("Guild Wars", war_card),
+        ("Meteor Excavation", overview.meteor_card),
         ("Kama-ZONE", kama_card),
         ("Expedition", expedition_card),
-        ("Guild Wars", war_card),
+        ("Towers", overview.towers_card),
         ("Orbital Lift", lambda refs: orbital_card(refs, db)),
         ("Tetis", lambda refs: tetis_card(refs, db)),
-    )
+    ]
+    if profile:
+        modes.append(("Account", lambda refs: overview.account_card(refs, db, profile)))
     cards = []
     for title, read in modes:
         try:
             values = read(refs)
-        except (ValueError, KeyError, OSError, StopIteration, sqlite3.Error):
+        except overview.UNAVAILABLE:
             logging.getLogger(__name__).warning(
                 "Could not read lobby settings for %s", title, exc_info=True
             )
-            values = card("Settings unavailable")
+            values = card("Settings unavailable", status="Unavailable")
         cards.append({"name": title, **values})
     return cards
