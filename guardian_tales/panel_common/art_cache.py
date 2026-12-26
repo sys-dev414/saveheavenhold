@@ -8,6 +8,9 @@ import tempfile
 from contextlib import suppress
 from pathlib import Path
 
+# Larger renders still reach the browser but bypass the optional disk cache.
+MAX_CACHED_ART = 32 * 1024 * 1024
+
 
 def cached_art(source, variant, revision, render):
     """Keep one atomically replaced entry per source and output variant."""
@@ -23,13 +26,17 @@ def cached_art(source, variant, revision, render):
         with target.open("rb") as stream:
             if stream.read(len(stamp)) == stamp:
                 checksum = stream.read(32)
-                data = stream.read()
-                if hashlib.sha256(data).digest() == checksum:
-                    return data
+                size = os.fstat(stream.fileno()).st_size - stream.tell()
+                if 0 < size <= MAX_CACHED_ART:
+                    data = stream.read(size + 1)
+                    if len(data) == size and hashlib.sha256(data).digest() == checksum:
+                        return data
     except OSError:
         pass
 
     data = render()
+    if not 0 < len(data) <= MAX_CACHED_ART:
+        return data
     temporary = None
     try:
         target.parent.mkdir(parents=True, exist_ok=True)

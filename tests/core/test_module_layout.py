@@ -83,6 +83,22 @@ class ModuleLayoutTests(unittest.TestCase):
         self.assertTrue(integer(-1, 3, -1))
         self.assertFalse(integer(1, maximum=3, minimum=2))
 
+    def test_editor_revision_checks_keep_numeric_and_text_tokens_separate(self):
+        from guardian_tales.core.limits import INT_MAX
+        from guardian_tales.web_panel.validation import require_revision
+
+        for value in (0, 1, INT_MAX):
+            require_revision({"revision": value}, "reload")
+        for value in ("", "1", "opaque"):
+            require_revision({"revision": value}, "reload", text=True)
+        for text, invalid in ((False, [True, -1, INT_MAX + 1, "1", 1.0]), (True, [1, False])):
+            for body in [None, [], {}, *({"revision": value} for value in invalid)]:
+                with (
+                    self.subTest(body=body, text=text),
+                    self.assertRaisesRegex(ValueError, "reload"),
+                ):
+                    require_revision(body, "reload", text=text)
+
     def test_legacy_static_helpers_share_the_same_cache_and_writers(self):
         from guardian_tales.content import static_cache, static_tables
         from guardian_tales.core import atomic

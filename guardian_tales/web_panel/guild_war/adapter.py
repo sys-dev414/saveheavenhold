@@ -7,6 +7,7 @@ from guardian_tales.modes.guild import guild_war_static as war
 from guardian_tales.modes.guild.guild_war import selection_status
 
 from ..artwork import WAR
+from ..validation import require_revision
 
 
 def illustration(references, *, frame):
@@ -43,8 +44,7 @@ def state(references):
 
 
 def apply(references, body):
-    if not isinstance(body, dict) or not isinstance(body.get("revision"), str):
-        raise ValueError("Reload Guild Wars settings before applying.")
+    require_revision(body, "Reload Guild Wars settings before applying.", text=True)
     revision = body["revision"]
     if body.get("action") == "disable" and body.keys() == {"action", "revision"}:
         war.disable(references, expected_revision=revision)

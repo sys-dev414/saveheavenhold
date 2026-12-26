@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 from guardian_tales.content.static_tables import compress, decode, digest, records
+from guardian_tales.core.atomic import write_catalog_json
 
 from . import dump_codec, dump_maps
 from .content_pack import (
@@ -99,9 +100,7 @@ def inspect_apks(paths, *, expected_version=None):
 
 def _json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
-    )
+    write_catalog_json(path, value, ensure_ascii=False)
 
 
 def _public_files(source):

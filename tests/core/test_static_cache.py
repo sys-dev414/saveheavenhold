@@ -69,6 +69,16 @@ class StaticCacheTests(unittest.TestCase):
                 self.assertEqual(self.prepare(b"base"), expected)
                 self.assertEqual(self.calls, calls + 1)
 
+    def test_oversized_disk_entry_is_ignored_before_reading_the_body(self):
+        expected = self.prepare(b"base")
+        entry = next(self.cache.rglob("*.bin"))
+        with entry.open("ab") as stream:
+            stream.write(b"x" * 256)
+        with patch.object(static_cache, "MAX_PACKET", 128):
+            self.assertEqual(self.prepare(b"base"), expected)
+            self.assertEqual(self.prepare(b"base"), expected)
+        self.assertEqual(self.calls, 2)
+
     def test_relabeling_an_old_body_with_a_new_key_forces_a_rebuild(self):
         previous = self.prepare(b"old")
         entry = next(self.cache.rglob("*.bin"))

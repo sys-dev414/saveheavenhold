@@ -5,6 +5,7 @@ from guardian_tales.core.validation import integer
 from guardian_tales.modes.kamazone import kamazone
 
 from ..artwork import KAMAZONE
+from ..validation import require_revision
 from .season_art import season_card
 
 
@@ -32,8 +33,7 @@ def state(references):
 
 
 def apply(references, body):
-    if not isinstance(body, dict) or not integer(body.get("revision")):
-        raise ValueError("Reload the season calendar before applying.")
+    require_revision(body, "Reload the season calendar before applying.")
     action = body.get("action")
     if action in ("disable", "leave-old") and body.keys() == {"action", "revision"}:
         season_id = None

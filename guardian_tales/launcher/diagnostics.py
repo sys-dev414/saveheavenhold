@@ -12,14 +12,13 @@ from pathlib import Path
 from guardian_tales.content.content_pack import REFERENCES
 from guardian_tales.content.versions import BUILDS, is_kr, manifest_version
 from guardian_tales.launcher.setup import content_pending, content_status
-from guardian_tales.launcher.startup import SessionIssue
+from guardian_tales.launcher.startup import DEVICE_PORTS, SERVER_ONLY_PORTS, SessionIssue
 from guardian_tales.runtime.client_cert import _expires_at
 from guardian_tales.runtime.rejection_reasons import rejection_label
 from guardian_tales.runtime.service_control import active_services, service_state
 
 _UNREADABLE = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
-# Dashboard port -> registered game API port and loopback health port.
-_SESSION_PORTS = {17658: (10100, 17657), 19658: (19100, 19657)}
+_SESSION_PORTS = {ports.panel: ports for ports in (DEVICE_PORTS, SERVER_ONLY_PORTS)}
 _CATALOGS = tuple(name for name in REFERENCES if name.endswith("_catalog.json"))
 
 
@@ -237,9 +236,8 @@ def _backend(session, process, version):
     ports = _SESSION_PORTS.get(session.panel_port)
     if not ports:
         return unknown
-    api, health = ports
     try:
-        marker = _game_marker(session, api)
+        marker = _game_marker(session, ports.api)
         if marker is None:
             return unknown
         state = service_state(marker)
@@ -247,9 +245,9 @@ def _backend(session, process, version):
             return "Stopped via web panel", inactive
         if state != "running" or not version:
             return unknown
-        result = _health(health, version)
+        result = _health(ports.health, version)
         # Discard the response if a restart or profile switch reused the port.
-        if _game_marker(session, api) != marker or service_state(marker) != "running":
+        if _game_marker(session, ports.api) != marker or service_state(marker) != "running":
             return unknown
         return result
     except _UNREADABLE:

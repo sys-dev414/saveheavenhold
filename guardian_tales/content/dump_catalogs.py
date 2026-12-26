@@ -5,8 +5,9 @@ Free upgrades and summon weights are the existing offline server policies;
 client definitions, pools, prices and progression come from the supplied dump.
 """
 
-import json
 from collections import defaultdict
+
+from guardian_tales.core.atomic import write_catalog_json
 
 from .dump_equipment import _jewels_and_relics, _weapons
 from .dump_heroes import _hero_knowledge, _training, build_summon_catalogs
@@ -22,9 +23,7 @@ def build_catalogs(tables, directory, *, version=DEFAULT_VERSION):
     def write(name, value, client=False):
         if client:
             value = {"client": client_identity(version), **value}
-        (directory / (name + "_catalog.json")).write_text(
-            json.dumps(value, separators=(",", ":")) + "\n", encoding="utf-8"
-        )
+        write_catalog_json(directory / (name + "_catalog.json"), value)
 
     heroes = tables["heroes"]
     playable = [r for r in heroes if r.get("Playable")]
@@ -125,7 +124,11 @@ def _guild_events(tables, write, service=GLOBAL):
         date = regional_date(regional_value(value, service), service)
         return date.astimezone(service_timezone(service)).isoformat()
 
-    raid = tables.get("guildraid2", {})
+    _raid_entry(tables.get("guildraid2", {}), dates, stamp, write)
+    _meteor_entry(tables.get("guildmeteor", {}), dates, stamp, write)
+
+
+def _raid_entry(raid, dates, stamp, write):
     details = {r["Id"]: r for r in raid.get("BossDetails", [])}
     seasons = []
     for row in raid.get("Seasons", []):
@@ -164,9 +167,12 @@ def _guild_events(tables, write, service=GLOBAL):
             },
             True,
         )
+
+
+def _meteor_entry(event, dates, stamp, write):
     meteor = [
         {"id": r["Id"], "from": stamp(dates[r["SeasonId"]]["From"])}
-        for r in tables.get("guildmeteor", {}).get("Seasons", [])
+        for r in event.get("Seasons", [])
         if r.get("SeasonId") in dates
     ]
     if meteor:

@@ -12,6 +12,7 @@ from guardian_tales.modes.tetis import tetis_progress
 
 from ...panel_common.labels import english_labels
 from ..artwork import TETIS
+from ..validation import require_revision
 
 
 class TetisChanged(ValueError):
@@ -58,8 +59,7 @@ class TetisEditor:
         return {**data, "labels": self.labels, "hasArt": TETIS.available(self.references)}
 
     def apply(self, body):
-        if not isinstance(body, dict) or not isinstance(body.get("revision"), str):
-            raise ValueError("Reload the current season before applying changes.")
+        require_revision(body, "Reload the current season before applying changes.", text=True)
         catalog, _ = self.catalog_and_hash
         with closing(self.connect(writable=True)) as db, db:
             db.execute("BEGIN IMMEDIATE")

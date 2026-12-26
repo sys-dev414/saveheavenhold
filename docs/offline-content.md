@@ -2,7 +2,7 @@
 
 Use this guide if you have a **prepared pack** with a manifest and ZIP parts. If you have an extracted Android game folder and APKs, the [Windows](windows-launcher-preview.md) and [macOS](../experiments/macos-launcher/README.md) launchers can prepare the resources directly with **Select game folder**.
 
-Use matching Global Google Play files for Europe, package `com.kakaogames.gdts`. Supported Android versions are **3.57.0 (431)** and **3.58.0 (433)**. Supply your own APKs and content. The launcher ZIP and source checkout exclude game files and accounts. The example below documents the archived **3.57.0** pack.
+For [KR 3.59.0 (435)](korean-client.md), use the matching Korean APKs and offline files. For Global, use matching Google Play files for Europe, package `com.kakaogames.gdts`. Supported Global versions are **3.57.0 (431)** and **3.58.0 (433)**. Supply your own APKs and content. The launcher ZIP and source checkout exclude game files and accounts. The example below documents the archived **3.57.0** pack.
 
 ## 1. Get the source and tools
 

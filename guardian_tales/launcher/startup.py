@@ -7,6 +7,22 @@ import socket
 import subprocess
 import sys
 from contextlib import contextmanager
+from typing import NamedTuple
+
+
+class ServicePorts(NamedTuple):
+    api: int
+    auth: int
+    health: int
+    panel: int
+    cdn: int
+
+
+DEVICE_PORTS = ServicePorts(10100, 10500, 17657, 17658, 18081)
+SERVER_ONLY_PORTS = ServicePorts(19100, 19500, 19657, 19658, 19881)
+SERVICE_START_SECONDS = 120
+SERVICE_STOP_SECONDS = 30
+BRIDGE_TIMEOUT_SECONDS = 180
 
 
 class SessionIssue(RuntimeError):

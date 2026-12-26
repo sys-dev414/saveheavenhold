@@ -22,6 +22,11 @@ from guardian_tales.launcher.session import (
     startup_step,
 )
 from guardian_tales.launcher.setup import content_status
+from guardian_tales.launcher.startup import (
+    BRIDGE_TIMEOUT_SECONDS,
+    DEVICE_PORTS,
+    SERVICE_START_SECONDS,
+)
 from guardian_tales.runtime.android_bridge import PACKAGE as PACKAGE
 from guardian_tales.runtime.mac_bridge import LocalDevice, local_serial, restore_mac_session
 from guardian_tales.runtime.service_control import active_services
@@ -254,7 +259,7 @@ class MacSession(Session):
         device = device or LocalDevice(adb, serial)
         device.inspect(self.client_version)
         expected_identity = device.identity()
-        require_free_ports((10100, 10500, 17657, 17658, 18081))
+        require_free_ports(DEVICE_PORTS)
         status("Preparing local certificates…")
         with startup_step("Could not prepare the local certificates.", "Open data folder"):
             self.prepare_cert()
@@ -272,7 +277,7 @@ class MacSession(Session):
                     "--cert-dir",
                     self.cert,
                     "--raid-panel-port",
-                    17658,
+                    DEVICE_PORTS.panel,
                 ],
             )
             self.spawn(
@@ -284,21 +289,23 @@ class MacSession(Session):
                     "--resource-root",
                     self.content / "resources/files",
                     "--port",
-                    18081,
+                    DEVICE_PORTS.cdn,
                     "--journal",
                     self.local / "cdn-requests.jsonl",
                 ],
             )
-            deadline = time.monotonic() + 120
+            deadline = time.monotonic() + SERVICE_START_SECONDS
             self.wait_for(
                 lambda: any(
-                    port == 10100
+                    port == DEVICE_PORTS.api
                     for port, *_ in active_services("game", self.state / "server.sqlite3")
                 ),
                 deadline,
             )
             self.wait_for(
-                lambda: any(port == 18081 for port, *_ in active_services("cdn", self.content)),
+                lambda: any(
+                    port == DEVICE_PORTS.cdn for port, *_ in active_services("cdn", self.content)
+                ),
                 deadline,
             )
             health = self.backend_health()
@@ -328,14 +335,14 @@ class MacSession(Session):
                         "--session-dir",
                         self.bridge,
                         "--cdn-port",
-                        18081,
+                        DEVICE_PORTS.cdn,
                     ],
                 )
                 self.wait_for(
                     lambda: "MAC PLAY SESSION READY:" in log.read_text(errors="replace"),
-                    time.monotonic() + 180,
+                    time.monotonic() + BRIDGE_TIMEOUT_SECONDS,
                 )
-            self.panel_port = 17658
+            self.panel_port = DEVICE_PORTS.panel
             self.initial_counters = health["counters"]
             self.game_device = device
         except BaseException:
@@ -343,7 +350,7 @@ class MacSession(Session):
             raise
 
     def backend_health(self):
-        connection = HTTPConnection("127.0.0.1", 17657, timeout=2)
+        connection = HTTPConnection("127.0.0.1", DEVICE_PORTS.health, timeout=2)
         try:
             connection.request("GET", "/health")
             response = connection.getresponse()
@@ -369,5 +376,5 @@ class MacSession(Session):
 
     def restore_device(self, device):
         with StateLock(self.bridge):
-            restore_mac_session(self.bridge, device, self.cert, 18081)
+            restore_mac_session(self.bridge, device, self.cert, DEVICE_PORTS.cdn)
         return "The selected instance’s local connection has been restored."

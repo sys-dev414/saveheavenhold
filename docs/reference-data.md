@@ -1,7 +1,8 @@
 # External reference data and resources
 
-Import a matching Global Google Play build for Europe, either **3.57.0 (431)**
-or **3.58.0 (433)**. The [content guide](offline-content.md) explains the
+Use matching Google Play files for Global Europe **3.57.0 (431)** or
+**3.58.0 (433)**, or follow the [KR 3.59.0 (435) guide](korean-client.md).
+The [content guide](offline-content.md) explains the
 difference between launcher imports from a dump and prepared manifest packs.
 The examples below include historical 3.57.0 measurements. Apply the version,
 build code and region of your installed content when checking a catalog.

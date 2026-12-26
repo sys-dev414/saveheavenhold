@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Atomic file publication for local data and selections."""
 
+import json
 import os
 import tempfile
 import time
+from pathlib import Path
 
 
 def atomic_replace(source, target):
@@ -30,3 +32,9 @@ def atomic_write(path, data):
     finally:
         if temporary is not None:
             os.unlink(temporary)
+
+
+def write_catalog_json(path: Path, value: object, *, ensure_ascii: bool = True) -> None:
+    """Preserve the dump writer's compact JSON and platform text line endings."""
+    text = json.dumps(value, ensure_ascii=ensure_ascii, separators=(",", ":"))
+    atomic_write(path, (text + os.linesep).encode("utf-8"))

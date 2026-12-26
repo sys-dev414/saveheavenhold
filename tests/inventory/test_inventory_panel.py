@@ -756,6 +756,12 @@ class InventoryPanelTests(unittest.TestCase):
             (entry,) = [path for path in directory.rglob("*") if path.is_file()]
             entry.write_bytes(entry.read_bytes()[:-1])
             self.assertEqual(render(2, b"repaired"), b"repaired")
+            with patch("guardian_tales.panel_common.art_cache.MAX_CACHED_ART", 4):
+                previous = entry.read_bytes()
+                self.assertEqual(render(2, b"larger render"), b"larger render")
+                self.assertEqual(entry.read_bytes(), previous)
+                self.assertEqual(render(2, b"tiny"), b"tiny")
+                self.assertEqual(render(2, b"unexpected"), b"tiny")
 
         source.touch()
         with patch.dict(os.environ, LOCALAPPDATA=str(source)):

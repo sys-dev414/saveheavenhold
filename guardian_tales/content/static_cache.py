@@ -66,8 +66,12 @@ class StaticCache:
                 header = stream.readline(257)
                 if len(header) > 256 or not header.endswith(b"\n"):
                     return None
-                body = stream.read(MAX_PACKET + 1)
-            if 0 < len(body) <= MAX_PACKET and expected == _integrity(key, header, body):
+                # Check the open file before allocating a packet-sized read for a small entry.
+                size = os.fstat(stream.fileno()).st_size - stream.tell()
+                if not 0 < size <= MAX_PACKET:
+                    return None
+                body = stream.read(size + 1)
+            if len(body) == size and expected == _integrity(key, header, body):
                 return body, header[:-1].decode("utf-8")
         except (OSError, UnicodeError):
             pass

@@ -37,47 +37,53 @@ def _training(tables, heroes, write, service=GLOBAL):
 
 
 def build_summon_catalogs(playable, constants, write):
-    base = {
+    base = summon_pool(playable)
+    write("summon_draw", summon_draw_catalog(playable, base, constants))
+    write("summon_selection", summon_selection_catalog(base))
+
+
+def summon_pool(playable):
+    return {
         str(r["Id"]): {"rank": r["Rank"], "category": r["SummonCategory"]}
         for r in playable
         if r.get("Id") == r.get("OriginId")
         and r.get("SummonCategory") in {"Normal", "Story", "Unique"}
     }
-    write(
-        "summon_draw",
-        {
-            "heroes": base,
-            "origin_by_spec": {
-                str(r["Id"]): r["OriginId"] for r in playable if str(r.get("OriginId")) in base
-            },
-            "category_weights": {"Normal": 75, "Story": 20, "Unique": 5},
-            "duplicate_crystals": {
-                n: constants["SummonDuplicated" + n + "Character"]
-                for n in ("Normal", "Story", "Unique")
-            },
-            "gem_costs": {"1": constants["GemsForSummon"], "10": constants["GemsForSummonTen"]},
-            "ticket_item_id": 110007,
-            "selectable_ticket_item_id": 110015,
-            "hero_crystal_asset_id": 70009,
-            "mileage_asset_id": 70014,
+
+
+def summon_draw_catalog(playable, base, constants):
+    return {
+        "heroes": base,
+        "origin_by_spec": {
+            str(r["Id"]): r["OriginId"] for r in playable if str(r.get("OriginId")) in base
         },
-    )
-    write(
-        "summon_selection",
-        {
-            "characters": [
-                {
-                    "Id": i,
-                    "CharacterOriginId": int(k),
-                    "SummonCategory": "Unique",
-                    "SummonEventType": "Character",
-                    "IsNew": False,
-                }
-                for i, (k, r) in enumerate(base.items(), 1)
-                if r["category"] == "Unique"
-            ]
+        "category_weights": {"Normal": 75, "Story": 20, "Unique": 5},
+        "duplicate_crystals": {
+            n: constants["SummonDuplicated" + n + "Character"]
+            for n in ("Normal", "Story", "Unique")
         },
-    )
+        "gem_costs": {"1": constants["GemsForSummon"], "10": constants["GemsForSummonTen"]},
+        "ticket_item_id": 110007,
+        "selectable_ticket_item_id": 110015,
+        "hero_crystal_asset_id": 70009,
+        "mileage_asset_id": 70014,
+    }
+
+
+def summon_selection_catalog(base):
+    return {
+        "characters": [
+            {
+                "Id": i,
+                "CharacterOriginId": int(k),
+                "SummonCategory": "Unique",
+                "SummonEventType": "Character",
+                "IsNew": False,
+            }
+            for i, (k, r) in enumerate(base.items(), 1)
+            if r["category"] == "Unique"
+        ]
+    }
 
 
 def _hero_knowledge(tables, playable, experience, write):

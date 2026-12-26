@@ -5,6 +5,7 @@ from guardian_tales.core.validation import integer
 from guardian_tales.modes.expedition.expedition_levels import level_settings, set_trial_enabled
 
 from ..artwork import EXPEDITION
+from ..validation import require_revision
 from .world_map import WORLD
 
 
@@ -17,8 +18,7 @@ def state(references):
 
 
 def apply(references, body):
-    if not isinstance(body, dict) or not integer(body.get("revision")):
-        raise ValueError("Reload the stage list before applying changes")
+    require_revision(body, "Reload the stage list before applying changes")
     action, scope = body.get("action"), body.get("scope")
     if action in ("enable-trial", "disable-trial"):
         if body.keys() != {"action", "revision"}:

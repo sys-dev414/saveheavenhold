@@ -27,6 +27,11 @@ from guardian_tales.launcher.packages import apk_install_error as apk_install_er
 from guardian_tales.launcher.packages import imported_apks
 from guardian_tales.launcher.setup import content_status
 from guardian_tales.launcher.startup import (
+    BRIDGE_TIMEOUT_SECONDS,
+    DEVICE_PORTS,
+    SERVER_ONLY_PORTS,
+    SERVICE_START_SECONDS,
+    SERVICE_STOP_SECONDS,
     SessionIssue,
     hidden_console,
     require_free_ports,
@@ -187,11 +192,10 @@ class Session:
                     "The previous MuMu session still needs restoration.", "Restore MuMu"
                 )
         # Server-only preview uses its own ports so the regular installation can keep running.
-        api, auth, health, panel, cdn = (
-            (10100, 10500, 17657, 17658, 18081) if target else (19100, 19500, 19657, 19658, 19881)
-        )
+        ports = DEVICE_PORTS if target else SERVER_ONLY_PORTS
+        api, auth, health, panel, cdn = ports
         with startup_step("Could not reserve the local session ports."):
-            require_free_ports([api, auth, health, panel, cdn])
+            require_free_ports(list(ports))
         status("Preparing local certificates…")
         with startup_step(
             "Could not prepare the local certificates. Check that Player data is writable.",
@@ -237,7 +241,7 @@ class Session:
                         self.local / "cdn-requests.jsonl",
                     ],
                 )
-            deadline = time.monotonic() + 120
+            deadline = time.monotonic() + SERVICE_START_SECONDS
             with startup_step("The game backend did not become ready.", log=self.logs / "game.log"):
                 self.wait_for(
                     lambda: any(
@@ -287,7 +291,7 @@ class Session:
                     self.wait_for(
                         lambda: "BRIDGE READY:"
                         in (self.logs / "bridge.log").read_text(errors="replace"),
-                        time.monotonic() + 180,
+                        time.monotonic() + BRIDGE_TIMEOUT_SECONDS,
                     )
                 self.game_device = device
             self.panel_port = panel
@@ -331,7 +335,9 @@ class Session:
             emulator = name in ("bridge", "restore")
             if emulator:
                 self._verify_restoration = True
-            if _stop_worker(process, timeout=180 if emulator else 30):
+            if _stop_worker(
+                process, timeout=BRIDGE_TIMEOUT_SECONDS if emulator else SERVICE_STOP_SECONDS
+            ):
                 self.workers.pop(name)
             else:
                 pending.append(label)
@@ -378,7 +384,7 @@ class Session:
         self.spawn("restore", args)
         process = self.workers["restore"]
         try:
-            result = process.wait(timeout=180)
+            result = process.wait(timeout=BRIDGE_TIMEOUT_SECONDS)
         except (OSError, subprocess.SubprocessError) as error:
             # Use the same shutdown and retry path as a stalled play session.
             self.stop()

@@ -348,6 +348,55 @@ class DumpInstallationTests(unittest.TestCase):
             )
             self.assertEqual(check(content)["result"], "PASS")
 
+    def test_summon_selection_does_not_require_draw_prices(self):
+        from guardian_tales.content.dump_heroes import (
+            summon_draw_catalog,
+            summon_pool,
+            summon_selection_catalog,
+        )
+
+        heroes = [
+            {"Id": 1, "OriginId": 1, "Rank": 0, "SummonCategory": "Normal"},
+            {"Id": 2, "OriginId": 2, "Rank": 2, "SummonCategory": "Unique"},
+        ]
+        pool = summon_pool(heroes)
+        with self.assertRaises(KeyError):
+            summon_draw_catalog(heroes, pool, {})
+        selection = summon_selection_catalog(pool)
+        self.assertEqual(len(selection["characters"]), 1)
+        self.assertEqual(selection["characters"][0]["Id"], 2)
+        self.assertEqual(selection["characters"][0]["CharacterOriginId"], 2)
+
+    def test_meteor_catalog_can_be_derived_without_raid_rounds(self):
+        from guardian_tales.content.dump_catalogs import _meteor_entry, _raid_entry
+
+        dates = {5: {"From": "2026-03-01T04:00:00+09:00"}}
+        result = {}
+
+        def publish(name, value, client):
+            self.assertTrue(client)
+            result[name] = value
+
+        with self.assertRaises(KeyError):
+            _raid_entry({"Seasons": [{"SeasonDateId": 5}]}, dates, str, publish)
+        _meteor_entry({"Seasons": [{"Id": 8, "SeasonId": 5}]}, dates, str, publish)
+        self.assertEqual(
+            result["guild_meteor_entry"]["seasons"], [{"id": 8, "from": dates[5]["From"]}]
+        )
+        self.assertNotIn("guild_raid_entry", result)
+
+    def test_catalog_write_failure_keeps_previous_file_and_discards_temporary(self):
+        from guardian_tales.core.atomic import write_catalog_json
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "existing_catalog.json"
+            path.write_bytes(b"previous")
+            with patch("guardian_tales.core.atomic.atomic_replace", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    write_catalog_json(path, {"id": 123})
+            self.assertEqual(path.read_bytes(), b"previous")
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
     def test_generated_upgrade_and_summon_catalogs_are_accepted_by_the_backend(self):
         from guardian_tales.heroes.imported_training import load_catalog as training
         from guardian_tales.inventory.weapon_engrave import load_catalog as engraving
