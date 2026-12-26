@@ -368,10 +368,7 @@ class LauncherView:
             self.save_state.set("Stop the session to export your save")
         ready = verified and saved
         restore_needed = (
-            self.selection()
-            and not running
-            and not self.busy
-            and self.session.bridge_record().get("active")
+            self.selection() and not running and not self.busy and self.session.needs_recovery()
         )
         if self.profile_ready is None or ready != self.profile_ready:
             self.tabs.select(self.play_page if ready else self.setup_page)
@@ -428,6 +425,8 @@ class LauncherView:
             state, tone = "Working…", "Busy"
         elif self.session.panel_port:
             state, tone = "Session active", "Ready"
+        elif self.session.workers:
+            state, tone = "Stop pending", "Attention"
         elif restore_needed:
             state, tone = "Recovery needed", "Attention"
         elif ready and self.target.get() in self.offline:

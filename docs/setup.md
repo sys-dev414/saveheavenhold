@@ -188,6 +188,8 @@ does not open the save file, run emulator commands or change the session.
 | Symptom | Check |
 |---|---|
 | Missing certificate file | Run the certificate generator or pass the correct `--cert-dir` |
+| Launcher shows **Stop pending** | Choose **Retry stop**. The launcher checks only the remaining processes. If it then asks you to **Restore MuMu**, select the original instance. |
+| Launcher cannot read the MuMu recovery record | Keep the original instance and recovery files intact. Check that the selected profile's `local/android-bridge/session.json` is accessible before trying again. |
 | Address already in use | Stop the earlier local process or choose another port |
 | Certificate verification fails | Check the host name, issuer and both expiry dates in [Services](dashboard.md#services-and-artwork). For MuMu, use the same client certificate directory for the backend and bridge. |
 | The launcher works but the source setup cannot connect | Check the active processes, paths, port numbers, client version and certificate directory in the [PyCharm troubleshooting guide](pycharm.md#when-the-launcher-works-but-pycharm-does-not). |

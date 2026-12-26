@@ -6,11 +6,13 @@ import io
 import json
 import sqlite3
 import ssl
+import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
 from contextlib import ExitStack, closing
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -162,6 +164,43 @@ class LauncherViewTests(unittest.TestCase):
             append.assert_not_called()
             self.assertEqual(ui.diagnostics_button.cget("text"), "Copy failed")
             self.assertFalse(ui.busy)
+
+    def test_failed_window_close_keeps_controls_locked_until_stop_is_retried(self):
+        ui, _ = self.apk_update_launcher()
+        process = ui.session.workers["bridge"] = Mock(stdin=io.BytesIO())
+        process.wait.side_effect = [subprocess.TimeoutExpired("bridge", 180), 0]
+        process.poll.return_value = None
+        ui.session.panel_port = 17658
+        ui.close()
+        ui.poll()
+        self.assertFalse(ui.closing)
+        self.assertIn("Stop pending", ui.status_label.cget("text"))
+        self.assertEqual(ui.play_status.action.cget("text"), "Retry stop")
+        self.assertTrue(ui.start_button.instate(["disabled"]))
+        self.assertTrue(ui.open_button.instate(["disabled"]))
+        self.assertTrue(ui.stop_button.instate(["!disabled"]))
+        ui.switch_region("KR")
+        self.assertEqual(ui.region, "Global")
+        ui.play_status.action.invoke()
+        ui.poll()
+        self.assertFalse(ui.session.workers)
+        self.assertTrue(ui.start_button.instate(["!disabled"]))
+        self.assertIn("Session stopped", ui.play_status.label.cget("text"))
+
+    def test_unreadable_recovery_record_does_not_break_render_or_switch_profiles(self):
+        ui, _ = self.apk_update_launcher()
+        ui.session.bridge.mkdir()
+        record = ui.session.bridge / "session.json"
+        record.write_text("{")
+        ui.session.workers["bridge"] = Mock(stdin=io.BytesIO())
+        ui.stop()
+        ui.poll()
+        self.assertFalse(ui.session.workers)
+        self.assertIn("Recovery needed", ui.status_label.cget("text"))
+        self.assertEqual(ui.play_status.action.cget("text"), "Open data folder")
+        ui.switch_region("KR")
+        self.assertEqual(ui.region, "Global")
+        self.assertEqual(record.read_text(), "{")
 
     def test_profiles_keep_global_paths_and_reject_switching_active_sessions(self):
         ui, target = self.apk_update_launcher()
@@ -1240,6 +1279,139 @@ class LauncherPlayTests(unittest.TestCase):
         with self.assertRaises(SessionIssue) as missing:
             self.play()
         self.assertEqual(missing.exception.action, "Install APK files")
+        self.assertFalse(self.session.workers)
+
+    def test_bridge_timeout_stops_other_workers_and_only_retries_the_bridge(self):
+        self.device.adb.return_value = b"versionName=3.57.0\nversionCode=431"
+        self.session.start(self.cli, self.target, self.status)
+        workers = self.session.workers.copy()
+        for worker in workers.values():
+            worker.stdin = io.BytesIO()
+        bridge = workers["bridge"]
+        bridge.wait.side_effect = [subprocess.TimeoutExpired("PRIVATE", 180), 0]
+        with self.assertRaises(SessionIssue) as pending:
+            self.session.stop()
+        self.assertEqual(pending.exception.action, "Retry stop")
+        self.assertIn("MuMu bridge", str(pending.exception))
+        self.assertNotIn("PRIVATE", str(pending.exception))
+        self.assertEqual(self.session.workers, {"bridge": bridge})
+        self.assertIsNone(self.session.panel_port)
+        self.assertIsNone(self.session.game_device)
+        with self.assertRaisesRegex(ValueError, "Stop this session"):
+            self.play()
+        self.session.stop()
+        self.session.stop()
+        self.assertFalse(self.session.workers)
+        for name, worker in workers.items():
+            self.assertTrue(worker.stdin.closed)
+            worker.terminate.assert_not_called()
+            worker.kill.assert_not_called()
+            if name != "bridge":
+                worker.wait.assert_called_once_with(timeout=30)
+        self.assertEqual(bridge.wait.call_count, 2)
+
+    def test_failed_pipe_and_cdn_wait_do_not_skip_game_or_forget_restoration(self):
+        self.device.adb.return_value = b"versionName=3.57.0\nversionCode=431"
+        self.session.start(self.cli, self.target, self.status)
+        self.session.bridge.mkdir()
+        (self.session.bridge / "session.json").write_text('{"active":true}')
+        bridge, cdn, game = (self.session.workers[name] for name in ("bridge", "cdn", "game"))
+        bridge.stdin.closed = False
+        bridge.stdin.close.side_effect = [OSError("pipe failed"), None]
+        cdn.wait.side_effect = [subprocess.TimeoutExpired("cdn", 30)] * 2 + [0]
+        with self.assertRaises(SessionIssue) as first:
+            self.session.stop()
+        self.assertIn("MuMu bridge", str(first.exception))
+        self.assertIn("content server", str(first.exception))
+        self.assertEqual(set(self.session.workers), {"bridge", "cdn"})
+        game.wait.assert_called_once_with(timeout=30)
+        with self.assertRaises(SessionIssue) as second:
+            self.session.stop()
+        self.assertEqual(second.exception.action, "Retry stop")
+        self.assertEqual(set(self.session.workers), {"cdn"})
+        with self.assertRaises(SessionIssue) as restored:
+            self.session.stop()
+        self.assertEqual(restored.exception.action, "Restore MuMu")
+        self.assertFalse(self.session.workers)
+
+    def test_server_only_stop_handles_late_exit_and_a_failed_status_check(self):
+        self.session.start(self.cli, None, self.status)
+        cdn, game = self.session.workers["cdn"], self.session.workers["game"]
+        cdn.stdin.closed = False
+        cdn.stdin.close.side_effect = BrokenPipeError()
+        cdn.poll.return_value = 0
+        game.wait.side_effect = [OSError("wait failed"), 0]
+        game.poll.side_effect = OSError("poll failed")
+        with self.assertRaises(SessionIssue) as failure:
+            self.session.stop()
+        self.assertIn("game backend", str(failure.exception))
+        self.assertEqual(self.session.workers, {"game": game})
+        self.session.stop()
+        self.assertFalse(self.session.workers)
+        cdn.stdin.close.assert_called_once()
+
+    def test_startup_rollback_keeps_only_unconfirmed_workers(self):
+        self.device.adb.return_value = b"versionName=3.57.0\nversionCode=431"
+
+        def fail_start(*_):
+            self.session.workers["cdn"].wait.side_effect = [OSError("wait failed"), 0]
+            raise TimeoutError("not ready")
+
+        with patch.object(self.session, "wait_for", side_effect=fail_start):
+            with self.assertRaises(SessionIssue) as failure:
+                self.play()
+        self.assertEqual(failure.exception.action, "Retry stop")
+        self.assertEqual(set(self.session.workers), {"cdn"})
+        self.session.stop()
+        self.assertFalse(self.session.workers)
+
+    def test_manual_restore_needs_a_clean_exit_and_a_cleared_record(self):
+        self.session.bridge.mkdir()
+        record = self.session.bridge / "session.json"
+        record.write_text('{"active":true}')
+
+        def spawn(name, args, result, *, clear=False):
+            self.spawn(name, args)
+            worker = self.session.workers[name]
+            worker.stdin = io.BytesIO()
+            worker.wait.return_value = result
+            if clear:
+                record.write_text('{"active":false}')
+
+        for exit_code in (1, 0):
+            self.session.spawn.side_effect = partial(spawn, result=exit_code)
+            with self.subTest(exit_code=exit_code), self.assertRaises(SessionIssue) as failed:
+                self.session.restore(self.cli, self.target)
+            self.assertEqual(failed.exception.log, self.session.logs / "restore.log")
+            self.assertFalse(self.session.workers)
+            self.assertTrue(self.session.needs_recovery())
+
+        self.session.spawn.side_effect = partial(spawn, result=0, clear=True)
+        self.session.restore(self.cli, self.target)
+        self.assertFalse(self.session.workers)
+        self.assertFalse(self.session.needs_recovery())
+
+    def test_restore_timeout_can_be_retried_without_starting_another_restore(self):
+        self.session.bridge.mkdir()
+        record = self.session.bridge / "session.json"
+        record.write_text('{"active":true}')
+
+        def stalled(name, args):
+            self.spawn(name, args)
+            worker = self.session.workers[name]
+            worker.stdin = io.BytesIO()
+            worker.wait.side_effect = [subprocess.TimeoutExpired("restore", 180)] * 2 + [0]
+
+        self.session.spawn.side_effect = stalled
+        with self.assertRaises(SessionIssue) as failure:
+            self.session.restore(self.cli, self.target)
+        self.assertEqual(failure.exception.action, "Retry stop")
+        self.assertEqual(set(self.session.workers), {"restore"})
+        with self.assertRaises(ValueError):
+            self.session.restore(self.cli, self.target)
+        record.write_text('{"active":false}')
+        self.session.stop()
+        self.session.spawn.assert_called_once()
         self.assertFalse(self.session.workers)
 
     def test_pending_bridge_restoration_stops_all_workers_and_blocks_restart(self):

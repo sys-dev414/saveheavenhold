@@ -38,6 +38,21 @@ from guardian_tales.runtime.client_cert import generate, launcher_ca_due
 from guardian_tales.runtime.service_control import active_services
 
 
+def _stop_worker(process, timeout):
+    """Request a cooperative shutdown and only release a confirmed exit."""
+    try:
+        if not process.stdin.closed:
+            process.stdin.close()
+        process.wait(timeout=timeout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        # The worker may have exited while its pipe was being closed.
+        try:
+            return process.poll() is not None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return False
+    return True
+
+
 class Session:
     def __init__(self, profile):
         self.profile = profile
@@ -47,6 +62,7 @@ class Session:
         self.client_version = DEFAULT_VERSION
         self.bridge = self.local / "android-bridge"
         self.workers = {}
+        self._verify_restoration = False
         self.panel_port = None
         self.game_device = None
         self.logs = profile / "logs"
@@ -90,7 +106,20 @@ class Session:
 
     def bridge_record(self):
         record = self.bridge / "session.json"
-        return json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+        try:
+            data = json.loads(record.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        if not isinstance(data, dict) or not isinstance(data.get("active"), bool):
+            raise ValueError("Invalid MuMu recovery record.")
+        return data
+
+    def needs_recovery(self):
+        # Rendering and region changes must remain safe even if the record is unreadable.
+        try:
+            return self.bridge_record().get("active", False)
+        except (OSError, ValueError, RecursionError):
+            return True
 
     @property
     def cert(self):
@@ -287,18 +316,45 @@ class Session:
     def stop(self):
         self.panel_port = None
         self.game_device = None
-        failed_bridge = False
-        for name in ("bridge", "cdn", "game"):
+        # A failed wait must not prevent the remaining services from receiving EOF.
+        # Keep ownership of any unconfirmed processes so Stop can safely retry.
+        pending = []
+        for name, label in (
+            ("bridge", "MuMu bridge"),
+            ("restore", "MuMu restoration"),
+            ("cdn", "content server"),
+            ("game", "game backend"),
+        ):
             process = self.workers.get(name)
-            if process is not None:
-                if not process.stdin.closed:
-                    process.stdin.close()
-                process.wait(timeout=180 if name == "bridge" else 30)
+            if process is None:
+                continue
+            emulator = name in ("bridge", "restore")
+            if emulator:
+                self._verify_restoration = True
+            if _stop_worker(process, timeout=180 if emulator else 30):
                 self.workers.pop(name)
-                if name == "bridge":
-                    failed_bridge = self.bridge_record().get("active", False)
-        if failed_bridge:
-            raise SessionIssue("MuMu still needs restoration before playing again.", "Restore MuMu")
+            else:
+                pending.append(label)
+
+        if pending:
+            raise SessionIssue(
+                f"Still waiting for {', '.join(pending)}. Retry stopping the session.",
+                "Retry stop",
+            )
+        if self._verify_restoration:
+            self._verify_restoration = False
+            try:
+                active = self.bridge_record().get("active", False)
+            except (OSError, ValueError, RecursionError) as error:
+                raise SessionIssue(
+                    "Services stopped. Cannot read the MuMu recovery record. "
+                    "Check local/android-bridge/session.json before playing again.",
+                    "Open data folder",
+                ) from error
+            if active:
+                raise SessionIssue(
+                    "MuMu still needs restoration before playing again.", "Restore MuMu"
+                )
 
     def restore(self, cli, target):
         if not target or self.workers or not self.bridge_record().get("active"):
@@ -322,9 +378,20 @@ class Session:
         self.spawn("restore", args)
         process = self.workers["restore"]
         try:
-            if process.wait(timeout=180):
-                raise ValueError("Restoration failed. See restore.log.")
-        finally:
-            process.stdin.close()
-            process.wait(timeout=180)
-            self.workers.pop("restore")
+            result = process.wait(timeout=180)
+        except (OSError, subprocess.SubprocessError) as error:
+            # Use the same shutdown and retry path as a stalled play session.
+            self.stop()
+            raise SessionIssue(
+                "Could not confirm MuMu restoration.",
+                "Open data folder",
+                log=self.logs / "restore.log",
+            ) from error
+        self.workers.pop("restore")
+        process.stdin.close()
+        if result or self.needs_recovery():
+            raise SessionIssue(
+                "Restoration failed. Check restore.log and retry on the original instance.",
+                "Restore MuMu",
+                log=self.logs / "restore.log",
+            )

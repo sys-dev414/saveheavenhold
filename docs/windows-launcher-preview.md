@@ -32,6 +32,8 @@ Use the **Play** and **Setup** controls in the header to switch views. The highl
 
 On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main/mumu-cli.exe` under both `%ProgramFiles%/Netease/MuMuPlayerGlobal-12.0` and `%ProgramFiles%/Netease/MuMuPlayer`, in that order. A working path saved through **Setup → Locate MuMu** takes priority.
 
+**If stopping takes too long.** The launcher still tries to stop the other services. **Stop pending** lists the unfinished services and keeps Play and region switching locked. Choose **Retry stop** to check them again. If prompted, use **Restore MuMu** on the original instance.
+
 **If Play fails.** The launcher shows which step failed and an action beside the message. Start an offline instance in MuMu, then choose **Refresh MuMu**. For a service failure, **Open log** opens that service's log. Use **Restore MuMu** if an interrupted session needs recovery. If only the Android app failed to open, **Retry opening game** uses the running session.
 
 **Return to a source checkout.** Stop the launcher and open the usual checkout. Keep **Player data** to use the same portable profile later.

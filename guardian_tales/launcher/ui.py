@@ -176,7 +176,7 @@ class Launcher(LauncherView):
             or self.session.game_device
         ):
             return
-        if self.session.bridge_record().get("active"):
+        if self.session.needs_recovery():
             self.play_status.set("Restore MuMu before changing regions.", warning=True)
             self.tabs.select(self.play_page)
             return
@@ -208,7 +208,7 @@ class Launcher(LauncherView):
         # A previous build allowed selecting a profile before importing any files.
         if not self.installed(self.region) and self.installed(self.other_region):
             previous = self.session_class(self.profile_path(self.region))
-            if not content_pending(previous.content) and not previous.bridge_record().get("active"):
+            if not content_pending(previous.content) and not previous.needs_recovery():
                 self.region = self.other_region
         self.session, self.settings_path, self.settings = self.load_profile(self.region)
         self.cli = self.initial_cli()
@@ -419,6 +419,7 @@ class Launcher(LauncherView):
             "Open data folder": self.open_folder,
             "Open log": lambda: self.open_log(issue.log),
             "Retry": self.start,
+            "Retry stop": self.stop,
             "Retry opening game": self.retry_open_game,
         }
         self.feedback.set(str(issue), warning=True)
