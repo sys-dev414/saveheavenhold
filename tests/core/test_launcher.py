@@ -527,6 +527,22 @@ class LauncherViewTests(unittest.TestCase):
                     reopened = self.empty_launcher(ui.home)
                     self.assertEqual(reopened.region, "Global")
                     self.assertFalse(reopened.region_button.winfo_manager())
+                    self.assertEqual(reopened.change_menu.entrycget(2, "label"), "Open KR repair")
+                    reopened.change_menu.invoke(2)
+                    self.assertEqual(reopened.region, "KR")
+                    self.assertEqual(reopened.change_button["text"], "Repair game files")
+                    self.assertEqual(reopened.verify_button.winfo_manager(), "pack")
+                    with patch(
+                        "guardian_tales.launcher.ui.verify_installation",
+                        return_value={"repaired": True, "resource_files": 2, "reference_files": 3},
+                    ) as verify:
+                        reopened.verify_button.invoke()
+                        reopened.poll()
+                        verify.assert_called_once_with(
+                            reopened.session.content,
+                            expected_kr=True,
+                            progress=reopened.report_progress,
+                        )
 
     def test_failed_or_cancelled_kr_import_keeps_the_existing_profile(self):
         ui = self.empty_launcher()
@@ -722,6 +738,77 @@ class LauncherViewTests(unittest.TestCase):
 
 
 class LauncherProfileTests(unittest.TestCase):
+    def test_corrupt_settings_are_backed_up_before_reset_on_both_platforms(self):
+        from guardian_tales.launcher import profiles
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("launcher.json", "preview-settings.json"):
+            for raw in (b'{"target":', b"null", b"\xff", b"[]"):
+                path = home / name
+                path.write_bytes(raw)
+                backups = []
+                _, _, settings = profiles.load_profile(
+                    home, "Global", Session, name, backups=backups
+                )
+                self.assertEqual(settings, {})
+                self.assertEqual(json.loads(path.read_text()), {})
+                self.assertEqual(backups[0].read_bytes(), raw)
+                profiles.load_profile(home, "Global", Session, name, backups=backups)
+                self.assertEqual(len(backups), 1)
+            self.assertEqual(len(list(home.glob(name + ".*.bak"))), 4)
+
+    def test_invalid_target_keeps_valid_preferences_but_requires_confirmation(self):
+        from guardian_tales.launcher import profiles
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = home / "launcher.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "target": [],
+                    "confirmed": [1, "GT"],
+                    "confirmed_kr": [2, "KR"],
+                    "cli": "bad\x00path",
+                    "serial": "valid",
+                }
+            )
+        )
+        _, _, settings = profiles.load_profile(home, "Global", Session, path.name)
+        self.assertEqual(settings, {"serial": "valid"})
+
+    def test_recover_region_from_installed_files_without_moving_either_save(self):
+        from guardian_tales.launcher import profiles
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        marker = home / "launcher-region.json"
+        content = home / "local/client-data"
+        content.mkdir(parents=True)
+        (content / "content-manifest.json").write_text('{"client":{"version":"3.59.0"}}')
+        for root in (home, home / "regions/Global"):
+            state = root / "local/state"
+            state.mkdir(parents=True)
+            (state / "server.sqlite3").write_text(root.name)
+        marker.write_bytes(b'{"active":')
+        backups = []
+        self.assertEqual(profiles.initial_regions(home, marker, backups=backups), ("KR", "KR"))
+        self.assertEqual(backups[0].read_bytes(), b'{"active":')
+        self.assertEqual(json.loads(marker.read_text()), {"base": "KR", "active": "KR"})
+        for root in (home, home / "regions/Global"):
+            self.assertEqual((root / "local/state/server.sqlite3").read_text(), root.name)
+
+    def test_never_guess_region_of_an_unidentified_save_with_broken_marker(self):
+        from guardian_tales.launcher import profiles
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        marker = home / "launcher-region.json"
+        marker.write_bytes(b"{")
+        state = home / "local/state"
+        state.mkdir(parents=True)
+        (state / "server.sqlite3").touch()
+        with self.assertRaisesRegex(ValueError, "Cannot identify"):
+            profiles.initial_regions(home, marker)
+        self.assertEqual(marker.read_bytes(), b"{")
+
     def test_region_marker_takes_precedence_and_rejects_unknown_labels(self):
         from guardian_tales.launcher import profiles
 

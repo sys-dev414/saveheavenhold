@@ -272,7 +272,7 @@ class LauncherView:
                     row, text="Change game files", style="Change.TMenubutton"
                 )
                 self.actions.append(self.change_button)
-                change_menu = tk.Menu(self.change_button, tearoff=False)
+                self.change_menu = change_menu = tk.Menu(self.change_button, tearoff=False)
                 change_menu.add_command(
                     label="Game folder and APKs…", command=lambda: self.pick_dump(replace=True)
                 )
@@ -357,7 +357,8 @@ class LauncherView:
         verified = bool(content and not pending)
         self.save_state.set("Working copy ready" if saved else "Waiting for a save")
         running = bool(self.session.workers or self.session.game_device)
-        if verified and self.installed(self.other_region):
+        other_installed = self.installed(self.other_region)
+        if verified and other_installed:
             self.region_button.configure(
                 text=self.region, state="disabled" if self.busy or running else "normal"
             )
@@ -375,7 +376,7 @@ class LauncherView:
             self.profile_ready = ready
         self._refresh_summary(ready, running, verified, saved)
         self._refresh_status(ready, restore_needed)
-        self._refresh_setup_actions(content, saved, running)
+        self._refresh_setup_actions(content, saved, running, other_installed)
         self._refresh_play_actions(ready, verified, running, restore_needed)
 
     def _refresh_summary(self, ready, running, verified, saved):
@@ -387,6 +388,10 @@ class LauncherView:
             setup_hint = "Stop the session to change your game files."
         elif verified:
             setup_hint = "Use Change game files to update or add a region."
+        elif self.session.content.exists():
+            setup_hint = f"Verify {self.region} content first. If verification fails, select the original game files."
+        if self.recovered_settings:
+            setup_hint = "Recovered launcher settings. Originals saved as .bak files beside the affected JSON files."
         self.setup_hint.configure(text=setup_hint)
         self.emulator_state.configure(
             text=(
@@ -437,7 +442,7 @@ class LauncherView:
             state, tone = "Setup required", "Attention"
         self.status_label.configure(text=f"●  {state}", style=f"{tone}.Status.TLabel")
 
-    def _refresh_setup_actions(self, content, saved, running):
+    def _refresh_setup_actions(self, content, saved, running, other_installed):
         for widget in self.actions:
             # Diagnostics owns its busy state and stays available during play and recovery.
             if widget is not self.diagnostics_button:
@@ -456,8 +461,20 @@ class LauncherView:
             self.retry_button.pack(side="right")
         elif self.session.content.exists():
             self.verify_button.pack(side="right")
-            if content:
-                self.change_button.pack(side="right", padx=(0, 8))
+            self.change_button.configure(
+                text="Change game files" if content else "Repair game files"
+            )
+            self.change_button.pack(side="right", padx=(0, 8))
+            if self.change_menu.index("end") == 2:
+                self.change_menu.delete(2)
+            if (other_installed and not content) or (
+                not other_installed and self.has_content_directory(self.other_region)
+            ):
+                label = f"Open {self.other_region}"
+                self.change_menu.add_command(
+                    label=label if other_installed else label + " repair",
+                    command=lambda: self.switch_region(self.other_region),
+                )
         else:
             self.content_button.pack(side="right")
             self.dump_button.pack(side="right", padx=(0, 8))

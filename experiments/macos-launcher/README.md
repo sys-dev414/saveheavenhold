@@ -17,6 +17,8 @@ The first session creates a private certificate authority (CA) for the profile. 
 
 For support, click [**Copy diagnostics**](../../docs/setup.md#copy-diagnostics) in the footer and review the report before sharing. For in-game errors, do this before stopping the session. Nothing is sent automatically.
 
+If an installation is incomplete, stop the session and run **Setup → Verify content**. See [installation and settings recovery](../../docs/setup.md#repair-a-launcher-installation) for region selection, backups and reinstallation.
+
 ## Updating the macOS launcher
 
 Open the app in a writable folder such as `~/Applications`. Close the game, stop the session and close MuMu and the web panel. Stop any separately launched services. Leave only the launcher open. Click **Check for updates** in the footer to compare the installed and available versions, build numbers and download size. Read **What's new**, then choose **Later** to cancel or **Update & restart** to download. Older launchers still show their original confirmation prompt until updated. The launcher checks the published package and reopens the updated app. The public version and internal build number identify the release. Version 1.0 build 6 and later can receive new published macOS builds this way. The save, imported resources and MuMu settings use the same Application Support profile after the update.

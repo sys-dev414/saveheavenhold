@@ -44,6 +44,8 @@ On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main
 
 For support, click [**Copy diagnostics**](setup.md#copy-diagnostics) in the footer and review the report before sharing. For in-game errors, do this before stopping the session. Nothing is sent automatically.
 
+If an installation is incomplete, stop the session and run **Setup → Verify content**. See [installation and settings recovery](setup.md#repair-a-launcher-installation) for region selection, backups and reinstallation.
+
 ## Updating an older installation
 
 If your launcher predates the repository rename (build 14 or earlier), download the [Windows x64 ZIP from Releases](https://github.com/yagoaresarmesto/saveheavenhold/releases) once and extract it to a new folder. Stop your session and close the old launcher. Copy its **Player data** folder next to the new **Launcher.exe**, then open it. Your account, resources and emulator selection will be there. From build 15 onward, **Check for updates** uses the permanent GitHub repository ID.

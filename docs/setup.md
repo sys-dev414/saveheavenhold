@@ -183,6 +183,16 @@ The report excludes account identifiers, save contents, paths, device names,
 network addresses, keys, raw logs, exception text and request bodies. Copying
 does not open the save file, run emulator commands or change the session.
 
+## Repair a launcher installation
+
+Stop the session and open **Setup**. If the launcher opened the working region instead, choose **Change game files** and open the repair entry for the affected region.
+
+1. Run **Verify content**. This checks the installed resources, references and any listed APKs against `content-manifest.json`. If they match the selected region and pass verification, the launcher can rebuild `manifest.json` and `import-report.json` without another download.
+2. If the source manifest or game files are damaged, use **Repair game files** (or **Change game files** on a recognized installation). Select the original folder and APKs or the prepared pack for that region. **Retry installation** takes priority when a verified import is waiting to finish.
+3. When replacing an incomplete installation, the launcher keeps its old directory under `local/client-data.backup-*`. This can take up several GB. Mode settings can carry over when the old manifest is readable and the static data matches. The account stays in its own state directory. No save import is needed.
+
+The launcher keeps damaged preferences in a unique `.bak` file beside the original JSON before resetting them. Check your emulator selection again. If a damaged region marker leaves the region of an existing save unknown, restore `launcher-region.json` from a known good backup before continuing.
+
 ## Troubleshooting
 
 | Symptom | Check |

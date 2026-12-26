@@ -8,6 +8,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import uuid
 import zipfile
 from contextlib import closing, nullcontext
 from fnmatch import fnmatchcase
@@ -15,11 +16,13 @@ from pathlib import Path
 
 from guardian_tales.content.content_pack import (
     bundle_version,
+    check,
     import_pack,
     load_manifest,
     safe_name,
 )
 from guardian_tales.content.versions import installed_version, is_kr, manifest_version
+from guardian_tales.core.atomic import atomic_write
 from guardian_tales.launcher.packages import apk_files
 from guardian_tales.runtime.service_control import active_services
 from guardian_tales.runtime.state_lock import StateLock
@@ -124,11 +127,51 @@ def content_pending(destination):
     return (_staging(destination) / "verified").is_file()
 
 
-def _check_destination(destination):
+def _check_location(destination):
     if destination.resolve() != destination.parent.resolve() / destination.name:
         raise ValueError("The installed content directory points outside this profile.")
-    if not content_status(destination):
-        raise ValueError("Select an existing launcher game installation to change its files.")
+    for name in ("content-manifest.json", "manifest.json", "import-report.json"):
+        if (destination / name).is_symlink():
+            raise ValueError("Installation metadata must not link outside this profile.")
+
+
+def _check_destination(destination, expected_kr):
+    """Return whether to retain a backup and which references are safe to migrate."""
+    _check_location(destination)
+    try:
+        manifest = load_manifest(destination / "content-manifest.json")
+    except (FileNotFoundError, ValueError, RecursionError):
+        # A broken source manifest cannot be used to identify managed mode files.
+        # Require a recognizable layout and keep the entire directory on replacement.
+        if not (
+            (destination / "resources/files").is_dir()
+            and (destination / "reference/static_data_get.bin").is_file()
+            and any(
+                (destination / name).is_file() for name in ("manifest.json", "import-report.json")
+            )
+        ):
+            raise ValueError(
+                "Select an existing launcher game installation to change its files."
+            ) from None
+        bundle = destination / "resources/files/assetbundle-version"
+        if bundle.is_file():
+            check_region(bundle_version(bundle), expected_kr)
+        elif (destination / "content-manifest.json").is_file():
+            try:
+                version = installed_version(destination)
+            except (ValueError, RecursionError):
+                pass
+            else:
+                check_region(version, expected_kr)
+        return True, None
+    check_region(manifest_version(manifest), expected_kr)
+    if not (destination / "reference/static_data_get.bin").is_file():
+        return True, None
+    try:
+        repair = content_status(destination) != manifest.get("content_id")
+    except ValueError:
+        repair = True
+    return repair, manifest["references"]
 
 
 def _check_sources(destination, *sources):
@@ -183,14 +226,13 @@ def _mode_files(directory, managed=()):
     ]
 
 
-def _preserve_mode_files(current, prepared):
+def _preserve_mode_files(current, prepared, old_references):
     old, new = current / "reference", prepared / "reference"
     if old.resolve() != current.resolve() / "reference":
         raise ValueError("The current reference folder points outside this installation.")
     old_archive, archive = current / "mode-settings-backups", prepared / "mode-settings-backups"
-    old_manifest = json.loads((current / "content-manifest.json").read_text(encoding="utf-8"))
     new_manifest = json.loads((prepared / "content-manifest.json").read_text(encoding="utf-8"))
-    old_files = _mode_files(old, old_manifest["references"])
+    old_files = _mode_files(old, old_references)
     managed = new_manifest["references"]
     # A failed switch can leave a partly copied overlay in the verified staging folder.
     for file in _mode_files(new, managed):
@@ -220,7 +262,7 @@ def _preserve_mode_files(current, prepared):
             shutil.copy2(file, target / file.name)
 
 
-def _activate_content(destination, stage, replace):
+def _activate_content(destination, stage, replace, repair):
     prepared, previous = stage / "content", stage / "previous-content"
     if prepared.exists():
         if not content_status(prepared):
@@ -229,10 +271,15 @@ def _activate_content(destination, stage, replace):
             # A process killed between the two renames leaves the old pack here.
             if previous.exists() and not destination.exists():
                 previous.rename(destination)
-            _check_destination(destination)
+            damaged, references = _check_destination(
+                destination, is_kr(installed_version(prepared))
+            )
+            if damaged and not repair:
+                raise ValueError("The current installation changed during import.")
             if previous.exists():
                 raise ValueError("The previous installation is still in the import folder.")
-            _preserve_mode_files(destination, prepared)
+            if references is not None:
+                _preserve_mode_files(destination, prepared, references)
             destination.rename(previous)
         elif destination.exists():
             raise ValueError(
@@ -248,7 +295,10 @@ def _activate_content(destination, stage, replace):
         raise ValueError("The verified content directory is missing.")
     # Removing the old pack is safe only after the verified pack is in place.
     if replace and previous.exists():
-        shutil.rmtree(previous)
+        if repair:
+            previous.rename(destination.with_name(f"{destination.name}.backup-{uuid.uuid4().hex}"))
+        else:
+            shutil.rmtree(previous)
 
 
 def _finish_content(destination, stage, progress):
@@ -261,7 +311,7 @@ def _finish_content(destination, stage, progress):
         _check_services(destination)
     try:
         with StateLock(state) if replace and state.is_dir() else nullcontext():
-            _activate_content(destination, stage, replace)
+            _activate_content(destination, stage, replace, job.get("repair", False))
     except OSError as error:
         raise OSError(
             f"The pack is verified, but installation could not finish at {destination}. Close anything using that folder, then choose Retry installation in Setup. {error}"
@@ -309,8 +359,9 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False, e
     with StateLock(destination.parent, filename=".content-import.lock"):
         if content_pending(destination):
             raise ValueError("A verified pack is waiting. Choose Retry installation in Setup.")
+        repair = False
         if replace:
-            _check_destination(destination)
+            repair, _ = _check_destination(destination, expected_kr)
             _check_services(destination)
         elif destination.exists():
             raise ValueError("This profile already has content. Use Verify content to check it.")
@@ -333,7 +384,11 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False, e
         try:
             job.write_text(
                 json.dumps(
-                    {"save": str(Path(save).resolve()) if save else None, "replace": replace}
+                    {
+                        "save": str(Path(save).resolve()) if save else None,
+                        "replace": replace,
+                        "repair": repair,
+                    }
                 ),
                 encoding="utf-8",
             )
@@ -345,7 +400,7 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False, e
             shutil.rmtree(stage)
             raise
         _finish_content(destination, stage, progress)
-        return result
+        return {**result, "backup_kept": True} if repair else result
 
 
 def install_content(
@@ -463,14 +518,75 @@ def export_account(state, archive):
         pending.replace(archive)
 
 
+def _read_metadata(path):
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def verify_installation(destination, *, expected_kr, progress=None):
+    """Rebuild only derived launcher metadata after a full content check."""
+    destination = Path(destination)
+    _check_location(destination)
+    state = destination.parent / "state"
+    with StateLock(destination.parent, filename=".content-import.lock"):
+        if content_pending(destination):
+            raise ValueError("A verified pack is waiting. Choose Retry installation in Setup.")
+        _check_services(destination)
+        with StateLock(state) if state.is_dir() else nullcontext():
+            try:
+                manifest = load_manifest(destination / "content-manifest.json")
+                if (
+                    not isinstance(manifest.get("content_id"), str)
+                    or not manifest["content_id"].strip()
+                ):
+                    raise ValueError("Missing content ID")
+                if not isinstance(manifest.get("installers", {}), dict):
+                    raise ValueError("Invalid installer list")
+            except (FileNotFoundError, ValueError, RecursionError) as error:
+                raise ValueError(
+                    "Invalid content manifest. Reinstall from your original game files in Setup."
+                ) from error
+            check_region(manifest_version(manifest), expected_kr)
+            result = check(destination, manifest, progress=progress)
+            return _repair_metadata(destination, manifest, result)
+
+
+def _repair_metadata(destination, manifest, result):
+    # Publish the resource index first. A failed write must never produce a new PASS report.
+    index = destination / "manifest.json"
+    report = destination / "import-report.json"
+    rows = [
+        {"path": "resources/files/" + name, **record}
+        for name, record in manifest["resources"].items()
+    ]
+    repaired = False
+    if _read_metadata(index).get("files") != rows:
+        atomic_write(index, json.dumps({"files": rows}).encode("utf-8"))
+        repaired = True
+    existing = _read_metadata(report)
+    if any(existing.get(key) != value for key, value in result.items()):
+        if existing.get("content_id") == result["content_id"]:
+            result = {**existing, **result}
+        atomic_write(report, json.dumps(result).encode("utf-8"))
+        repaired = True
+    return {**result, "repaired": repaired}
+
+
 def content_status(content):
-    report = content / "import-report.json"
-    if not report.is_file():
+    if not content.exists():
         return None
-    data = json.loads(report.read_text(encoding="utf-8"))
-    if data.get("result") != "PASS" or not all(
-        (content / name).is_file()
-        for name in ("manifest.json", "content-manifest.json", "reference/static_data_get.bin")
+    data = _read_metadata(content / "import-report.json")
+    if (
+        data.get("result") != "PASS"
+        or not isinstance(data.get("content_id"), str)
+        or not data["content_id"].strip()
+        or not all(
+            (content / name).is_file()
+            for name in ("manifest.json", "content-manifest.json", "reference/static_data_get.bin")
+        )
     ):
-        raise ValueError("The installed pack is incomplete. Check your content files.")
+        raise ValueError("Incomplete installation. Use Verify content in Setup.")
     return data["content_id"]

@@ -14,7 +14,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
-from guardian_tales.content.content_pack import check
 from guardian_tales.content.versions import installed_version, is_kr
 from guardian_tales.launcher import diagnostics, dialogs, profiles, updates
 from guardian_tales.launcher.dialogs import InlineStatus as InlineStatus
@@ -42,6 +41,7 @@ from guardian_tales.launcher.setup import (
     install_dump,
     retry_content,
     selected_version,
+    verify_installation,
 )
 from guardian_tales.runtime.state_lock import StateLock
 
@@ -148,6 +148,12 @@ class Launcher(LauncherView):
                 continue
         return None
 
+    def has_content_directory(self, label):
+        try:
+            return (self.profile_path(label) / "local/client-data").is_dir()
+        except (OSError, ValueError):
+            return False
+
     def installed(self, label):
         try:
             content = self.profile_path(label) / "local/client-data"
@@ -155,7 +161,7 @@ class Launcher(LauncherView):
                 return False
             check_region(installed_version(content), label == "KR")
             return True
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
             return False
 
     @property
@@ -164,7 +170,11 @@ class Launcher(LauncherView):
 
     def load_profile(self, label):
         return profiles.load_profile(
-            self.profile_path(label), label, self.session_class, self.settings_name
+            self.profile_path(label),
+            label,
+            self.session_class,
+            self.settings_name,
+            backups=self.recovered_settings,
         )
 
     def switch_region(self, label):
@@ -204,7 +214,10 @@ class Launcher(LauncherView):
         self.root = root
         self.home = profile
         self.region_file = profile / "launcher-region.json"
-        self.base_region, self.region = profiles.initial_regions(profile, self.region_file)
+        self.recovered_settings = []
+        self.base_region, self.region = profiles.initial_regions(
+            profile, self.region_file, backups=self.recovered_settings
+        )
         # A previous build allowed selecting a profile before importing any files.
         if not self.installed(self.region) and self.installed(self.other_region):
             previous = self.session_class(self.profile_path(self.region))
@@ -250,7 +263,7 @@ class Launcher(LauncherView):
                 version = installed_version(self.session.content)
                 check_region(version, self.region == "KR")
                 self.client_version = version
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, RecursionError):
             content = None
             self.pack_state.set("Incomplete installation")
         else:
@@ -260,8 +273,11 @@ class Launcher(LauncherView):
                     report = json.loads(
                         (self.session.content / "import-report.json").read_text(encoding="utf-8")
                     )
-                    missing = len(report.get("missing_optional_resources", []))
-                except (OSError, ValueError, TypeError):
+                    if isinstance(report, dict) and isinstance(
+                        report.get("missing_optional_resources"), list
+                    ):
+                        missing = len(report["missing_optional_resources"])
+                except (OSError, ValueError, RecursionError):
                     pass
             status = "Waiting for content"
             if pending:
@@ -441,6 +457,8 @@ class Launcher(LauncherView):
         def prepare():
             version = selected_version(source, dump=apks is not None)
             label = "KR" if is_kr(version) else "Global"
+            if replace and label != self.region and not self.installed(self.region):
+                raise ValueError(f"Select {self.region} files to repair this installation.")
             session = (
                 self.session
                 if label == self.region
@@ -472,6 +490,11 @@ class Launcher(LauncherView):
             label, version, report = result
             if label != self.region:
                 self.switch_region(label)
+            if report.get("backup_kept"):
+                self.files_status.set(
+                    f"{label} {version} installed. Previous files kept in local/client-data.backup-*."
+                )
+                return
             missing = len(report.get("missing_optional_resources", []))
             self.files_status.set(
                 f"{label} {version} installed. {missing} optional files missing."
@@ -551,9 +574,12 @@ class Launcher(LauncherView):
     def verify(self):
         self.task(
             "Verifying resource hashes…",
-            lambda: check(self.session.content, progress=self.report_progress),
+            lambda: verify_installation(
+                self.session.content, expected_kr=self.region == "KR", progress=self.report_progress
+            ),
             lambda result: self.files_status.set(
-                f"Verified {result['resource_files']:,} resources and {result['reference_files']} references."
+                ("Repaired installation metadata. " if result["repaired"] else "")
+                + f"Verified {result['resource_files']:,} resources and {result['reference_files']} references."
             ),
             notice=self.files_status,
         )

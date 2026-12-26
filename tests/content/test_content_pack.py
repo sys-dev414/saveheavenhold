@@ -24,7 +24,9 @@ from guardian_tales.launcher.setup import (
     content_status,
     install_content,
     retry_content,
+    verify_installation,
 )
+from guardian_tales.runtime.state_lock import StateLock
 
 
 class ContentPackTests(unittest.TestCase):
@@ -191,6 +193,104 @@ class ContentPackTests(unittest.TestCase):
         install_content(source, destination)
         self.assertEqual(content_status(destination), manifest["content_id"])
         self.assertEqual((state / "server.sqlite3").read_bytes(), b"existing progress")
+
+    def test_verify_repairs_only_derived_metadata_and_keeps_optional_information(self):
+        manifest = self.prepare()
+        content = self.folder / "local/client-data"
+        install_content(self.release / "content-manifest.json", content)
+        save = content.parent / "state/server.sqlite3"
+        save.parent.mkdir()
+        save.write_bytes(b"existing progress")
+        selection = content / "reference/colosseum_practice.json"
+        selection.write_bytes(b"existing teams")
+        report = content / "import-report.json"
+        index = content / "manifest.json"
+        original = json.loads(index.read_text())
+        report.unlink()
+        index.write_text("{")
+        with self.assertRaisesRegex(ValueError, "Verify content"):
+            content_status(content)
+        self.assertTrue(verify_installation(content, expected_kr=False)["repaired"])
+        self.assertEqual(content_status(content), manifest["content_id"])
+        self.assertEqual(json.loads(index.read_text()), original)
+        details = dict(json.loads(report.read_text()), missing_optional_resources=["optional"])
+        report.write_text(json.dumps(details))
+        with patch("guardian_tales.launcher.setup.atomic_write") as write:
+            self.assertFalse(verify_installation(content, expected_kr=False)["repaired"])
+            write.assert_not_called()
+        report.write_text("[]")
+        index.unlink()
+        self.assertTrue(verify_installation(content, expected_kr=False)["repaired"])
+        self.assertEqual(selection.read_bytes(), b"existing teams")
+        self.assertEqual(save.read_bytes(), b"existing progress")
+
+    def test_verification_never_publishes_a_report_when_unsafe_or_incomplete(self):
+        self.prepare()
+        content = self.folder / "local/client-data"
+        install_content(self.release / "content-manifest.json", content)
+        report = content / "import-report.json"
+        report.unlink()
+        index = content / "manifest.json"
+        index.unlink()
+        with self.assertRaisesRegex(ValueError, "Global files do not match"):
+            verify_installation(content, expected_kr=True)
+        with patch("guardian_tales.launcher.setup.active_services", return_value=True):
+            with self.assertRaisesRegex(ValueError, "running services"):
+                verify_installation(content, expected_kr=False)
+        with patch("guardian_tales.launcher.setup.content_pending", return_value=True):
+            with self.assertRaisesRegex(ValueError, "Retry installation"):
+                verify_installation(content, expected_kr=False)
+        state = content.parent / "state"
+        state.mkdir()
+        with StateLock(state), self.assertRaisesRegex(RuntimeError, "in use"):
+            verify_installation(content, expected_kr=False)
+        (content / "resources/files/Android.index").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "differs"):
+            verify_installation(content, expected_kr=False)
+        self.assertFalse(report.exists())
+        self.assertFalse(index.exists())
+
+    def test_repair_keeps_matching_mode_settings_through_interrupted_replacement(self):
+        self.prepare()
+        content = self.folder / "local/client-data"
+        source = self.release / "content-manifest.json"
+        install_content(source, content)
+        (content / "import-report.json").unlink()
+        selection = content / "reference/colosseum_practice.json"
+        selection.write_bytes(b"practice teams")
+        with patch(
+            "guardian_tales.launcher.setup._activate_content", side_effect=PermissionError()
+        ):
+            with self.assertRaisesRegex(OSError, "Retry installation"):
+                install_content(source, content, replace=True, expected_kr=False)
+        self.assertTrue(content_pending(content))
+        self.assertEqual(selection.read_bytes(), b"practice teams")
+        retry_content(content, expected_kr=False)
+        self.assertFalse(content_pending(content))
+        self.assertEqual(selection.read_bytes(), b"practice teams")
+        (backup,) = content.parent.glob("client-data.backup-*")
+        self.assertEqual((backup / "reference" / selection.name).read_bytes(), b"practice teams")
+
+    def test_reinstall_with_bad_source_manifest_retains_original_and_save(self):
+        manifest = self.prepare()
+        content = self.folder / "local/client-data"
+        source = self.release / "content-manifest.json"
+        install_content(source, content)
+        save = content.parent / "state/server.sqlite3"
+        save.parent.mkdir()
+        save.write_bytes(b"existing progress")
+        (content / "content-manifest.json").write_bytes(b"{")
+        with self.assertRaisesRegex(ValueError, "Reinstall"):
+            verify_installation(content, expected_kr=False)
+        with patch("guardian_tales.launcher.setup.import_pack", side_effect=ValueError("bad hash")):
+            with self.assertRaisesRegex(ValueError, "bad hash"):
+                install_content(source, content, replace=True, expected_kr=False)
+        self.assertEqual((content / "content-manifest.json").read_bytes(), b"{")
+        install_content(source, content, replace=True, expected_kr=False)
+        self.assertEqual(content_status(content), manifest["content_id"])
+        (backup,) = content.parent.glob("client-data.backup-*")
+        self.assertEqual((backup / "content-manifest.json").read_bytes(), b"{")
+        self.assertEqual(save.read_bytes(), b"existing progress")
 
     def test_wrong_region_cannot_replace_an_installed_pack_or_its_save(self):
         self.prepare()
