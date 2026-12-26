@@ -160,13 +160,17 @@ def _worker(session, name):
     return "Running" if process.poll() is None else "Exited"
 
 
-def _game_signals(counters, reasons=None):
+def _game_signals(counters, reasons=None, notice_issue=None):
     # Never echo arbitrary counter keys, even from a local service.
     def recorded(key):
         value = counters.get(key)
         return type(value) is int and value > 0
 
     signals = []
+    if notice_issue == "recovered":
+        signals.append("Lobby notice history recovered")
+    elif notice_issue == "skipped":
+        signals.append("Local lobby notice skipped")
     for key, label in (
         ("unsupported_client_version", "Version mismatch"),
         ("unsupported_operations", "Unsupported request"),
@@ -214,7 +218,9 @@ def _health(port, version):
         errors = status.get("session_errors")
         if not isinstance(errors, dict):
             return "Running", "Session errors unavailable"
-        return "Running", _game_signals(errors, status.get("rejection_reasons"))
+        return "Running", _game_signals(
+            errors, status.get("rejection_reasons"), status.get("notice_issue")
+        )
     except (HTTPException, *_UNREADABLE):
         return "Status unavailable", "Unavailable"
     finally:

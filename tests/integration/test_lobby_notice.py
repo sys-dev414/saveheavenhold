@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
 from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from guardian_tales.content.pixel_banner import PixelBanner
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_cache import StaticCache
+from guardian_tales.content.versions import client_identity
 from guardian_tales.lobby_ui import lobby_notice as notice
 from guardian_tales.lobby_ui import (
     lobby_notice_art,
@@ -21,8 +26,8 @@ from guardian_tales.modes.guild.raid_static import (
     decode,
     digest,
     records,
-    selected_static_seed,
 )
+from guardian_tales.runtime.static_response import respond
 
 
 class LobbyNoticeTests(unittest.TestCase):
@@ -42,6 +47,7 @@ class LobbyNoticeTests(unittest.TestCase):
             "NoticeDate": [{"Id": 1}],
         }
         self.body = self.catalog_body()
+        self.png = PixelBanner(2, 2, (0, 0, 0)).png()
 
     def catalog_body(self):
         values = {"untouched": "{}", "webnotice": json.dumps(self.stock), "__checksum__": "base"}
@@ -53,9 +59,7 @@ class LobbyNoticeTests(unittest.TestCase):
         def parent(refs, filename, request):
             return self.body if filename == "static_data_get.bin" else b"parent-check"
 
-        return selected_static_seed(
-            self.refs, name, request, parent, notice.selection, notice.prepare
-        )
+        return notice.bootstrap_seed(self.refs, name, request, parent, None)
 
     def configure(self, enabled, generation, **options):
         (self.directory / notice.SETTINGS).write_text(
@@ -114,6 +118,7 @@ class LobbyNoticeTests(unittest.TestCase):
     def test_entry_uses_the_local_image_in_each_language_and_restores(self):
         self.assertEqual(self.seed("static_data_check.bin"), b"parent-check")
         self.configure(True, 1)
+        (self.directory / "lobby_notice_1.png").write_bytes(self.png)
         get = records(decode(self.seed("static_data_get.bin")))[1]
         catalog = json.loads(get["webnotice"][1])
         self.assertEqual(catalog["WebNotice"][:-1], self.stock["WebNotice"])
@@ -139,10 +144,10 @@ class LobbyNoticeTests(unittest.TestCase):
 
     def test_only_the_active_image_is_served(self):
         path = notice.media_path(1)
-        (self.directory / "lobby_notice_1.png").write_bytes(b"demo")
+        (self.directory / "lobby_notice_1.png").write_bytes(self.png)
         self.assertIsNone(notice.image(self.directory, path))
         self.configure(True, 1)
-        self.assertEqual(notice.image(self.directory, path), b"demo")
+        self.assertEqual(notice.image(self.directory, path), self.png)
         self.assertIsNone(notice.image(self.directory, notice.media_path(2)))
         self.assertIsNone(notice.image(self.directory, path + "/../private"))
         self.configure(False, 2)
@@ -177,8 +182,151 @@ class LobbyNoticeTests(unittest.TestCase):
             self.configure(False, 3, mode="settings")
             self.assertEqual(notice.selection(self.refs), (False, 4))
             self.assertIsNone(notice.image(self.directory, detail))
+            (self.directory / "lobby_notice_4.png").write_bytes(self.png)
             self.configure(True, 4)
             self.assertEqual(notice.selection(self.refs), ("4", 5))
+
+    def test_broken_history_recovers_through_real_check_and_get_for_each_client(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        account = SimpleNamespace(profile=lambda: {"User": {"Characters": []}})
+        cards = [{"name": "Guild Raid", **lobby_settings.card("Season 1")}]
+        path = self.directory / notice.REPORTS
+        stock = self.directory / "static_data_get.bin"
+        stock.write_bytes(self.body)
+
+        def packet(route, body):
+            return respond(
+                store,
+                {"api": "/static-data/" + route, "sequence_id": 1},
+                body,
+                lambda refs, name, request: self.body,
+            ).body
+
+        for version, damaged in (
+            ("3.57.0", b"["),
+            ("3.58.0", b"[{}]"),
+            ("3.59.0", b'[{"revision":true,"signature":"bad","cards":{}}]'),
+        ):
+            with (
+                self.subTest(version=version),
+                patch.object(lobby_settings, "report", return_value=cards),
+            ):
+                refs = ReferenceData(self.directory)
+                refs.client = client_identity(version)
+                refs.static_cache = StaticCache(self.directory / "cache")
+                store = SimpleNamespace(account=account, db=db, references=refs)
+                path.write_bytes(damaged)
+                with self.assertLogs(notice.__name__, level="WARNING"):
+                    check = json.loads(packet("check-update", {}))
+                self.assertEqual(refs.notice_issue, "recovered")
+                self.assertIn(damaged, [f.read_bytes() for f in self.directory.glob("*.bak")])
+                published = path.read_bytes()
+                revision = json.loads(published)[0]["revision"]
+                raw = decode(packet("get", {}))
+                if version == "3.59.0":
+                    self.assertTrue(raw.endswith(b"\n\n\n\n"))
+                    raw = raw[:-4].replace(b"\n\n", b"\n") + b"\n"
+                tables = records(raw)[1]
+                self.assertEqual(tables["__checksum__"][1], check["Checksum"])
+                self.assertEqual(tables["untouched"], records(decode(self.body))[1]["untouched"])
+                self.assertTrue(
+                    json.loads(packet("check-update", {"Checksum": check["Checksum"]}))["UpToDate"]
+                )
+                self.assertIn(f"settings-{revision}.png", tables["webnotice"][1])
+                self.assertEqual(path.read_bytes(), published)
+                self.assertEqual(stock.read_bytes(), self.body)
+        self.assertEqual(db.total_changes, 0)
+
+    def test_invalid_configuration_stays_intact_and_cdn_never_repairs_files(self):
+        path = self.directory / notice.SETTINGS
+        (self.directory / "static_data_get.bin").write_bytes(self.body)
+        for i, raw in enumerate(
+            (b"\xff", b"[]", b'{"enabled":true,"generation":false}', b"[" * 2000)
+        ):
+            with self.subTest(i=i):
+                path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    notice.image(self.directory, notice.media_path(1))
+                self.assertEqual(len(list(self.directory.glob("*.bak"))), i)
+                self.assertEqual(self.seed("static_data_check.bin"), b"parent-check")
+                self.assertEqual(self.seed("static_data_get.bin"), self.body)
+                self.assertEqual(self.refs.notice_issue, "skipped")
+                self.assertEqual(path.read_bytes(), raw)
+                backups = list(self.directory.glob("*.bak"))
+                self.assertEqual(len(backups), i + 1)
+                self.assertIn(raw, [p.read_bytes() for p in backups])
+        self.assertFalse((self.directory / notice.REPORTS).exists())
+        self.configure(False, 3)
+        self.assertEqual(notice.selection(self.refs), (False, 3))
+
+    def test_repair_keeps_previous_link_and_detects_modified_cards(self):
+        self.configure(True, 2, mode="settings")
+        cards = [{"name": "Guild Raid", **lobby_settings.card("Season 1")}]
+        path = self.directory / notice.REPORTS
+        with patch.object(lobby_settings, "report", return_value=cards):
+            notice.selection(self.refs)
+            cards[0]["summary"] = "Season 2"
+            notice.selection(self.refs)
+            entries = json.loads(path.read_bytes())
+            entries[0]["cards"][0]["summary"] = "broken"
+            path.write_text(json.dumps(entries))
+            _, revision = notice.selection(self.refs)
+            self.assertGreater(revision, 3)
+            self.assertEqual(notice.selection(self.refs), (f"settings-{revision}", revision))
+            self.assertEqual(json.loads(path.read_bytes())[0]["cards"], cards)
+            url = notice.media_path("settings-2").replace(".png", ".html")
+            self.assertIn(b"Season 1", notice.image(self.directory, url))
+            path.write_text(json.dumps([None, entries[1]]))
+            self.assertIn(b"Season 1", notice.image(self.directory, url))
+            self.assertEqual(len(list(self.directory.glob("*.bak"))), 1)
+
+    def test_disabled_notice_stays_disabled_during_recovery_and_on_oversized_input(self):
+        self.configure(False, 5, mode="settings")
+        path = self.directory / notice.REPORTS
+        path.write_bytes(b"not JSON")
+        with patch.object(lobby_settings, "report", side_effect=AssertionError):
+            body = self.seed("static_data_get.bin")
+            self.assertEqual(json.loads(records(decode(body))[1]["webnotice"][1]), self.stock)
+            self.assertEqual(json.loads(path.read_bytes())[0]["cards"], [])
+            self.assertIsNone(notice.image(self.directory, notice.media_path("settings-2")))
+            published = path.read_bytes()
+            with patch.object(notice.store, "MAX_HISTORY", len(published) - 1):
+                self.assertEqual(self.seed("static_data_get.bin"), self.body)
+            self.assertEqual(path.read_bytes(), published)
+
+    def test_write_failures_and_unavailable_reports_preserve_inputs(self):
+        self.configure(True, 2, mode="settings")
+        path = self.directory / notice.REPORTS
+        path.write_bytes(b"[")
+        cards = [{"name": "Guild Raid", **lobby_settings.card("Season 1")}]
+        with patch.object(lobby_settings, "report", return_value=cards) as report:
+            for target in ("store._backup", "atomic_write"):
+                with patch(f"{notice.__name__}.{target}", side_effect=PermissionError):
+                    self.assertEqual(self.seed("static_data_get.bin"), self.body)
+                    self.assertEqual(self.seed("static_data_check.bin"), b"parent-check")
+                    self.assertEqual(path.read_bytes(), b"[")
+            report.side_effect = sqlite3.OperationalError("PRIVATE")
+            self.assertEqual(notice.selection(self.refs), (False, 0))
+            self.assertEqual(path.read_bytes(), b"[")
+
+    def test_custom_image_and_revision_failures_skip_only_the_local_notice(self):
+        self.configure(True, 1)
+        path = self.directory / "lobby_notice_1.png"
+        self.assertEqual(self.seed("static_data_get.bin"), self.body)
+        path.write_bytes(self.png[:-3])
+        self.assertEqual(self.seed("static_data_get.bin"), self.body)
+        path.write_bytes(self.png)
+        self.assertNotEqual(self.seed("static_data_get.bin"), self.body)
+        self.configure(False, 2**31 - 1)
+        self.assertEqual(self.seed("static_data_check.bin"), b"parent-check")
+        self.assertEqual(self.seed("static_data_get.bin"), self.body)
+
+        def failed_parent(*args):
+            raise ValueError("Invalid game catalog")
+
+        with self.assertRaisesRegex(ValueError, "Invalid game catalog"):
+            notice.bootstrap_seed(self.refs, "static_data_get.bin", {}, failed_parent, None)
 
     def test_disabled_modes_and_partial_expedition_overrides(self):
         self.assertEqual(lobby_settings.war_card(self.refs)["summary"], "Practice disabled")

@@ -41,6 +41,16 @@ the default, create `lobby_notice.json` in the active reference directory with
 `{"enabled": false, "mode": "settings", "generation": 3}`. If it already exists,
 set `enabled` to `false` and increase its generation.
 
+The local notice is optional at sign-in. If the generated history in
+`lobby_notice_snapshots.json` is damaged, the backend saves the original bytes
+in a sibling `.bak` file before rebuilding the history. It keeps a valid previous
+link when possible. A malformed `lobby_notice.json` stays in place. Correct it
+and reopen the game to restore your chosen notice. If the backend cannot safely
+read, back up or publish the notice, or the selected PNG is missing or truncated,
+it skips the local notice and leaves the other static data checks in effect.
+The CDN only reads the published files. The launcher preserves numbered custom
+PNGs and these backups with the settings for the matching static data.
+
 The test backend can show a local PNG in the native lobby notice window. Place
 `lobby_notice_1.png` in the active reference directory, then create
 `lobby_notice.json` there with `{"enabled": true, "generation": 1}`. The standard

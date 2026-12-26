@@ -456,16 +456,19 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         route = "rejected_api:/preset/set-presets"
         self.server.bump(route)
         self.server.bump("unsupported_operations")
+        self.server.guests.references.notice_issue = "skipped"
         self.server.bump("rejected_api:/PRIVATE")
         self.server.bump("api:/auth/sign-in")
         self.server.bump(route)
         errors = self.server.status()["session_errors"]
         self.assertEqual(list(errors), ["unsupported_operations", route])
         self.assertEqual(errors[route], 2)
+        self.assertEqual(self.server.status()["notice_issue"], "skipped")
         await self.server.close()
         self.server = LocalServer(self.temp.name, 0, 0, 0)
         await self.server.start()
         self.assertEqual(self.server.status()["session_errors"], {})
+        self.assertIsNone(self.server.status()["notice_issue"])
         self.server.bump(route)
         status = self.server.status()
         self.assertEqual(status["session_errors"], {route: 1})

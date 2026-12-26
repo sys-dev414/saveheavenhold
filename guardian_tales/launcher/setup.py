@@ -222,7 +222,11 @@ def _mode_files(directory, managed=()):
         if p.name not in managed
         and p.is_file()
         and not p.is_symlink()
-        and any(fnmatchcase(p.name, pattern) for pattern in _MODE_FILES)
+        and (
+            any(fnmatchcase(p.name, pattern) for pattern in _MODE_FILES)
+            or re.fullmatch(r"lobby_notice_[1-9][0-9]{0,9}\.png", p.name)
+            or re.fullmatch(r"lobby_notice(_snapshots)?\.json\.[0-9a-f]{16}\.bak", p.name)
+        )
     ]
 
 

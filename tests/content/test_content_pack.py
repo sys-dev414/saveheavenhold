@@ -382,6 +382,26 @@ class ContentPackTests(unittest.TestCase):
         install_content(updated / "content-manifest.json", destination, replace=True)
         self.assertEqual(json.loads(settings.read_text()), {"season": 1})
 
+    def test_change_game_files_preserves_custom_notice_assets_with_their_settings(self):
+        destination = self.folder / "local/client-data"
+        self.prepare()
+        source = self.release / "content-manifest.json"
+        install_content(source, destination)
+        refs = destination / "reference"
+        files = {
+            "lobby_notice.json": b'{"enabled":true,"generation":42}',
+            "lobby_notice_42.png": b"custom",
+            "lobby_notice_snapshots.json.0123456789abcdef.bak": b"[",
+        }
+        for name, data in files.items():
+            (refs / name).write_bytes(data)
+        (refs / "lobby_notice_42_private.png").write_bytes(b"unrelated")
+        install_content(source, destination, replace=True)
+        for name, data in files.items():
+            self.assertEqual((refs / name).read_bytes(), data)
+        self.assertFalse((refs / "lobby_notice_42_private.png").exists())
+        self.assertEqual(check(destination)["result"], "PASS")
+
     def test_mode_settings_do_not_override_references_shipped_by_a_pack(self):
         destination = self.folder / "local/client-data"
         previous = "lobby_notice.json"

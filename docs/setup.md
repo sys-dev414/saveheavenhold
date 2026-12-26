@@ -179,6 +179,11 @@ can remain running to accept a restart. In that case the report says
 **Stopped via web panel** and skips the health check. If the launcher cannot
 confirm the service for this profile, it reports **Status unavailable**.
 
+The report also shows the latest local notice issue during this backend session.
+**Lobby notice history recovered** means the backend backed up and rebuilt the
+generated history. **Local lobby notice skipped** means startup continued without
+the optional notice. Neither message includes file paths or notice contents.
+
 For an in-game issue, copy while the launcher's backend is running. The report
 checks its local health endpoint for version mismatches, unsupported requests,
 interrupted or invalid messages and rejected requests. It lists up to four

@@ -66,14 +66,7 @@ def respond(store, request, body, static_seed):
             return tetis_map_trial.bootstrap_seed(references, name, value, practice)
 
         def notice_seed(references, name, value):
-            return selected_static_seed(
-                references,
-                name,
-                value,
-                tetis_seed,
-                lambda refs: lobby_notice.selection(refs, store.db),
-                lobby_notice.prepare,
-            )
+            return lobby_notice.bootstrap_seed(references, name, value, tetis_seed, store.db)
 
         def orbital_seed(references, name, value):
             return selected_static_seed(

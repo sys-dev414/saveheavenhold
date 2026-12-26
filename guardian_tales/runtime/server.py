@@ -107,6 +107,7 @@ class LocalServer:
             active_connections=len(self.active),
             counters=dict(self.db.execute("SELECT name,value FROM counters")),
             session_errors=self._session_errors.copy(),
+            notice_issue=getattr(self.guests.references, "notice_issue", None),
             rejection_reasons=self._rejection_reasons.copy(),
             supported=[
                 "TLS",

@@ -5,37 +5,50 @@ import hashlib
 import json
 import logging
 import re
+import sqlite3
+import time
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.static_cache import selected_static_seed
 from guardian_tales.content.static_tables import compress, decode, digest, records, source_tables
+from guardian_tales.core.atomic import atomic_write
 from guardian_tales.core.validation import integer
 from guardian_tales.modes.guild.raid_static import LOCAL_FROM, LOCAL_TO
 from guardian_tales.runtime.packet_reader import MAX_PACKET
 
-SETTINGS = "lobby_notice.json"
+from . import lobby_notice_store as store
+
+SETTINGS = store.SETTINGS
+settings = store.settings
 NOTICE_ID = 900001
 MEDIA_PREFIX = "media/local/lobby-notice-"
-REPORTS = "lobby_notice_snapshots.json"
+REPORTS = store.REPORTS
 DEFAULT_SETTINGS = (True, 2, "settings")
 _publish_lock = Lock()
 
 
-def settings(references):
-    path = references.directory / SETTINGS
-    if not path.is_file():
-        return None
-    settings = json.loads(path.read_bytes())
-    if (
-        not isinstance(settings, dict)
-        or type(settings.get("enabled")) is not bool
-        or not integer(settings.get("generation"), minimum=1)
-        or settings.get("mode", "image") not in ("image", "settings")
-    ):
-        raise ValueError("Invalid lobby notice settings")
-    return settings["enabled"], settings["generation"], settings.get("mode", "image")
+_NOTICE_ERRORS = (
+    ValueError,
+    KeyError,
+    TypeError,
+    AttributeError,
+    IndexError,
+    OSError,
+    ImportError,
+    OverflowError,
+    RecursionError,
+    StopIteration,
+    sqlite3.Error,
+)
+
+
+def _record(references, issue):
+    if getattr(references, "notice_issue", None) != issue:
+        references.notice_issue = issue
+        logging.getLogger(__name__).warning("Local lobby notice: %s", issue)
 
 
 def notice_fields(catalog):
@@ -62,57 +75,105 @@ def supports_summary(path, modified, size):
         if "__checksum__" not in tables:
             return False
         notice_fields(json.loads(tables["webnotice"][1]))
-    except (ValueError, KeyError, TypeError, OSError):
+    except _NOTICE_ERRORS:
         return False
     return True
 
 
 def selection(references, db=None):
-    configured = settings(references)
+    try:
+        with _publish_lock:
+            return _publish(references, db)
+    except _NOTICE_ERRORS:
+        _record(references, "skipped")
+        return False, 0
+
+
+def _publish(references, db):
+    configured = settings(references, preserve=True)
     if configured is None:
         source = references.directory / "static_data_get.bin"
         try:
             stat = source.stat()
-        except OSError:
+        except FileNotFoundError:
             return False, 0
         if not supports_summary(source, stat.st_mtime_ns, stat.st_size):
             return False, 0
     enabled, generation, mode = configured or DEFAULT_SETTINGS
-    if mode == "image" and not (references.directory / REPORTS).exists():
-        return enabled, generation
-    from guardian_tales.core.atomic import atomic_write
+    path = references.directory / REPORTS
+    if mode == "image":
+        if enabled:
+            store.custom_image(references.directory, generation)
+        if not path.exists():
+            return enabled, generation
 
     from .lobby_settings import report
 
-    path = references.directory / REPORTS
-    with _publish_lock:
-        history = json.loads(path.read_bytes()) if path.is_file() else []
-        rows = report(references, db) if enabled and mode == "settings" else []
-        contents = [enabled, mode, generation, rows]
-        if rows:
-            from .lobby_notice_art import DESIGN, renderer
+    rows = report(references, db) if enabled and mode == "settings" else []
+    if not store.valid_cards(rows) or (enabled and mode == "settings" and not rows):
+        raise ValueError("Invalid lobby notice report")
+    contents = [enabled, mode, generation, rows]
+    if rows:
+        from .lobby_notice_art import DESIGN, renderer
 
-            contents.extend((DESIGN, renderer(), references.client))
-        signature = hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
-        if history and history[0]["signature"] == signature:
-            revision = history[0]["revision"]
-        else:
-            revision = max(generation, history[0]["revision"] + 1 if history else 1)
-            snapshot = {"revision": revision, "signature": signature, "cards": rows}
-            try:
-                atomic_write(
-                    path, json.dumps([snapshot, *history[:1]], separators=(",", ":")).encode()
-                )
-            except OSError:
-                if configured is not None:
-                    raise
-                logging.getLogger(__name__).warning(
-                    "Could not publish the default lobby notice", exc_info=True
-                )
-                return False, 0
+        contents.extend((DESIGN, renderer(), references.client))
+    signature = hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
+    history, damaged = store.history(path, signature=signature, cards=rows)
+    current = history[0] if history else None
+    if not damaged and current and current["signature"] == signature:
+        return _selected(enabled, mode, generation, current["revision"])
+
+    revision = max(generation, current["revision"] + 1 if current else 1)
+    if damaged:
+        # A truncated file may have lost the latest revision. Avoid stale client URLs.
+        revision = max(revision + 1, int(time.time() // 60))
+    if not integer(revision, minimum=1):
+        raise ValueError("Invalid lobby notice revision")
+    snapshot = {"revision": revision, "signature": signature, "cards": rows}
+    data = json.dumps([snapshot, *history[:1]], separators=(",", ":")).encode()
+    if len(data) > store.MAX_HISTORY:
+        raise ValueError("Lobby notice report too large")
+    atomic_write(path, data)
+    if damaged:
+        _record(references, "recovered")
+    return _selected(enabled, mode, generation, revision)
+
+
+def _selected(enabled, mode, generation, revision):
     if not enabled:
         return False, revision
     return (f"settings-{revision}" if mode == "settings" else str(generation)), revision
+
+
+class _NoticeUnavailable(Exception):
+    def __init__(self, source):
+        super().__init__("Local notice unavailable")
+        self.source = source
+
+
+def _optional_prepare(body, enabled, generation):
+    try:
+        return prepare(body, enabled, generation)
+    except _NOTICE_ERRORS as exc:
+        raise _NoticeUnavailable(body) from exc
+
+
+def bootstrap_seed(references, filename, request, parent, db):
+    try:
+        return selected_static_seed(
+            references,
+            filename,
+            request,
+            parent,
+            lambda refs: selection(refs, db),
+            _optional_prepare,
+        )
+    except _NoticeUnavailable as exc:
+        # Only the optional transform failed. Keep the parent check/get pair intact.
+        _record(references, "skipped")
+        if filename == "static_data_get.bin":
+            return exc.source
+        return parent(references, filename, request)
 
 
 def media_path(generation):
@@ -122,11 +183,18 @@ def media_path(generation):
 def image(directory, relative):
     if not relative or not relative.startswith(MEDIA_PREFIX):
         return None
+    try:
+        return _image(Path(directory), relative)
+    except _NOTICE_ERRORS as exc:
+        raise ValueError("Local lobby notice is not ready") from exc
+
+
+def _image(directory, relative):
     enabled, generation, mode = settings(ReferenceData(directory)) or DEFAULT_SETTINGS
     if not enabled:
         return None
     if mode == "image" and relative == media_path(generation):
-        return (Path(directory) / f"lobby_notice_{generation}.png").read_bytes()
+        return store.custom_image(directory, generation).read_bytes()
     match = re.fullmatch(
         re.escape(MEDIA_PREFIX) + r"settings-([1-9][0-9]{0,9})\.(png|html)", relative
     )
@@ -134,7 +202,8 @@ def image(directory, relative):
     if mode == "settings" and match and cache.is_file():
         from .lobby_notice_art import render
 
-        for snapshot in json.loads(cache.read_bytes()):
+        history, _ = store.history(cache)
+        for snapshot in history:
             if snapshot["revision"] == int(match[1]) and snapshot["cards"]:
                 return render(
                     Path(directory), json.dumps(snapshot["cards"]), match[2], snapshot["revision"]

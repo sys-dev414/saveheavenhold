@@ -16,6 +16,15 @@ from guardian_tales.runtime.service_control import register
 
 
 class RejectionReasonTests(unittest.TestCase):
+    def test_notice_diagnostics_only_show_known_session_labels(self):
+        self.assertEqual(
+            diagnostics._game_signals({}, notice_issue="skipped"), "Local lobby notice skipped"
+        )
+        for issue in ("PRIVATE", {"private": "PRIVATE"}, ["skipped"]):
+            self.assertEqual(
+                diagnostics._game_signals({}, notice_issue=issue), "No recorded request errors"
+            )
+
     def test_preset_reasons_use_real_validation_failures(self):
         from guardian_tales.runtime.rejection_reasons import rejection_code, rejection_label
         from guardian_tales.teams.preset_groups import validate_members
@@ -179,6 +188,7 @@ class DiagnosticsTests(unittest.TestCase):
                     "/auth/fetch-account": {"code": "sign_in"},
                     "/PRIVATE": "PRIVATE",
                 },
+                "notice_issue": "recovered",
                 "session_errors": {
                     "rejected_api:/preset/set-presets": 2,
                     "rejected_api:/PRIVATE": 1,
@@ -208,6 +218,7 @@ class DiagnosticsTests(unittest.TestCase):
             "Save: Present",
             "Bridge: Restore pending",
             "Game backend",
+            "Lobby notice history recovered",
             "Rejected: /preset/set-presets - Invalid or duplicate hero [ref DEADBEEF-123]",
             "Unsupported request",
             "Invalid or interrupted message",
