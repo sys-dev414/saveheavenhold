@@ -135,7 +135,9 @@ class LauncherViewTests(unittest.TestCase):
             append.assert_called_once()
             text = append.call_args.args[0]
             self.assertIn("Platform: Windows", text)
-            self.assertIn("Backend: Running", text)
+            # A worker with no registered panel cannot confirm a live game service.
+            self.assertIn("Backend process: Running", text)
+            self.assertIn("Backend: Status unavailable", text)
             self.assertIn("Emulator connection", text)
             self.assertNotIn("PRIVATE", text)
             self.assertNotIn("Test Instance", text)
@@ -543,6 +545,35 @@ class LauncherViewTests(unittest.TestCase):
                             expected_kr=True,
                             progress=reopened.report_progress,
                         )
+
+    def test_export_uses_active_kr_profile_and_keeps_drive_filename_pattern(self):
+        from guardian_tales.launcher import setup
+
+        ui = self.empty_launcher()
+        ui.switch_region("KR")
+        content = ui.session.content
+        (content / "reference").mkdir(parents=True)
+        (content / "reference/static_data_get.bin").touch()
+        (content / "manifest.json").touch()
+        (content / "content-manifest.json").write_text('{"client":{"version":"3.59.0"}}')
+        (content / "import-report.json").write_text('{"result":"PASS","content_id":"test"}')
+        ui.session.state.mkdir()
+        with closing(sqlite3.connect(ui.session.state / "server.sqlite3")) as db:
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY)")
+            db.execute("INSERT INTO imported_account VALUES (1)")
+            db.commit()
+        ui.render()
+        with patch(
+            "guardian_tales.launcher.dialogs.filedialog.asksaveasfilename",
+            side_effect=lambda **opts: str(ui.home / opts["initialfile"]),
+        ):
+            ui.export_button.invoke()
+            ui.poll()
+        _, saves = setup.discover_drive_files(ui.home)
+        self.assertEqual(len(saves), 1)
+        self.assertTrue(saves[0].name.startswith("guardian-tales-save-import-KR-3.59.0-"))
+        with zipfile.ZipFile(saves[0]) as bundle:
+            self.assertEqual(json.loads(bundle.read("save-info.json"))["region"], "KR")
 
     def test_failed_or_cancelled_kr_import_keeps_the_existing_profile(self):
         ui = self.empty_launcher()
@@ -1150,6 +1181,56 @@ class LauncherImportTests(unittest.TestCase):
         self.assertFalse(self.destination.exists())
         self.archive(hashlib.sha256(self.data).hexdigest())
         import_account(self.path, self.destination)
+
+    def test_export_labels_the_source_without_affecting_the_destination(self):
+        for region, version, code in (
+            ("Global", "3.57.0", 431),
+            ("Global", "3.58.0", 433),
+            ("KR", "3.59.0", 435),
+            ("KR", None, None),
+        ):
+            with self.subTest(region=region, version=version):
+                export_account(self.root, self.path, region=region, version=version)
+                with zipfile.ZipFile(self.path) as archive:
+                    self.assertCountEqual(
+                        archive.namelist(),
+                        ["server.sqlite3", "server.sqlite3.sha256", "save-info.json"],
+                    )
+                    self.assertEqual(
+                        json.loads(archive.read("save-info.json")),
+                        {"region": region, "version": version, "version_code": code},
+                    )
+                destination = (
+                    self.root / ("Global" if region == "KR" else "KR") / str(version) / "state"
+                )
+                import_account(self.path, destination)
+                self.assertEqual([p.name for p in destination.iterdir()], ["server.sqlite3"])
+                with closing(sqlite3.connect(destination / "server.sqlite3")) as db:
+                    self.assertEqual(db.execute("SELECT id FROM imported_account").fetchone(), (1,))
+
+    def test_untrusted_zip_metadata_cannot_change_import_or_bypass_checks(self):
+        self.archive("0" * 64)
+        with zipfile.ZipFile(self.path, "a") as bundle:
+            bundle.writestr("save-info.json", b'{"region":"KR","version":"3.59.0"}')
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            import_account(self.path, self.destination)
+        self.archive(hashlib.sha256(self.data).hexdigest())
+        with zipfile.ZipFile(self.path, "a") as bundle:
+            bundle.writestr("save-info.json", b'{"region":"../elsewhere"')
+        import_account(self.path, self.destination)
+        self.assertEqual((self.destination / "server.sqlite3").read_bytes(), self.data)
+
+    def test_invalid_export_metadata_keeps_the_previous_backup(self):
+        self.path.write_bytes(b"previous")
+        for region, version in (
+            ("KR", "3.58.0"),
+            ("Global", "3.59.0"),
+            ("Private", None),
+            ("KR", "unknown"),
+        ):
+            with self.assertRaises(ValueError):
+                export_account(self.root, self.path, region=region, version=version)
+            self.assertEqual(self.path.read_bytes(), b"previous")
 
     def test_restore_committed_wal_from_current_and_legacy_exports(self):
         state = self.root / "current"

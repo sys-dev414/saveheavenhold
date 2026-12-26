@@ -523,11 +523,12 @@ class Launcher(LauncherView):
             )
 
     def export_save(self):
-        path = dialogs.choose_export(self.root)
+        state, region, version = self.session.state, self.region, self.client_version
+        path = dialogs.choose_export(self.root, region, version)
         if path:
             self.task(
                 "Exporting and verifying your save…",
-                lambda: export_account(self.session.state, path),
+                lambda: export_account(state, path, region=region, version=version),
                 lambda _: self.account_status.set(f"Save exported to {path}"),
                 notice=self.account_status,
             )

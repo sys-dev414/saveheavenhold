@@ -214,9 +214,10 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             await writer.drain()
             self.assertEqual(await asyncio.wait_for(reader.read(), 3), b"")
             await self.finish(writer)
-            signals = await asyncio.to_thread(
+            backend, signals = await asyncio.to_thread(
                 _health, self.server.ports["status"], self.server.client_version
             )
+            self.assertEqual(backend, "Running")
             self.assertEqual(signals.count("Rejected:"), 1)
             self.assertIn(f"Rejected: {route} - {expected} [ref ", signals)
             self.assertNotIn("PRIVATE", signals)

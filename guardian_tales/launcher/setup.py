@@ -21,7 +21,7 @@ from guardian_tales.content.content_pack import (
     load_manifest,
     safe_name,
 )
-from guardian_tales.content.versions import installed_version, is_kr, manifest_version
+from guardian_tales.content.versions import BUILDS, installed_version, is_kr, manifest_version
 from guardian_tales.core.atomic import atomic_write
 from guardian_tales.launcher.packages import apk_files
 from guardian_tales.runtime.service_control import active_services
@@ -486,12 +486,18 @@ def import_account(archive, destination):
         prepared.rename(destination)
 
 
-def export_account(state, archive):
+def export_account(state, archive, *, region=None, version=None):
     state, archive = Path(state).resolve(), Path(archive)
     if archive.suffix.lower() != ".zip":
         raise ValueError("Choose a .zip file for the exported save.")
     if not (state / ACCOUNT_DATABASE).is_file():
         raise ValueError("There is no local account to export.")
+    if region is not None and region not in ("Global", "KR"):
+        raise ValueError("Invalid export region.")
+    if version is not None:
+        if version not in BUILDS or region is None:
+            raise ValueError("Invalid export version or missing region.")
+        check_region(version, region == "KR")
 
     with (
         tempfile.TemporaryDirectory() as work,
@@ -512,6 +518,11 @@ def export_account(state, archive):
             with snapshot.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
             bundle.writestr(name + ".sha256", f"{digest}  {name}\n")
+
+            # Informational only. Import never routes a save based on untrusted ZIP metadata.
+            if region is not None:
+                info = {"region": region, "version": version, "version_code": BUILDS.get(version)}
+                bundle.writestr("save-info.json", json.dumps(info, indent=2) + "\n")
 
         # Exercise the same restore path as a fresh launcher before replacing any previous backup.
         import_account(pending, work / "restored")

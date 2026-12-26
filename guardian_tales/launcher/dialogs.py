@@ -222,13 +222,14 @@ def choose_dump():
         return folder, paths
 
 
-def choose_export(root):
+def choose_export(root, region, version):
+    source = f"{region}-{version}" if version else region
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     return filedialog.asksaveasfilename(
         parent=root,
         title="Export your local save",
         initialdir=Path.home(),
-        initialfile=f"guardian-tales-save-import-{stamp}.zip",
+        initialfile=f"guardian-tales-save-import-{source}-{stamp}.zip",
         defaultextension=".zip",
         filetypes=[("Save archive", "*.zip")],
     )

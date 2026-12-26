@@ -2,6 +2,7 @@
 
 import errno
 import json
+import os
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +12,7 @@ from unittest.mock import Mock, patch
 from guardian_tales.content.versions import client_identity
 from guardian_tales.launcher import diagnostics
 from guardian_tales.launcher.session import Session, SessionIssue
+from guardian_tales.runtime.service_control import register
 
 
 class RejectionReasonTests(unittest.TestCase):
@@ -102,6 +104,7 @@ class RejectionReasonTests(unittest.TestCase):
 class DiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / "PRIVATE"
+        self.enterContext(patch.dict(os.environ, LOCALAPPDATA=str(self.home / "cache")))
         self.session = Session(self.home)
         self.session.client_version = "3.59.0"
         self.updater = Mock()
@@ -130,8 +133,16 @@ class DiagnosticsTests(unittest.TestCase):
             )
         )
         self.session.panel_port = 17658
+        self.stop_backend = self.register_game(10100)
         self.session.workers["game"] = Mock()
         self.session.workers["game"].poll.return_value = None
+
+    def register_game(self, port):
+        return self.enterContext(
+            register(
+                "game", self.session.state / "server.sqlite3", port, Mock(), request_stop=Mock()
+            )
+        )
 
     def report(self, region="KR", issue=None):
         text = diagnostics.report(
@@ -186,7 +197,9 @@ class DiagnosticsTests(unittest.TestCase):
         self.connection.request.assert_called_once_with("GET", "/health")
         self.connection.close.assert_called_once_with()
         for value in (
-            "Launcher: 1.4.2",
+            "Launcher: 1.4.2 (build 31)",
+            "Backend process: Running",
+            "Backend: Running",
             "Platform: macOS",
             "Game: 3.59.0 (435)",
             "Installation: Installed",
@@ -229,6 +242,61 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertNotIn("/auth/fetch-account", text)
                 self.assertNotIn("Unsupported request", text)
 
+    def test_release_uses_only_validated_versions_and_numeric_builds(self):
+        for version, build, expected in (
+            ("1.4", 17, "1.4 (build 17)"),
+            ("1.4.2", 0, "1.4.2"),
+            ("1.4.2", True, "1.4.2"),
+            ("1.4.2", "PRIVATE", "1.4.2"),
+            ("1.4.2", 10**9, "1.4.2"),
+            (None, 42, "Build 42"),
+            ("PRIVATE", -1, "Unknown"),
+        ):
+            with self.subTest(version=version, build=build):
+                self.updater.installed_details.return_value = (version, build)
+                self.assertIn(f"Launcher: {expected}\n", self.report("Global"))
+
+    def test_dashboard_stop_keeps_process_but_does_not_read_health(self):
+        self.install()
+        self.stop_backend()
+        text = self.report()
+        self.assertIn("Backend process: Running", text)
+        self.assertIn("Backend: Stopped via web panel", text)
+        self.assertIn("Unavailable (no active backend)", text)
+        self.assertNotIn("No recorded request errors", text)
+        self.http.assert_not_called()
+
+    def test_only_the_current_profile_and_api_port_can_supply_request_errors(self):
+        self.install()
+        self.session.panel_port = 19658
+        with register(
+            "game", self.home / "other/server.sqlite3", 19100, Mock(), request_stop=Mock()
+        ):
+            self.assertIn("Backend: Status unavailable", self.report())
+        with patch.object(diagnostics, "active_services", side_effect=PermissionError("PRIVATE")):
+            self.assertIn("Backend: Status unavailable", self.report())
+        self.http.assert_not_called()
+
+    def test_stop_during_health_check_discards_the_response(self):
+        self.install()
+
+        def stopped(_):
+            self.stop_backend()
+            return json.dumps(
+                {
+                    "service": "Guardian Tales 3.59.0 local",
+                    "client_version": "3.59.0",
+                    "session_errors": {"unsupported_operations": 1},
+                }
+            ).encode()
+
+        self.response.read.side_effect = stopped
+        text = self.report()
+        self.assertIn("Backend: Status unavailable", text)
+        self.assertNotIn("Unsupported request", text)
+        self.assertIn("Backend: Stopped via web panel", self.report())
+        self.assertEqual(self.http.call_count, 1)
+
     def test_latest_four_known_rejections_are_shown_first(self):
         errors = {
             "rejected_api:/auth/sign-in": 10,
@@ -265,6 +333,7 @@ class DiagnosticsTests(unittest.TestCase):
     def test_unavailable_or_wrong_service_does_not_disclose_response(self):
         self.install()
         self.session.panel_port = 19658
+        self.register_game(19100)
         self.response.status = 302
         self.assertIn("Status unavailable", self.report())
         self.http.assert_called_once_with("127.0.0.1", 19657, timeout=1)

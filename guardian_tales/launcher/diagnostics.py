@@ -15,9 +15,11 @@ from guardian_tales.launcher.setup import content_pending, content_status
 from guardian_tales.launcher.startup import SessionIssue
 from guardian_tales.runtime.client_cert import _expires_at
 from guardian_tales.runtime.rejection_reasons import rejection_label
+from guardian_tales.runtime.service_control import active_services, service_state
 
 _UNREADABLE = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
-_HEALTH_PORTS = {17658: 17657, 19658: 19657}
+# Dashboard port -> registered game API port and loopback health port.
+_SESSION_PORTS = {17658: (10100, 17657), 19658: (19100, 19657)}
 _CATALOGS = tuple(name for name in REFERENCES if name.endswith("_catalog.json"))
 
 
@@ -76,9 +78,10 @@ def _release(package, updater):
         return "Development"
     try:
         version, build = updater.installed_details(package)
+        has_build = type(build) is int and 0 < build < 10**9
         if isinstance(version, str) and re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6}){1,2}", version):
-            return version
-        if type(build) is int and 0 < build < 10**9:
+            return f"{version} (build {build})" if has_build else version
+        if has_build:
             return f"Build {build}"
     except _UNREADABLE:
         pass
@@ -201,29 +204,64 @@ def _health(port, version):
         connection.request("GET", "/health")
         response = connection.getresponse()
         if response.status != 200:
-            return "Status unavailable"
+            return "Status unavailable", "Unavailable"
         status = json.loads(response.read(1024 * 1024))
         if (
             status.get("service") != f"Guardian Tales {version} local"
             or status.get("client_version") != version
         ):
-            return "Unexpected status response"
+            return "Unexpected status response", "Unavailable"
         # Older backends only expose lifetime totals. Never attribute those to this run.
         errors = status.get("session_errors")
         if not isinstance(errors, dict):
-            return "Session errors unavailable"
-        return _game_signals(errors, status.get("rejection_reasons"))
+            return "Running", "Session errors unavailable"
+        return "Running", _game_signals(errors, status.get("rejection_reasons"))
     except (HTTPException, *_UNREADABLE):
-        return "Status unavailable"
+        return "Status unavailable", "Unavailable"
     finally:
         connection.close()
+
+
+def _game_marker(session, api):
+    services = active_services("game", session.state / "server.sqlite3")
+    matches = [marker for port, _, marker in services if port == api]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _backend(session, process, version):
+    # A dashboard stop keeps the worker alive to handle a future restart.
+    inactive = "Unavailable (no active backend)"
+    unknown = ("Status unavailable", "Unavailable")
+    if process != "Running":
+        return process, inactive
+    ports = _SESSION_PORTS.get(session.panel_port)
+    if not ports:
+        return unknown
+    api, health = ports
+    try:
+        marker = _game_marker(session, api)
+        if marker is None:
+            return unknown
+        state = service_state(marker)
+        if state == "stopped":
+            return "Stopped via web panel", inactive
+        if state != "running" or not version:
+            return unknown
+        result = _health(health, version)
+        # Discard the response if a restart or profile switch reused the port.
+        if _game_marker(session, api) != marker or service_state(marker) != "running":
+            return unknown
+        return result
+    except _UNREADABLE:
+        return unknown
 
 
 def report(session, region, package, updater, *, mac, issue):
     """Read the selected profile without opening its database or calling the emulator."""
     region = "KR" if region == "KR" else "Global"
     version, client, catalogs, apks = _content(session.content, region)
-    backend = _worker(session, "game")
+    process = _worker(session, "game")
+    backend, errors = _backend(session, process, version)
     bridge = _worker(session, "bridge")
     if bridge != "Running":
         try:
@@ -231,10 +269,6 @@ def report(session, region, package, updater, *, mac, issue):
                 bridge = "Restore pending"
         except _UNREADABLE:
             bridge = "Unknown"
-    port = _HEALTH_PORTS.get(session.panel_port)
-    errors = "Unavailable (no active backend)"
-    if backend == "Running":
-        errors = _health(port, version) if port and version else "Status unavailable"
     save = (session.state / "server.sqlite3").is_file()
     return "\n".join(
         (
@@ -249,6 +283,7 @@ def report(session, region, package, updater, *, mac, issue):
             "Save: Present" if save else "Save: Not found",
             f"Root CA: {_certificate(session.cert / 'ca.pem')}",
             f"Server certificate: {_certificate(session.cert / 'localhost-cert.pem')}",
+            f"Backend process: {process}",
             f"Backend: {backend}",
             f"CDN: {_worker(session, 'cdn')}",
             f"Bridge: {bridge}",

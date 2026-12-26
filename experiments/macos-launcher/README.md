@@ -33,7 +33,7 @@ On Apple Silicon, **Play** in the relocated app generated certificates, verified
 
 The launcher looks for MuMu in `/Applications` and `~/Applications`. It recognizes MuMuPlayer Pro installations that bundle ADB inside `Contents/MacOS/MuMu Android Device.app/Contents/MacOS/tools/adb`. For an installation elsewhere, select the outer `MuMuPlayer Pro.app` in **Setup → Locate MuMu**.
 
-The app keeps the existing `~/Library/Application Support/SaveHeavenhold Mac Preview/` profile across launcher upgrades. **Open data folder** opens the profile and logs. With the session stopped, use **Export save ZIP** to back up the account outside the profile. A save ZIP excludes the game files. [Release and source differences](../../docs/status.md#december-2026-update)
+The app keeps the existing `~/Library/Application Support/SaveHeavenhold Mac Preview/` profile across launcher upgrades. **Open data folder** opens the profile and logs. With the session stopped, use **Export save ZIP** to back up the account outside the profile. The ZIP includes [source region and version details](../../docs/setup.md#identify-a-save-backup) and excludes the game files. [Release and source differences](../../docs/status.md#december-2026-update)
 
 ## Build and verification
 

@@ -145,18 +145,39 @@ Installation needs setuptools for the build but adds no runtime dependencies.
 `gt-local` exposes the same commands as `python -m guardian_tales`. Runtime paths
 are relative to your working directory, not the installed package directory.
 
+## Identify a save backup
+
+With the session stopped, use **Setup → Local account → Export save ZIP**.
+The suggested name includes the exporting region and game version, for example
+`guardian-tales-save-import-Global-3.58.0-20261226-120000Z.zip`. After a
+rename, you can still check `save-info.json` inside the archive. It records
+the source profile's region, game version and Android version code at export.
+If the installation cannot identify a version, the filename omits it and the
+version fields are null. You can still back up the account.
+
+**Select save ZIP** accepts older backups too. The label is informational.
+The selected profile remains the destination, including when you import a
+Global backup into KR. The launcher checks the database and checksum as before.
+Keep the ZIP private because it contains your account.
+
 ## Copy diagnostics
 
 On Windows and macOS, click **Copy diagnostics** in the launcher footer after a
 problem. Wait for **Copied!**, paste into a draft and review it before sharing.
 Nothing is uploaded. Include what you clicked and what you expected.
 
-The report covers the selected region, launcher and game versions, installation
+The report covers the selected region, launcher and game versions and available build numbers, installation
 status, file sizes checked against the manifest for listed catalogs and APKs,
 save presence, certificate expiry, local services and the last launcher error
 category recorded since opening the launcher or switching regions. Size checks
 do not validate file contents. **Not listed** means the manifest has no entries
 for that check.
+
+**Backend process** shows whether the local worker is alive. **Backend** shows
+the service state. After you stop the backend from the web panel, the worker
+can remain running to accept a restart. In that case the report says
+**Stopped via web panel** and skips the health check. If the launcher cannot
+confirm the service for this profile, it reports **Status unavailable**.
 
 For an in-game issue, copy while the launcher's backend is running. The report
 checks its local health endpoint for version mismatches, unsupported requests,
