@@ -1375,6 +1375,34 @@ class LauncherPlayTests(unittest.TestCase):
         self.connect.assert_not_called()
         self.session.stop()
 
+    def test_server_only_uses_isolated_ports_and_regional_certificates_for_each_build(self):
+        from guardian_tales.content.versions import CLIENTS, client_identity
+
+        self.session.content.mkdir()
+        manifest = self.session.content / "content-manifest.json"
+        for version, client in CLIENTS.items():
+            with self.subTest(version=version):
+                manifest.write_text(json.dumps({"client": client_identity(version)}))
+                self.session.spawn.reset_mock()
+                self.session.start(self.cli, None, self.status, launch_game=True)
+                commands = dict(c.args for c in self.session.spawn.call_args_list)
+                self.assertEqual(list(commands), ["game", "cdn"])
+                game, cdn = commands["game"], commands["cdn"]
+                cert = "client-tls-kr" if client.distribution.region == "kr" else "client-tls"
+                self.assertEqual(self.session.client_version, version)
+                self.assertEqual(game[game.index("--cert-dir") + 1], self.session.local / cert)
+                for flag, port in (
+                    ("--api-port", 19100),
+                    ("--auth-port", 19500),
+                    ("--status-port", 19657),
+                    ("--raid-panel-port", 19658),
+                ):
+                    self.assertEqual(game[game.index(flag) + 1], port, flag)
+                self.assertEqual(cdn[cdn.index("--port") + 1], 19881)
+                self.assertEqual(self.session.panel_port, 19658)
+                self.connect.assert_not_called()
+                self.session.stop()
+
     def test_device_build_must_match_the_selected_game_files(self):
         self.session.content.mkdir()
         (self.session.content / "content-manifest.json").write_text(

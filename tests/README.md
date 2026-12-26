@@ -3,8 +3,8 @@
 The suite uses standard-library `unittest`. Each group has a package under
 `tests/`, and [groups.json](groups.json) lists the modules in each package.
 The [Tests workflow](../.github/workflows/ci.yml) runs the suite on Linux
-with Python 3.11 and 3.13. Separate jobs run Chromium and the Windows
-launcher tests on pushes and pull requests. Local validation skips tests
+with Python 3.11 and 3.13. Separate jobs test Chromium, the Windows launcher and
+the macOS launcher on pushes and pull requests. Local validation skips tests
 that require a different platform or optional tools.
 
 Run these commands from the repository root, with the project's Python environment:
@@ -46,6 +46,25 @@ catalog. To run just the jewel upgrade tests, use the module's import path:
 ```sh
 python -m unittest tests.inventory.test_jewel_upgrade
 ```
+
+## Launcher compatibility
+
+Run the portable launcher checks from the repository root with the dump import
+dependencies installed.
+
+```sh
+python -m unittest tests.core.test_launcher tests.core.test_mac_launcher tests.content.test_versions tests.android.test_mac_bridge
+```
+
+The [Mac session tests](core/test_mac_launcher.py) use temporary profiles, simulated
+MuMu responses and local update fixtures. They exercise every registered client.
+The macOS CI job also loads the launcher without opening a window and checks native
+ZIP extraction and directory exchange on temporary bundles. It runs on pushes
+and pull requests without building or publishing a launcher. The separate
+[macOS release workflow](../.github/workflows/macos-launcher.yml) still checks the
+packaged application. Neither suite confirms a live game login.
+
+## Test environment
 
 Prepare loopback TLS certificates for the complete/integration suite as described
 in [development](../docs/development.md#run-tests). Tests use synthetic or temporary
