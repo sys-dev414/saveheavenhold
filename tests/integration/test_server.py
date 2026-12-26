@@ -189,6 +189,9 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.read(), 3), b"")
         counters = self.server.status()["counters"]
         self.assertEqual(counters["rejected_api:/auth/fetch-account"], 1)
+        errors = self.server.status()["session_errors"]
+        self.assertEqual(errors["rejected_api:/auth/fetch-account"], 1)
+        self.assertNotIn("synthetic-private-value", json.dumps(errors))
         self.assertNotIn("synthetic-private-value", json.dumps(counters))
         self.assertNotIn("PrivateField", json.dumps(counters))
         self.assertEqual(self.server.guests.account.profile(), before)
@@ -418,6 +421,25 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.server = LocalServer(self.temp.name, 0, 0, 0)
         await self.server.start()
         self.assertEqual(self.server.status()["counters"]["pongs_sent"], 1)
+
+    async def test_session_errors_reset_independently_of_saved_counters(self):
+        route = "rejected_api:/preset/set-presets"
+        self.server.bump(route)
+        self.server.bump("unsupported_operations")
+        self.server.bump("rejected_api:/PRIVATE")
+        self.server.bump("api:/auth/sign-in")
+        self.server.bump(route)
+        errors = self.server.status()["session_errors"]
+        self.assertEqual(list(errors), ["unsupported_operations", route])
+        self.assertEqual(errors[route], 2)
+        await self.server.close()
+        self.server = LocalServer(self.temp.name, 0, 0, 0)
+        await self.server.start()
+        self.assertEqual(self.server.status()["session_errors"], {})
+        self.server.bump(route)
+        status = self.server.status()
+        self.assertEqual(status["session_errors"], {route: 1})
+        self.assertEqual(status["counters"][route], 3)
 
     async def test_shutdown_closes_pending_status_connection(self):
         reader, writer = await asyncio.open_connection("127.0.0.1", self.server.ports["status"])

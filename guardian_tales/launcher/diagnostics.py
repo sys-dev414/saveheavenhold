@@ -158,7 +158,7 @@ def _worker(session, name):
 
 
 def _game_signals(counters):
-    # The backend persists counters across sessions. Never echo arbitrary counter keys.
+    # Never echo arbitrary counter keys, even from a local service.
     def recorded(key):
         value = counters.get(key)
         return type(value) is int and value > 0
@@ -174,7 +174,14 @@ def _game_signals(counters):
     if any(key.startswith("rejected_api:") and recorded(key) for key in counters):
         from guardian_tales.runtime.bootstrap_routes import BOOTSTRAP_ROUTES
 
-        rejected = sorted(route for route in BOOTSTRAP_ROUTES if recorded("rejected_api:" + route))
+        # Session errors are ordered by last occurrence, oldest first.
+        rejected = [
+            key.removeprefix("rejected_api:")
+            for key in reversed(counters)
+            if key.startswith("rejected_api:")
+            and key.removeprefix("rejected_api:") in BOOTSTRAP_ROUTES
+            and recorded(key)
+        ]
         shown = ", ".join(rejected[:4]) or "Unrecognized request"
         signals.append("Rejected: " + shown + (" (more)" if len(rejected) > 4 else ""))
     return "\n".join(signals) or "No recorded request errors"
@@ -192,10 +199,11 @@ def _health(port, version):
         if (
             status.get("service") != f"Guardian Tales {version} local"
             or status.get("client_version") != version
-            or not isinstance(status.get("counters"), dict)
         ):
             return "Unexpected status response"
-        return _game_signals(status["counters"])
+        # Older backends only expose lifetime totals. Never attribute those to this run.
+        errors = status.get("session_errors")
+        return _game_signals(errors) if isinstance(errors, dict) else "Session errors unavailable"
     except (HTTPException, *_UNREADABLE):
         return "Status unavailable"
     finally:
@@ -215,9 +223,9 @@ def report(session, region, package, updater, *, mac, issue):
         except _UNREADABLE:
             bridge = "Unknown"
     port = _HEALTH_PORTS.get(session.panel_port)
-    history = "Unavailable (no active backend)"
+    errors = "Unavailable (no active backend)"
     if backend == "Running":
-        history = _health(port, version) if port and version else "Status unavailable"
+        errors = _health(port, version) if port and version else "Status unavailable"
     save = (session.state / "server.sqlite3").is_file()
     return "\n".join(
         (
@@ -238,7 +246,7 @@ def report(session, region, package, updater, *, mac, issue):
             "Last launcher error (this profile): "
             + (issue.value if isinstance(issue, Issue) else "None recorded"),
             "",
-            "Game request history (may include earlier sessions)",
-            history,
+            "Game request errors (current backend session only)",
+            errors,
         )
     )

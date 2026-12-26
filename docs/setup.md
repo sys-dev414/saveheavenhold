@@ -160,10 +160,12 @@ for that check.
 
 For an in-game issue, copy while the launcher's backend is running. The report
 checks its local health endpoint for version mismatches, unsupported requests,
-interrupted or invalid messages and rejected requests. It lists up to four known
-rejected operation names. The counters can cover previous sessions, so these
-are clues and do not identify the last failure. Client-only crashes, rendering
-issues and freezes may leave no trace here.
+interrupted or invalid messages and rejected requests. It lists up to four
+distinct rejected operations, most recent first. Only errors since the current
+game backend started are included. Restarting the backend clears this list.
+Reopening the game while the backend is still running keeps the same session.
+If session data is unavailable, the launcher never substitutes historical totals.
+Client-only crashes, rendering issues and freezes may leave no trace here.
 
 The report excludes account identifiers, save contents, paths, device names,
 network addresses, keys, raw logs, exception text and request bodies. Copying

@@ -74,6 +74,10 @@ class DiagnosticsTests(unittest.TestCase):
                 "client_version": "3.59.0",
                 "account": "PRIVATE",
                 "counters": {
+                    "rejected_api:/auth/fetch-account": 4,
+                    "unsupported_client_version": 1,
+                },
+                "session_errors": {
                     "rejected_api:/preset/set-presets": 2,
                     "rejected_api:/PRIVATE": 1,
                     "api:/auth/sign-in": 12345,
@@ -103,11 +107,51 @@ class DiagnosticsTests(unittest.TestCase):
             "Rejected: /preset/set-presets",
             "Unsupported request",
             "Invalid or interrupted message",
-            "may include earlier sessions",
+            "current backend session only",
         ):
             self.assertIn(value, text)
-        for value in ("/auth/sign-in", "12345", "/item/change-options"):
+        for value in (
+            "/auth/sign-in",
+            "12345",
+            "/item/change-options",
+            "/auth/fetch-account",
+            "Version mismatch",
+        ):
             self.assertNotIn(value, text)
+
+    def test_empty_or_unavailable_session_never_uses_historical_errors(self):
+        self.install()
+        status = {
+            "service": "Guardian Tales 3.59.0 local",
+            "client_version": "3.59.0",
+            "counters": {"rejected_api:/auth/fetch-account": 7, "unsupported_operations": 1},
+        }
+        for extra, expected in (
+            ({}, "Session errors unavailable"),
+            ({"session_errors": ["PRIVATE"]}, "Session errors unavailable"),
+            ({"session_errors": {}}, "No recorded request errors"),
+        ):
+            with self.subTest(extra=extra):
+                self.response.read.return_value = json.dumps({**status, **extra}).encode()
+                text = self.report()
+                self.assertIn(expected, text)
+                self.assertNotIn("/auth/fetch-account", text)
+                self.assertNotIn("Unsupported request", text)
+
+    def test_latest_four_known_rejections_are_shown_first(self):
+        errors = {
+            "rejected_api:/auth/sign-in": 10,
+            "rejected_api:/auth/fetch-account": 1,
+            "rejected_api:/preset/set-presets": 1,
+            "rejected_api:/user/claim-daily-attendance": 1,
+            "rejected_api:/item/change-options": 1,
+            "rejected_api:/PRIVATE": 1,
+        }
+        self.assertEqual(
+            diagnostics._game_signals(errors),
+            "Rejected: /item/change-options, /user/claim-daily-attendance, "
+            "/preset/set-presets, /auth/fetch-account (more)",
+        )
 
     def test_port_conflict_is_classified_without_copying_exception_messages(self):
         issue = SessionIssue("PRIVATE", "Retry")

@@ -27,6 +27,11 @@ from .protocol import PacketError, decode_frame, encode_wire, frame_length, make
 from .service_control import register, restart_worker
 from .state_lock import StateLock
 
+# Only known error categories and registered routes belong in the session report.
+_SESSION_ERRORS = frozenset(
+    ("unsupported_client_version", "unsupported_operations", "invalid_or_interrupted_messages")
+) | frozenset("rejected_api:" + route for route in BOOTSTRAP_ROUTES)
+
 
 class LocalServer:
     def __init__(
@@ -46,6 +51,7 @@ class LocalServer:
         self.active = set()
         self.http_connections = set()
         self.tasks = set()
+        self._session_errors = {}
         self.state_lock = StateLock(self.data_dir).acquire()
         try:
             self.db = sqlite3.connect(self.data_dir / "server.sqlite3")
@@ -69,6 +75,9 @@ class LocalServer:
             (name,),
         )
         self.db.commit()
+        if name in _SESSION_ERRORS:
+            # Keep the latest occurrence last, including repeated rejections.
+            self._session_errors[name] = self._session_errors.pop(name, 0) + 1
 
     def status(self):
         imported = is_imported(self.db)
@@ -95,6 +104,7 @@ class LocalServer:
             ports=self.ports,
             active_connections=len(self.active),
             counters=dict(self.db.execute("SELECT name,value FROM counters")),
+            session_errors=self._session_errors.copy(),
             supported=[
                 "TLS",
                 "application_handshake",
