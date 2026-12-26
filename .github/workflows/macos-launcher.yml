@@ -1,20 +1,24 @@
 name: macOS launcher
-run-name: ${{ inputs.publish && 'Publish macOS launcher' || 'Build macOS launcher' }} ${{ inputs.version }}
+run-name: Publish macOS launcher ${{ inputs.version }}
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Launcher version (e.g. 1.3 or 1.3.1). Enter the same version for both runs."
+        description: "Version to publish from main (e.g. 1.4 or 1.4.3)"
         required: true
         type: string
       notes:
         description: "What's new (optional when publishing, separate changes with |)"
         required: false
         type: string
-      publish:
-        description: "Publish the ZIP already tested on main (skip the macOS build)"
-        type: boolean
+      rebuild:
+        description: "Publish a new build of the same public version"
         default: false
+        type: boolean
+
+concurrency:
+  group: macos-launcher-release
+  cancel-in-progress: false
 
 env:
   RELEASE_VERSION: ${{ inputs.version }}
@@ -24,10 +28,54 @@ permissions:
   contents: read
 
 jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - &check-version
+        name: Check macOS version and update order
+        uses: actions/github-script@v7
+        env:
+          REBUILD: ${{ inputs.rebuild }}
+        with:
+          script: |
+            const version = process.env.RELEASE_VERSION;
+            const valid = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?:\.(0|[1-9][0-9]{0,5}))?$/;
+            if (!valid.test(version) || version.trim() !== version) {
+              throw Error("Use MAJOR.MINOR or MAJOR.MINOR.PATCH, for example 1.4 or 1.4.3.");
+            }
+            const normalize = value => value.split(".").length === 2 ? value + ".0" : value;
+            const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+            for (const release of releases) {
+              const tag = /^launcher-mac-([1-9][0-9]*)$/.exec(release.tag_name);
+              if (!tag) continue;
+              // The updater selects the highest build number. Never publish a stale retry.
+              if (Number(tag[1]) > Number(process.env.GITHUB_RUN_NUMBER)) {
+                throw Error("A newer macOS build exists. Start a new workflow run.");
+              }
+              if (tag[1] === process.env.GITHUB_RUN_NUMBER) {
+                // A retried publish job checks the existing release against the tested ZIP below.
+                if (process.env.GITHUB_JOB === "publish") continue;
+                throw Error("This build already exists. Start a new workflow run to rebuild it.");
+              }
+              if (release.draft || release.prerelease) continue;
+              const match = /^macOS launcher ([0-9]+\.[0-9]+(?:\.[0-9]+)?) \(build [0-9]+\)$/.exec(release.name || "");
+              if (!match) continue;
+              const previous = match[1];
+              const comparison = normalize(previous).localeCompare(normalize(version), "en", {numeric: true});
+              const rebuilding = process.env.REBUILD === "true" && previous === version;
+              if (comparison > 0 || (comparison === 0 && !rebuilding)) {
+                throw Error("Choose a newer version or enable a rebuild of " + previous);
+              }
+            }
+
   build:
-    if: github.ref == 'refs/heads/main' && !inputs.publish
+    needs: validate
     runs-on: macos-15
     timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,12 +84,6 @@ jobs:
       - name: Build Apple Silicon application
         id: package
         run: |
-          part='(0|[1-9][0-9]{0,5})'
-          pattern="^${part}[.]${part}([.]${part})?$"
-          if ! [[ "$RELEASE_VERSION" =~ $pattern ]]; then
-            echo "::error::Use MAJOR.MINOR or MAJOR.MINOR.PATCH, for example 1.3 or 1.3.1."
-            exit 1
-          fi
           plist=experiments/macos-launcher/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $RELEASE_VERSION" "$plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$plist"
@@ -49,6 +91,7 @@ jobs:
           bash experiments/macos-launcher/build.sh "$RUNNER_TEMP/mac-launcher"
           test -s "$RUNNER_TEMP/mac-launcher/$archive"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(shasum -a 256 "$RUNNER_TEMP/mac-launcher/$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Test relocated application and portable dependencies
         env:
           ARCHIVE: ${{ steps.package.outputs.archive }}
@@ -82,58 +125,24 @@ jobs:
           overwrite: true
 
   publish:
-    if: github.ref == 'refs/heads/main' && inputs.publish
+    needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: publish-macos-${{ github.sha }}
+    timeout-minutes: 10
     permissions:
-      actions: read
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Find the tested main build for this commit and version
-        id: source
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            // The updater follows the highest build number, even across versions.
-            const normalize = v => v.split(".").length === 2 ? v + ".0" : v;
-            const requested = normalize(process.env.RELEASE_VERSION);
-            const releases = await github.paginate(github.rest.repos.listReleases, {owner, repo, per_page: 100});
-            for (const release of releases) {
-              if (release.draft || release.prerelease || !/^launcher-mac-[0-9]+$/.test(release.tag_name)) continue;
-              const match = /^macOS launcher ([0-9]+\.[0-9]+(?:\.[0-9]+)?) \(build [0-9]+\)$/.exec(release.name);
-              if (match && normalize(match[1]).localeCompare(requested, "en", {numeric: true}) > 0) {
-                return core.setFailed("Choose macOS launcher " + match[1] + " or a newer version.");
-              }
-            }
-            const runs = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
-              owner, repo, workflow_id: "macos-launcher.yml", branch: "main",
-              event: "workflow_dispatch", head_sha: context.sha, status: "success", per_page: 100
-            });
-            for await (const { data } of runs) {
-              for (const run of data) {
-                const { data: { artifacts } } = await github.rest.actions.listWorkflowRunArtifacts({
-                  owner, repo, run_id: run.id, name: process.env.ARTIFACT_NAME
-                });
-                if (artifacts.some(artifact => artifact.name === process.env.ARTIFACT_NAME && !artifact.expired)) {
-                  core.setOutput("id", run.id);
-                  core.setOutput("build", run.run_number);
-                  return;
-                }
-              }
-            }
-            core.setFailed("No tested ZIP found for this version and commit. Run on main with the same version and Publish unchecked first.");
+      # Re-run failed jobs can skip validation and reuse an older successful build.
+      - *check-version
       - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.source.outputs.id }}
           name: ${{ env.ARTIFACT_NAME }}
           path: package
       - name: Verify the package and publish the original ZIP
         env:
-          BUILD: ${{ steps.source.outputs.build }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
           RELEASE_NOTES: ${{ inputs.notes }}
         run: |
           shopt -s nullglob
@@ -143,6 +152,11 @@ jobs:
             exit 1
           fi
           archive=${files[0]}
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          if [[ "$digest" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::Downloaded ZIP differs from the tested macOS package."
+            exit 1
+          fi
           python3 - "$archive" "$BUILD" "$RELEASE_VERSION" <<'PY'
           import plistlib
           import re
@@ -166,8 +180,7 @@ jobs:
           tag="launcher-mac-$BUILD"
           title="macOS launcher $RELEASE_VERSION (build $BUILD)"
           if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag"); then
-            digest="sha256:$(sha256sum "$archive" | cut -d' ' -f1)"
-            if jq -e --arg title "$title" --arg name "${archive##*/}" --arg digest "$digest" \
+            if jq -e --arg title "$title" --arg name "${archive##*/}" --arg digest "sha256:$digest" \
               '.name == $title and (.draft or .prerelease | not) and any(.assets[]; .name == $name and .digest == $digest)' \
               <<< "$existing" >/dev/null; then
               echo "$tag already contains the verified ZIP."

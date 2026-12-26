@@ -130,9 +130,9 @@ Use a fork as your remote if you do not have write access to the repository.
 A push updates the source. Dashboard and backend fixes reach installed launchers when a maintainer packages that revision for the target platform. Check [recent changes](status.md#december-2026-update) against the release tag before describing a fix as available through **Check for updates**.
 
 - [Windows workflow](windows-launcher-preview.md#building-and-publishing) publishes on a manual run. Use the same-version checkbox only when replacing a build without increasing the public version.
-- [macOS workflow](../experiments/macos-launcher/README.md#build-and-verification) builds and tests first. Publish the tested artifact in a second run with the same version and commit.
+- [macOS workflow](../experiments/macos-launcher/README.md#build-and-verification) validates the version, builds, tests and publishes in one manual run. As on Windows, leave the checkbox unchecked for a new version. Check it only to rebuild the same public version.
 
-When publishing, enter player-facing changes in **What's new**. Separate entries with `|`. On macOS, supply the text on the publish run. Both workflows put the notes above `## Installation` in the GitHub release. The launcher reads that section at update time, so corrections to the text do not require a new ZIP. Leave the release title, tag and asset name intact.
+When publishing, enter player-facing changes in **What's new**. Separate entries with `|`. Both workflows put the notes above `## Installation` in the GitHub release. The launcher reads that section at update time, so corrections to the text do not require a new ZIP. Leave the release title, tag and asset name intact.
 
 For a documentation-only change, run `python scripts/check_repository.py` and inspect `git diff --cached --check` and `git diff --cached`. Check section links after renaming headings.
 

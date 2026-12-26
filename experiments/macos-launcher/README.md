@@ -37,13 +37,15 @@ The app keeps the existing `~/Library/Application Support/SaveHeavenhold Mac Pre
 
 ## Build and verification
 
-Build when you are ready to package the changes on `main`:
+A single manual run builds, tests and publishes the Apple Silicon launcher. **Leaving the checkbox unchecked publishes a new version** if all checks pass.
 
-1. Open [Actions → macOS launcher](https://github.com/yagoaresarmesto/saveheavenhold/actions/workflows/macos-launcher.yml) and select **Run workflow** on **main**. Enter the launcher version, for example `1.3` or `1.3.1`, without a leading `v`. Leave **Publish the ZIP already tested on main** unchecked. The workflow sets the version before signing the app. After the tests pass, the run's **Artifacts** include `macos-launcher-arm64-<version>`.
-2. Run the workflow again on **main**, enter the **same version** and check **Publish the ZIP already tested on main**. Publication uses the original tested ZIP for that exact commit and version. The release tag keeps the build run's number (`launcher-mac-<build number>`).
+1. Open [Actions → macOS launcher](https://github.com/yagoaresarmesto/saveheavenhold/actions/workflows/macos-launcher.yml), select **Run workflow** and choose **main**.
+2. Enter the launcher version, for example `1.4.3`, without a leading `v`. Optionally add player-facing changes in **What's new**, separated by `|`.
+3. Leave **Publish a new build of the same public version** unchecked for a higher version. Check it only to issue another build of the exact current version. Older versions are rejected.
+4. Select **Run workflow** once. Check the **validate**, **build** and **publish** jobs in that run.
 
-On the second run, when publishing, use the optional **What's new** field for player-facing changes. Separate entries with `|`, for example `New profile portraits | Fixed equipment previews`. The launcher reads the GitHub release text above `## Installation`. You can edit that text after publication. If it is empty, the preview indicates that no notes were supplied.
+The workflow checks the version before starting the Mac runner and again before publication. It sets the app version and build number before signing. Publication verifies the ZIP from the same run against its SHA-256 digest and bundled metadata. The release tag remains `launcher-mac-<build number>`. If only publication fails, use **Re-run failed jobs** while the artifact is available and no newer build has been published.
 
-A new build may keep the current public version or use a higher one. If another commit lands on `main` before publication, or the artifact expires, repeat step 1 for the current commit. Ordinary pushes and pull requests continue to run the project's **Tests** workflow.
+The launcher reads the release notes above `## Installation`. You can edit those notes after publication. Ordinary pushes and pull requests run the project's **Tests** workflow without publishing a launcher.
 
 On Apple Silicon, the build runner uses uv, Apple's command line tools and Homebrew. From the repository root, run `bash experiments/macos-launcher/build.sh <new-output-directory>`. The build compiles a standalone OpenSSL 3 CLI from the Homebrew formula's verified source for the launcher's minimum macOS version. The packaged app includes the interpreter, OpenSSL and web panel readers. The workflow extracts the ZIP to a different directory and exercises the packaged UI, native artwork decoder, local server startup and shutdown. Tests with simulated ADB responses are distinct from a physical MuMu lobby test. [Mac bridge scope](../../docs/macos-bridge.md)
