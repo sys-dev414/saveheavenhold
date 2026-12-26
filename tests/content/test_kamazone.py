@@ -119,7 +119,11 @@ class KamazoneTests(unittest.TestCase):
             req = Request(
                 origin + "/api/kamazone",
                 data=json.dumps(body).encode() if body is not None else None,
-                headers={"Content-Type": "application/json", "Origin": origin},
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Panel-Instance": panel.instance,
+                    "Origin": origin,
+                },
             )
             with urlopen(req, timeout=5) as response:
                 return json.load(response)

@@ -50,7 +50,7 @@ for slug in TITLES:
     FILES[stylesheet(slug)] = (STATIC / slug / "panel.css", CSS)
 
 
-def render_page(slug):
+def render_page(slug, *, instance):
     directory = STATIC / slug
     dialog = ""
     if slug in ("equipment", "relics", "merch"):
@@ -72,6 +72,7 @@ def render_page(slug):
         )
     return render_layout(
         directory / "view.html",
+        instance=instance,
         tabs=(
             ("/" + key, "Mastery & Collections" if key == "mastery" else key.capitalize())
             for key in TITLES

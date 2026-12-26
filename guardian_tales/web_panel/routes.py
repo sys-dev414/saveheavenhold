@@ -322,16 +322,16 @@ def media_resource(path):
     return None
 
 
-def render_page(mode, *, show_brand):
+def render_page(mode, *, instance, show_brand):
     return render_layout(
         mode.directory / "view.html",
+        instance=instance,
         tabs=((entry.path, entry.label) for entry in MODES),
         active_path=mode.path,
         title=escape(mode.title),
         base_css="/panel.css",
         stylesheet="/" + mode.slug + ".css",
         preview_controls="",
-        body_attributes="",
         brand_icon='<img class="brand-icon" src="/brand.png" alt="">' if show_brand else "",
         slug=mode.slug,
     )

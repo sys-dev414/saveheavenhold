@@ -453,7 +453,11 @@ class PunchkingTests(unittest.TestCase):
                     method,
                     "/api/dka",
                     json.dumps(body) if body else None,
-                    {"Origin": source, "Content-Type": "application/json"},
+                    {
+                        "Origin": source,
+                        "Content-Type": "application/json",
+                        "X-Panel-Instance": panel.instance,
+                    },
                 )
                 response = connection.getresponse()
                 return response.status, json.loads(response.read())

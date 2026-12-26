@@ -93,6 +93,35 @@ class DashboardBrowserTests(unittest.TestCase):
     def tearDown(self):
         self.assertEqual(self.errors, [])
 
+    def test_old_tab_keeps_its_draft_but_cannot_apply_after_dashboard_restart(self):
+        catalog = synthetic_catalog()
+        (self.root / guild_raid.CATALOG).write_text(json.dumps(catalog))
+        (self.root / "static_data_get.bin").write_bytes(synthetic_static(catalog))
+        panel = WebPanel(self.refs, 0)
+        page = self.open_dashboard(panel)
+        season = page.locator("#season")
+        self.expect(season).to_have_value("2")
+        season.select_option("1")
+        # Simulate the same address serving another session while the page is open.
+        panel.instance = "replacement"
+        page.locator("#service-controls summary").click()
+        warning = page.locator("#session-warning")
+        self.expect(warning).to_be_visible()
+        page.locator("#service-controls summary").click()
+        with page.expect_response(lambda r: r.request.method == "POST") as rejected:
+            page.locator("#apply").click()
+        self.assertEqual(rejected.value.status, 409)
+        self.expect(page.locator("#feedback")).to_contain_text("session changed")
+        self.expect(season).to_have_value("1")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.reload()
+        self.expect(warning).to_be_hidden()
+        self.expect(season).to_have_value("2")
+        season.select_option("1")
+        page.locator("#apply").click()
+        self.expect(page.locator("#feedback")).to_contain_text("Rotation applied")
+        self.assertEqual(self.errors, [])
+
     def test_select_raid_rotation_and_reload(self):
         catalog = synthetic_catalog()
         (self.root / guild_raid.CATALOG).write_text(json.dumps(catalog))

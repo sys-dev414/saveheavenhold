@@ -29,6 +29,10 @@ body {
   background: radial-gradient(ellipse at 83% 0, #263953, transparent 47rem), #0d1525;
 }
 [hidden] { display: none !important; }
+#session-warning {
+  padding: 8px 14px; text-align: center; font-size: 14px;
+  color: var(--gold); background: #352a20; border-bottom: 1px solid var(--gold);
+}
 :where(button, select):disabled { cursor: default; }
 :where(main, dialog) :focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
 

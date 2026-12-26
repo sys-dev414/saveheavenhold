@@ -11,6 +11,8 @@ The dashboard has two sections, **Inventory** and **Game modes**. Both use the w
 
 **Game modes** and **Inventory** remember their last tab within the current browser tab. Use the arrows or swipe to scroll the navigation on narrow screens. The indicator next to **Services** reports the game backend state. Inventory editing still depends on the save access notice in each editor.
 
+After switching between Global and KR or restarting the dashboard, reload any open tabs before saving. An older tab shows a warning and cannot apply edits or control the new session. Check the active region first. Reloading discards unsaved edits. Stopping just the game backend to edit Inventory keeps the dashboard session open.
+
 Use **Compact** beside **Services** to fit more items on screen. Select it again to return to the normal layout. Hover over an inventory item or focus it with the keyboard to read its details. Edited equipment options, relic slots and mastery levels are highlighted until you apply or undo the changes.
 
 The browser remembers the layout and list filters separately for each dashboard address. Inventory links with a selection or filters take precedence. Clear a search with **×**. In Colosseum, hero, card and relic filters are independent. Weapon searches start fresh for each hero.

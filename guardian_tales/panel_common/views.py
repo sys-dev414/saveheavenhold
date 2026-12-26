@@ -13,13 +13,24 @@ JS = "text/javascript; charset=utf-8"
 DASHBOARD = Path(__file__).parent / "static"
 
 
-def render_layout(view, *, tabs, active_path, inventory=False, body_suffix="", **fields):
+def render_layout(
+    view,
+    *,
+    tabs,
+    active_path,
+    instance,
+    body_attributes="",
+    inventory=False,
+    body_suffix="",
+    **fields,
+):
     links = []
     for path, label in tabs:
         current = ' aria-current="page"' if path == active_path else ""
         links.append(f'<a href="{escape(path)}"{current}>{escape(label)}</a>')
     template = Template((DASHBOARD / "layout.html").read_text(encoding="utf-8"))
     return template.substitute(
+        body_attributes=f'{body_attributes} data-panel-instance="{escape(instance)}"',
         navigation="\n      ".join(links),
         mode_section="" if inventory else ' aria-current="true"',
         inventory_section=' aria-current="true"' if inventory else "",

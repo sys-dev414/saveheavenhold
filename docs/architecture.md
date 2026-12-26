@@ -704,6 +704,15 @@ debugging an edit, check which state it changes.
 
 ### Game modes
 
+Each dashboard instance binds its HTML pages to a random ID. The browser
+pins this value for the lifetime of the document. Local API clients must supply
+the matching `X-Panel-Instance` header on every dashboard POST, in addition to
+the same-origin and JSON checks. Capture the ID from the JSON response header
+when loading the draft or from the same session's `GET /api/backend` (`instance`).
+A missing, repeated or stale ID returns HTTP 409. Discard the old draft and
+reload the active session before editing again. Never retry an old edit with a
+fresh ID. Save locks, revision checks and service worker IDs still apply.
+
 The backend serves the mode registry in `guardian_tales/web_panel/routes.py`.
 Each mode owns its Python adapter, HTML view,
 stylesheet and browser module in one directory. Modes with CLI selectors

@@ -653,7 +653,12 @@ class InventoryPanelTests(unittest.TestCase):
         request = Request(
             self.origin + path,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Origin": self.origin, "Content-Type": "application/json", **headers},
+            headers={
+                "Origin": self.origin,
+                "Content-Type": "application/json",
+                "X-Panel-Instance": self.server.instance,
+                **headers,
+            },
         )
         with urlopen(request, timeout=5) as response:
             return json.load(response) if path.startswith("/api/") else response.read()

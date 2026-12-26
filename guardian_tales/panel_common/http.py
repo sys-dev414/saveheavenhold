@@ -95,6 +95,8 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", cache)
+        if mime.startswith("application/json"):
+            self.send_header("X-Panel-Instance", self.server.instance)
         if etag:
             self.send_header("ETag", etag)
         if compressed:
@@ -132,7 +134,7 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
     def serve_registered(self, path, pages, files, render):
         """Serve only explicitly registered pages and assets, preserving page precedence."""
         if path in pages:
-            self.reply(200, HTML, render(pages[path]))
+            self.reply(200, HTML, render(pages[path], instance=self.server.instance))
         elif path in files:
             file, mime = files[path]
             self.reply(200, mime, file.read_bytes())
@@ -147,6 +149,12 @@ class LocalPanelHandler(BaseHTTPRequestHandler):
             return False
         if self.headers.get_content_type() != "application/json":
             self.json(415, {"error": type_error})
+            return False
+        # A different save can reuse both the loopback address and the same revision.
+        if self.headers.get_all("X-Panel-Instance", []) != [self.server.instance]:
+            self.json(
+                409, {"error": "The dashboard session changed. Reload this page before saving."}
+            )
             return False
         return True
 

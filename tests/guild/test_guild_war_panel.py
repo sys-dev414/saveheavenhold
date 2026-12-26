@@ -30,13 +30,18 @@ class GuildWarPanelTests(unittest.TestCase):
         server = WebPanel(self.refs, 0)
         server.start()
         self.addCleanup(server.stop)
+        self.instance = server.instance
         self.origin = f"http://127.0.0.1:{server.server_port}"
 
     def api(self, **fields):
         request = Request(
             self.origin + "/api/guild-war",
             data=json.dumps(fields).encode() if fields else None,
-            headers={"Origin": self.origin, "Content-Type": "application/json"},
+            headers={
+                "Origin": self.origin,
+                "Content-Type": "application/json",
+                "X-Panel-Instance": self.instance,
+            },
         )
         with urlopen(request, timeout=5) as response:
             return json.load(response)

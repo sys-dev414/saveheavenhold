@@ -100,7 +100,11 @@ class RaidPanelTests(unittest.TestCase):
 
     def call(self, path="/api/raid", body=None, **headers):
         method = "GET" if body is None else "POST"
-        request_headers = {"Origin": self.origin, "Content-Type": "application/json"}
+        request_headers = {
+            "Origin": self.origin,
+            "Content-Type": "application/json",
+            "X-Panel-Instance": self.server.instance,
+        }
         request_headers.update(headers)
         request = Request(
             self.origin + path,
@@ -258,6 +262,22 @@ class RaidPanelTests(unittest.TestCase):
                 error.exception.close()
                 self.assertEqual(path.read_bytes(), original)
 
+    def test_previous_dashboard_cannot_edit_or_control_current_services(self):
+        for path in (
+            "/api/raid",
+            "/api/game/equipment/delete",
+            "/api/preview/close",
+            "/api/close",
+            "/api/services/stop",
+            "/api/services/restart",
+            "/api/backend/restart",
+        ):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as rejected:
+                self.call(path, {}, **{"X-Panel-Instance": "previous"})
+            with rejected.exception as response:
+                self.assertEqual(response.code, 409)
+                self.assertIn("session changed", json.load(response)["error"])
+
     def test_restart_requires_matching_instance_and_local_origin(self):
         status = json.loads(self.call("/api/backend"))
         restart = "/api/backend/restart"
@@ -282,7 +302,11 @@ class RaidPanelTests(unittest.TestCase):
         request = Request(
             self.origin + restart,
             data=json.dumps(body).encode(),
-            headers={"Origin": self.origin, "Content-Type": "application/json"},
+            headers={
+                "Origin": self.origin,
+                "Content-Type": "application/json",
+                "X-Panel-Instance": self.server.instance,
+            },
         )
         with urlopen(request, timeout=5) as response:
             self.assertEqual(response.status, 202)

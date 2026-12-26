@@ -29,10 +29,16 @@ class DashboardAssetTests(unittest.TestCase):
         # The handlers share one origin, so a duplicate URL would shadow a file.
         self.assertFalse(modes.FILES.keys() & inventory.FILES.keys())
         files = {**modes.FILES, **inventory.FILES}
-        pages = [modes.render_page(mode, show_brand=True) for mode in modes.MODES]
-        pages.extend(inventory.render_page(slug) for slug in inventory.TITLES)
+        pages = [
+            modes.render_page(mode, instance="test-session", show_brand=True)
+            for mode in modes.MODES
+        ]
+        pages.extend(
+            inventory.render_page(slug, instance="test-session") for slug in inventory.TITLES
+        )
         graph = {}
         for page in pages:
+            self.assertEqual(page.count(b'data-panel-instance="test-session"'), 1)
             html = PageAssets()
             html.feed(page.decode())
             self.assertIn("/backend.js", html.assets)

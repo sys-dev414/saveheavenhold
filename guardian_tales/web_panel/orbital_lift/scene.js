@@ -1,3 +1,5 @@
+import { readState } from "/dashboard-api.js";
+
 // The client stacks room origins 55 sprite pixels apart; the frames overlap at the seams.
 export const floorPitch = 55;
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -5,7 +7,7 @@ const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 export async function mapData(url) {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(url);
+      const response = await readState(url);
       if (!response.ok) throw new Error("Lift catalog unavailable.");
       return await response.json();
     } catch (error) {

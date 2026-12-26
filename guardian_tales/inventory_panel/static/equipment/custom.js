@@ -1,4 +1,4 @@
-import { postJson } from "/dashboard-api.js";
+import { postJson, readState } from "/dashboard-api.js";
 import { $, el, readOnlyMessage } from "/inventory-dom.js";
 
 const endpoint = "/api/game/equipment/custom";
@@ -141,7 +141,7 @@ export function customWeapons(types, tile, drawArt, created, reload) {
     },
     async open(listing, selected, allowed) {
       if (!catalog) {
-        const response = await fetch(endpoint);
+        const response = await readState(endpoint);
         if (!response.ok) throw new Error("Cannot load weapon appearances.");
         catalog = await response.json();
       }

@@ -560,7 +560,11 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             req = Request(
                 origin + path,
                 data=None if body is None else json.dumps(body).encode(),
-                headers={"Origin": origin, "Content-Type": "application/json"},
+                headers={
+                    "Origin": origin,
+                    "Content-Type": "application/json",
+                    "X-Panel-Instance": panels[0].instance,
+                },
             )
             with urlopen(req, timeout=3) as response:
                 return json.load(response)

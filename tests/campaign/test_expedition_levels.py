@@ -110,7 +110,11 @@ class ExpeditionLevelTests(unittest.TestCase):
             req = Request(
                 origin + "/api/expedition",
                 data=None if body is None else json.dumps(body).encode(),
-                headers={"Content-Type": "application/json", "Origin": origin},
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Panel-Instance": panel.instance,
+                    "Origin": origin,
+                },
             )
             with urlopen(req, timeout=5) as reply:
                 return json.load(reply)

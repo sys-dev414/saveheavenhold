@@ -53,9 +53,11 @@ class WebPanel(LocalPanelServer):
 
 
 class PanelHandler(InventoryHandler):
-    def render_mode_page(self, mode):
+    def render_mode_page(self, mode, *, instance):
         brand = self.server.brand_image
-        return render_page(mode, show_brand=brand is not None and brand.is_file())
+        return render_page(
+            mode, instance=instance, show_brand=brand is not None and brand.is_file()
+        )
 
     def do_GET(self):
         if service_request(self):

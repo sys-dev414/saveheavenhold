@@ -29,13 +29,18 @@ class TetisPanelTests(unittest.TestCase):
         panel = WebPanel(ReferenceData(directory), 0, database=self.db)
         panel.start()
         self.addCleanup(panel.stop)
+        self.instance = panel.instance
         self.origin = f"http://127.0.0.1:{panel.server_port}"
 
     def api(self, **body):
         request = Request(
             self.origin + "/api/tetis",
             data=json.dumps(body).encode() if body else None,
-            headers={"Origin": self.origin, "Content-Type": "application/json"},
+            headers={
+                "Origin": self.origin,
+                "Content-Type": "application/json",
+                "X-Panel-Instance": self.instance,
+            },
         )
         with urlopen(request, timeout=5) as response:
             return json.load(response)

@@ -25,7 +25,7 @@ def service_request(handler):
     try:
         # Consume the bounded body before closing, even when rejecting its origin or type.
         raw = handler.read_body(512, "Invalid service request size.") if post else None
-        if not handler.allowed_host() or (post and not handler.allowed_origin()):
+        if get and not handler.allowed_host():
             handler.json(403, {"error": "Use the dashboard's local address."})
         elif get:
             rows = []
@@ -56,9 +56,7 @@ def service_request(handler):
                         row["certificateExpiry"] = service_certificate_expiry(marker)
                     rows.append(row)
             handler.json(200, {"services": rows})
-        elif handler.headers.get_content_type() != "application/json":
-            handler.json(415, {"error": "Expected a JSON service request."})
-        else:
+        elif handler.accept_local_json("Expected a JSON service request."):
             body = json.loads(raw)
             if (
                 not isinstance(body, dict)

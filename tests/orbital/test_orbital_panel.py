@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
+from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -14,6 +15,7 @@ from urllib.request import Request, urlopen
 from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.content.native_rows import binary_rows, pack_rows
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.content.versions import client_identity
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, record_bytes, records
 from guardian_tales.modes.orbital.orbital_levels import SELECTION
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
@@ -40,6 +42,7 @@ class OrbitalPanelTests(unittest.TestCase):
         panel = WebPanel(ReferenceData(self.root), 0, database=self.root / "server.sqlite3")
         panel.start()
         self.addCleanup(panel.stop)
+        self.instance = panel.instance
         self.origin = f"http://127.0.0.1:{panel.server_port}"
 
     def profile(self):
@@ -53,7 +56,11 @@ class OrbitalPanelTests(unittest.TestCase):
         request = Request(
             self.origin + "/api/orbital-lift" + suffix,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Origin": self.origin, "Content-Type": "application/json"},
+            headers={
+                "Origin": self.origin,
+                "Content-Type": "application/json",
+                "X-Panel-Instance": self.instance,
+            },
         )
         with urlopen(request, timeout=5) as response:
             return json.load(response)
@@ -637,6 +644,49 @@ class OrbitalPanelTests(unittest.TestCase):
         self.assertEqual(self.api(suffix="/boards")["modifiedFloors"], [])
         self.assertEqual(served(), floors)
         self.assertEqual(path.read_bytes(), source)
+        self.assertEqual(self.profile(), self.original)
+
+    def test_matching_progress_in_a_different_region_needs_its_own_dashboard(self):
+        old = self.api()
+        kr = self.root / "kr"
+        refs = kr / "reference"
+        refs.mkdir(parents=True)
+        client = client_identity("3.59.0")
+        (kr / "content-manifest.json").write_text(json.dumps({"client": client}))
+        (refs / "orbital_entry_catalog.json").write_text(
+            json.dumps({"client": client, "floors": old["floors"]})
+        )
+        db = kr / "server.sqlite3"
+        with closing(sqlite3.connect(db)) as copy:
+            self.db.backup(copy)
+        panel = WebPanel(ReferenceData(refs), 0, database=db)
+        panel.start()
+        self.addCleanup(panel.stop)
+        self.origin = f"http://127.0.0.1:{panel.server_port}"
+        self.assertEqual(self.api()["version"], old["version"])
+        body = dict(version=old["version"], nextFloor=1500)
+        data = json.dumps(body).encode()
+        with urlopen(self.origin + "/api/backend", timeout=5) as response:
+            current = json.load(response)["instance"]
+        for tokens in ((), (self.instance,), (current, current), (current, self.instance)):
+            with (
+                self.subTest(tokens=tokens),
+                closing(HTTPConnection("127.0.0.1", panel.server_port, timeout=5)) as conn,
+            ):
+                conn.putrequest("POST", "/api/orbital-lift")
+                conn.putheader("Origin", self.origin)
+                conn.putheader("Content-Type", "application/json")
+                conn.putheader("Content-Length", str(len(data)))
+                for token in tokens:
+                    conn.putheader("X-Panel-Instance", token)
+                conn.endheaders(data)
+                with conn.getresponse() as response:
+                    self.assertEqual(response.status, 409)
+                    self.assertIn("session changed", json.load(response)["error"])
+        self.assertEqual(self.api()["nextFloor"], old["nextFloor"])
+        self.instance = current
+        self.api(body)
+        self.assertEqual(self.api()["nextFloor"], 1500)
         self.assertEqual(self.profile(), self.original)
 
     def test_choose_next_floor_preserves_save_and_survives_reopening(self):
