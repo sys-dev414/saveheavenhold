@@ -204,9 +204,9 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         from guardian_tales.launcher.diagnostics import _health
 
         route = "/preset/set-presets"
-        for body, expected in (
-            (b"PRIVATE invalid JSON", "Invalid or unsupported request body"),
-            (b'{"Name":"PRIVATE"}', "Sign-in required"),
+        for body, expected, repeated in (
+            (b"PRIVATE invalid JSON", "Invalid or unsupported request body", False),
+            (b'{"Name":"PRIVATE"}', "Sign-in required", True),
         ):
             reader, writer = await self.connect()
             seed = struct.unpack("<I", await reader.readexactly(4))[0]
@@ -217,7 +217,8 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             backend, signals = await asyncio.to_thread(
                 _health, self.server.ports["status"], self.server.client_version
             )
-            self.assertEqual(backend, "Running")
+            self.assertRegex(backend, r"^Running \(uptime \d{2}:[0-5]\d:[0-5]\d\)$")
+            self.assertEqual(signals.endswith(" (x2)"), repeated)
             self.assertEqual(signals.count("Rejected:"), 1)
             self.assertIn(f"Rejected: {route} - {expected} [ref ", signals)
             self.assertNotIn("PRIVATE", signals)
