@@ -277,7 +277,7 @@ class AssetTests(unittest.TestCase):
                 assets._journal(journal, path="/locked", found=True)
                 write.assert_called_once()
             self.assertEqual(journal.read_bytes(), before)
-            unrelated = b"unrelated" * 100
+            unrelated = b'{"path": "/somewhere", "size": 20}\n' * 100
             journal.write_bytes(unrelated)
             assets._journal(journal, path="/ignored", found=False)
             self.assertEqual(journal.read_bytes(), unrelated)

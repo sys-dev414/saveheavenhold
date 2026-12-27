@@ -83,6 +83,24 @@ JOURNAL_LIMIT = 4 * 1024 * 1024
 _journal_lock = threading.Lock()
 
 
+def _journal_header(source):
+    # A CLI caller can choose an arbitrary path. Recognize the CDN schema
+    # before compacting an existing file, including older Windows CRLF logs.
+    try:
+        row = json.loads(source.readline(128 * 1024))
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(row, dict) or not isinstance(row.get("path"), str):
+        return False
+    if row.keys() == {"path", "found"}:
+        return type(row["found"]) is bool
+    return (
+        row.keys() == {"phase", "method", "path", "status"}
+        and row["phase"] == "response"
+        and type(row["status"]) is int
+    )
+
+
 def _journal(path, /, **record):
     """Keep recent complete JSON lines. Optional logging must never block a response on I/O failure."""
     data = (json.dumps(record) + "\n").encode()
@@ -106,7 +124,7 @@ def _journal(path, /, **record):
             # Close the reader before atomic replacement on Windows. Do not
             # overwrite unrelated files supplied as a journal by mistake.
             with path.open("rb") as source:
-                if not source.read(32).startswith((b'{"phase": "response"', b'{"path": ')):
+                if not _journal_header(source):
                     return
                 keep = min(JOURNAL_LIMIT // 2, JOURNAL_LIMIT - len(data))
                 source.seek(max(0, size - keep))
