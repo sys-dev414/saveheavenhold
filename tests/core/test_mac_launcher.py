@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source-level Mac launcher checks. Never contact MuMu or the release server."""
 
+import hashlib
 import importlib.util
 import io
 import json
@@ -260,9 +261,58 @@ class MacUpdateTests(unittest.TestCase):
         info = plistlib.loads((MAC / "Info.plist").read_bytes())
         info.update(CFBundleShortVersionString=version, GTReleaseBuild=build)
         path = app / "Contents/Info.plist"
-        path.parent.mkdir(parents=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(plistlib.dumps(info))
         return path.read_bytes()
+
+    def test_upgrade_from_143_rejects_corruption_then_updates_without_touching_profiles(self):
+        self.make_app(self.app, "1.4.3", 53)
+        home = self.home / "Player data"
+        for label in ("Global", "KR"):
+            folder = profile_path(home, "Global", label)
+            state = folder / "local/state"
+            state.mkdir(parents=True)
+            (state / "server.sqlite3").write_bytes(label.encode())
+            (folder / "preview-settings.json").write_text("{}")
+        (home / "launcher-region.json").write_text('{"base":"Global","active":"KR"}')
+        before = {path: path.read_bytes() for path in home.rglob("*") if path.is_file()}
+
+        # Synthetic successor with a real ZIP and checksum. Only native operations
+        # and the network are simulated in this portable test.
+        info = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())
+        info.update(CFBundleShortVersionString="1.4.4", GTReleaseBuild=54, CFBundleVersion="54")
+        data = io.BytesIO()
+        with ZipFile(data, "w") as archive:
+            archive.writestr(updater.APP_NAME + "/Contents/Info.plist", plistlib.dumps(info))
+        blob = data.getvalue()
+        release = Release(54, "unused", len(blob), hashlib.sha256(blob).hexdigest(), "1.4.4")
+
+        def run(command, **kwargs):
+            if command[0] == "/usr/bin/ditto":
+                with ZipFile(command[-2]) as archive:
+                    archive.extract(updater.APP_NAME + "/Contents/Info.plist", command[-1])
+
+        def exchange(old, new):
+            old.rename(new.parent / "old.app")
+            new.rename(old)
+
+        with (
+            patch.object(
+                updater.updates, "urlopen", side_effect=[io.BytesIO(blob[:-1]), io.BytesIO(blob)]
+            ),
+            patch.object(updater.subprocess, "run", side_effect=run),
+            patch.object(updater, "exchange", side_effect=exchange) as swap,
+        ):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                updater.install(self.app, release, Mock())
+            swap.assert_not_called()
+            self.assertEqual(updater.installed_details(self.app), ("1.4.3", 53))
+            updater.install(self.app, release, Mock())
+            swap.assert_called_once()
+        self.assertEqual(updater.installed_details(self.app), ("1.4.4", 54))
+        self.assertFalse(updater.is_newer(self.app, release))
+        self.assertFalse(list(self.home.glob(".gt-launcher-update-*")))
+        self.assertEqual({p: p.read_bytes() for p in home.rglob("*") if p.is_file()}, before)
 
     def test_numeric_version_then_build_and_no_downgrade(self):
         for version, build, expected in (

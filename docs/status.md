@@ -2,11 +2,11 @@
 
 ## December 2026 update
 
-The published **1.3.6** launchers for [Windows build 24](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-win-24) and [macOS build 43](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-mac-43) both package [revision 6597064](https://github.com/yagoaresarmesto/saveheavenhold/commit/659706436f900eeb37dfb6a9cb79dc561a7d97ad). A later push changes the source checkout. Installed launchers receive those changes when a new package is published for their platform.
+The published **1.4.3** launchers for [Windows build 29](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-win-29) and [macOS build 53](https://github.com/yagoaresarmesto/saveheavenhold/releases/tag/launcher-mac-53) both package [revision 05f1e84](https://github.com/yagoaresarmesto/saveheavenhold/commit/05f1e84d9b798f28235f506b789ca688ecdc770f). A later push changes the source checkout. Installed launchers receive those changes when a new package is published for their platform.
 
 | Area | Evidence and limits |
 | --- | --- |
-| [Launcher](../README.md#backups-and-updates) | Both packages include the update preview and automatic local CA renewal. An older installation uses its existing confirmation dialog for the update that installs the preview. Release notes depend on the publisher supplying them. |
+| [Launcher](../README.md#backups-and-updates) | Both packages support separate Global and KR profiles, update previews, local certificate renewal and [Copy diagnostics](setup.md#copy-diagnostics). The expanded diagnostics and storage maintenance are source changes after 1.4.3. [Upgrade tests](../tests/README.md#launcher-compatibility) use synthetic packages. |
 | [Custom weapons](dashboard.md#custom-weapons) | A player tested Libera with Master Blade artwork and opened the details of three evolved custom weapons after the Item Knowledge fix. Mixed weapon types can still display incorrectly. |
 | [Hidden items](dashboard.md#removing-experimental-content) | Player checks on Global 3.58 covered seven cards, eleven hero costumes and the Tea Cup gauntlet. Hidden equipment varies by client. Oni's Two-Handed Club was removed from the picker after an Auto-Equip failure. |
 | [Experimental heroes](dashboard.md#heroes) | Host checks covered equipping and removing eight weapon types across 30 Raid boss families. The game can handle leaders, companions and animations differently. |

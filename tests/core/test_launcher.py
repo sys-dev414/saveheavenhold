@@ -872,6 +872,31 @@ class LauncherProfileTests(unittest.TestCase):
                 self.assertEqual(len(backups), 1)
             self.assertEqual(len(list(home.glob(name + ".*.bak"))), 4)
 
+    def test_failed_settings_recovery_can_retry_without_losing_either_save(self):
+        from guardian_tales.launcher import profiles
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        saves = []
+        for label in ("Global", "KR"):
+            path = profiles.profile_path(home, "Global", label) / "local/state/server.sqlite3"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(label.encode())
+            saves.append(path)
+        for name in ("launcher.json", "preview-settings.json"):
+            path = home / name
+            raw = b'{"confirmed":'
+            path.write_bytes(raw)
+            with (
+                patch.object(Path, "replace", side_effect=PermissionError),
+                self.assertRaises(PermissionError),
+            ):
+                profiles.load_profile(home, "Global", Session, name)
+            self.assertEqual(path.read_bytes(), raw)
+            _, _, settings = profiles.load_profile(home, "Global", Session, name)
+            self.assertEqual(settings, {})
+            self.assertEqual([p.read_bytes() for p in home.glob(name + ".*.bak")], [raw, raw])
+            self.assertEqual([p.read_bytes() for p in saves], [b"Global", b"KR"])
+
     def test_invalid_target_keeps_valid_preferences_but_requires_confirmation(self):
         from guardian_tales.launcher import profiles
 
@@ -1065,10 +1090,17 @@ class LauncherUpdateTests(unittest.TestCase):
         self.assertEqual(profiles.initial_regions(self.data, marker), (base, base))
         profiles.write_settings(marker, {"base": base, "active": active})
         before = {p: p.read_bytes() for p in self.data.rglob("*") if p.is_file()}
+        # Model the published Windows 1.4.3 stamps and a synthetic sequence
+        # of successors. Exercise both slots, including a failed runtime check.
         package = self.root
-        for number, slot in enumerate(("A", "B", "A"), start=1):
-            blob, release = self.package(number)
-            if number == 2:
+        (package / updates.STAMP).write_text("29")
+        (package / updates.VERSION_STAMP).write_text("1.4.3")
+        self.assertEqual(updates.installed_details(package), ("1.4.3", 29))
+        for number, slot in enumerate(("A", "B", "A"), start=30):
+            version = f"1.4.{number - 26}"
+            blob, release = self.package(number, version=version)
+            self.assertTrue(updates.is_newer(package, release))
+            if number == 31:
                 with self.assertRaises(OSError):
                     self.install(package, release, blob, runtime_error=OSError("cannot start"))
                 self.assertEqual((self.root / updates.STORE / "current").read_text(), "A")
@@ -1076,6 +1108,8 @@ class LauncherUpdateTests(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), data, path)
             self.install(package, release, blob)
             package = self.root / updates.STORE / slot
+            self.assertEqual(updates.installed_details(package), (version, number))
+            self.assertFalse(updates.is_newer(package, release))
             home = updates.installation_root(package) / "Player data"
             self.assertEqual(home, self.data)
             self.assertEqual(profiles.initial_regions(home, marker), (base, active))

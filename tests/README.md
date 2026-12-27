@@ -56,6 +56,12 @@ dependencies installed.
 python -m unittest tests.core.test_launcher tests.core.test_mac_launcher tests.content.test_versions tests.android.test_mac_bridge
 ```
 
+Windows and macOS updater tests start with the published 1.4.3 version and
+build numbers (29 and 53). They use synthetic successor packages and temporary
+Global and KR profiles. They check failed updates, retries and preservation of
+local data. Network responses, native runtime checks and the macOS swap are
+simulated in the portable tests. No release is downloaded or published.
+
 The [Mac session tests](core/test_mac_launcher.py) use temporary profiles, simulated
 MuMu responses and local update fixtures. They exercise every registered client.
 The manual [macOS release workflow](../.github/workflows/macos-launcher.yml)
