@@ -19,7 +19,12 @@ from unittest.mock import Mock, patch
 from guardian_tales.launcher import session as sessions
 from guardian_tales.launcher import updates
 from guardian_tales.launcher.session import PACKAGE, Session, SessionIssue, apk_files, install_apks
-from guardian_tales.launcher.setup import export_account, import_account, install_content
+from guardian_tales.launcher.setup import (
+    can_import_account,
+    export_account,
+    import_account,
+    install_content,
+)
 from guardian_tales.runtime.state_lock import StateLock
 
 
@@ -574,6 +579,85 @@ class LauncherViewTests(unittest.TestCase):
         self.assertTrue(saves[0].name.startswith("guardian-tales-save-import-KR-3.59.0-"))
         with zipfile.ZipFile(saves[0]) as bundle:
             self.assertEqual(json.loads(bundle.read("save-info.json"))["region"], "KR")
+
+    def test_save_import_warns_both_ways_and_only_copies_after_confirmation(self):
+        for origin, version, target in (("KR", "3.59.0", "Global"), ("Global", "3.58.0", "KR")):
+            with self.subTest(origin=origin):
+                ui = self.empty_launcher()
+                ui.switch_region(target)
+                state = ui.session.state
+                state.mkdir(parents=True)
+                ui.render()
+                self.assertEqual(ui.save_button.winfo_manager(), "pack")
+                source = ui.home / "source"
+                source.mkdir()
+                with closing(sqlite3.connect(source / "server.sqlite3")) as db:
+                    db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY)")
+                    db.execute("INSERT INTO imported_account VALUES (1)")
+                    db.commit()
+                path = ui.home / "renamed.zip"
+                export_account(source, path, region=origin, version=version)
+                original = path.read_bytes()
+                with (
+                    patch(
+                        "guardian_tales.launcher.ui.filedialog.askopenfilename",
+                        return_value=str(path),
+                    ),
+                    patch(
+                        "guardian_tales.launcher.dialogs.messagebox.askyesno",
+                        side_effect=[False, True],
+                    ) as ask,
+                ):
+                    ui.save_button.invoke()
+                    ui.poll()
+                    self.assertIn(f"{origin} {version} into {target}", ask.call_args.args[1])
+                    if target == "Global":
+                        self.assertIn("may not start", ask.call_args.args[1])
+                    self.assertEqual(ask.call_args.kwargs["default"], "no")
+                    self.assertEqual(ui.region, target)
+                    self.assertIn("cancelled", ui.account_status.label["text"])
+                    self.assertEqual(list(state.iterdir()), [])
+                    self.assertIsNone(ui.last_issue)
+                    ui.save_button.invoke()
+                    ui.poll()
+                    self.assertEqual(ask.call_count, 2)
+                    self.assertEqual(ui.region, target)
+                    self.assertTrue((state / "server.sqlite3").is_file())
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertFalse(ui.save_button.winfo_manager())
+
+    def test_drive_uses_detected_target_and_prevents_unexpected_cross_profile_restore(self):
+        ui = self.empty_launcher()
+        content = ui.profile_path("KR") / "local/client-data"
+        (content / "reference").mkdir(parents=True)
+        (content / "reference/static_data_get.bin").touch()
+        (content / "manifest.json").touch()
+        manifest = content / "content-manifest.json"
+        manifest.write_text('{"client":{"version":"3.59.0"}}')
+        (content / "import-report.json").write_text('{"result":"PASS","content_id":"test"}')
+        source = ui.home / "source"
+        source.mkdir()
+        with closing(sqlite3.connect(source / "server.sqlite3")) as db:
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY)")
+            db.execute("INSERT INTO imported_account VALUES (1)")
+            db.commit()
+        path = source / "guardian-tales-save-import-Global.zip"
+        export_account(source, path, region="Global", version="3.58.0")
+        with patch(
+            "guardian_tales.launcher.dialogs.messagebox.askyesno", return_value=False
+        ) as ask:
+            ui.import_files(manifest, save=path)
+            ui.poll()
+            ask.assert_called_once()
+            self.assertIn("Global 3.58.0 into KR 3.59.0", ask.call_args.args[1])
+            self.assertFalse((content.parent / "state").exists())
+            self.assertFalse(ui.session.state.exists())
+            self.assertEqual(ui.region, "Global")
+            # The same ZIP in its own region needs no warning.
+            ui.import_save(path)
+            ui.poll()
+            ask.assert_called_once()
+            self.assertTrue((ui.session.state / "server.sqlite3").is_file())
 
     def test_failed_or_cancelled_kr_import_keeps_the_existing_profile(self):
         ui = self.empty_launcher()
@@ -1173,6 +1257,86 @@ class LauncherImportTests(unittest.TestCase):
         self.assertEqual(self.data, (self.destination / "server.sqlite3").read_bytes())
         with self.assertRaisesRegex(ValueError, "already has"):
             import_account(self.path, self.destination)
+
+    def test_empty_directory_is_reusable_only_after_successful_validation(self):
+        self.destination.mkdir(parents=True)
+        self.assertTrue(can_import_account(self.destination))
+        self.archive("0" * 64)
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            import_account(self.path, self.destination)
+        self.assertEqual(list(self.destination.iterdir()), [])
+        self.archive(hashlib.sha256(self.data).hexdigest())
+        import_account(self.path, self.destination)
+        self.assertEqual((self.destination / "server.sqlite3").read_bytes(), self.data)
+        self.assertFalse(can_import_account(self.destination))
+
+    def test_failed_publication_restores_empty_folder_for_another_attempt(self):
+        self.destination.mkdir(parents=True)
+        self.archive(hashlib.sha256(self.data).hexdigest())
+        with (
+            patch.object(Path, "rename", side_effect=PermissionError),
+            self.assertRaises(PermissionError),
+        ):
+            import_account(self.path, self.destination)
+        self.assertEqual(list(self.destination.iterdir()), [])
+        self.assertTrue(import_account(self.path, self.destination))
+
+    def test_existing_hidden_files_or_concurrent_write_are_preserved(self):
+        self.destination.mkdir(parents=True)
+        export_account(self.root, self.path, region="KR")
+        lock = self.destination / ".state.lock"
+
+        def confirm(region, version):
+            lock.write_bytes(b"busy")
+            return True
+
+        with self.assertRaisesRegex(ValueError, "now in use"):
+            import_account(self.path, self.destination, confirm=confirm)
+        self.assertFalse(can_import_account(self.destination))
+        with self.assertRaisesRegex(ValueError, "already has"):
+            import_account(self.path, self.destination)
+        self.assertEqual(list(self.destination.iterdir()), [lock])
+        self.assertEqual(lock.read_bytes(), b"busy")
+
+    def test_legacy_invalid_or_oversized_labels_are_ignored(self):
+        for i, raw in enumerate(
+            (None, b"[", b"[]", b'{"region":"Unknown"}', b'{"region":"KR"}' + b" " * 4096)
+        ):
+            with self.subTest(i=i):
+                self.archive(hashlib.sha256(self.data).hexdigest())
+                if raw:
+                    with zipfile.ZipFile(self.path, "a") as source:
+                        source.writestr("save-info.json", raw)
+                confirm = Mock(return_value=False)
+                dest = self.root / f"state-{i}"
+                import_account(self.path, dest, confirm=confirm)
+                confirm.assert_not_called()
+                self.assertEqual((dest / "server.sqlite3").read_bytes(), self.data)
+
+    def test_only_safe_version_text_is_passed_to_confirmation_after_integrity_checks(self):
+        confirm = Mock(return_value=False)
+        for checksum in ("0" * 64, hashlib.sha256(self.data).hexdigest()):
+            self.archive(checksum)
+            with zipfile.ZipFile(self.path, "a") as source:
+                source.writestr("save-info.json", b'{"region":"KR","version":"PRIVATE"}')
+            if checksum == "0" * 64:
+                with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+                    import_account(self.path, self.destination, confirm=confirm)
+                confirm.assert_not_called()
+            else:
+                self.assertFalse(import_account(self.path, self.destination, confirm=confirm))
+                confirm.assert_called_once_with("KR", None)
+            self.assertFalse(self.destination.exists())
+
+    def test_bad_zip_and_invalid_database_leave_no_save(self):
+        self.path.write_bytes(b"not a zip")
+        with self.assertRaisesRegex(ValueError, "damaged or incomplete"):
+            import_account(self.path, self.destination)
+        self.data = b"not a database"
+        self.archive(hashlib.sha256(self.data).hexdigest())
+        with self.assertRaisesRegex(ValueError, "Cannot verify"):
+            import_account(self.path, self.destination)
+        self.assertFalse(self.destination.exists())
 
     def test_retry_after_bad_hash(self):
         self.archive("0" * 64)

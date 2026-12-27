@@ -31,6 +31,7 @@ from guardian_tales.launcher.session import (
 )
 from guardian_tales.launcher.setup import (
     ACCOUNT_CHECK,
+    can_import_account,
     check_region,
     content_pending,
     content_status,
@@ -360,9 +361,31 @@ class Launcher(LauncherView):
 
         threading.Thread(target=execute, daemon=True).start()
 
+    def save_confirmation(self, target, target_version=None):
+        def confirm(source, version):
+            if source == target:
+                return True
+            question = (source, version, target, target_version)
+            if threading.current_thread() is threading.main_thread():
+                return dialogs.confirm_migration(self.root, *question)
+            # Workers never call Tk. Keep the profile locked in the busy UI until answered.
+            answer = queue.SimpleQueue()
+            self.events.put(("migration", (question, answer)))
+            return answer.get()
+
+        return confirm
+
     def poll(self):
         while not self.events.empty():
             kind, value = self.events.get()
+            if kind == "migration":
+                question, answer = value
+                try:
+                    accepted = not self.closing and dialogs.confirm_migration(self.root, *question)
+                except tk.TclError:
+                    accepted = False
+                answer.put(accepted)
+                continue
             if kind == "diagnostics":
                 self.finish_diagnostics(*value)
                 continue
@@ -479,17 +502,26 @@ class Launcher(LauncherView):
                     # Drive may contain a manifest for an already installed profile.
                     if not self.installed(label) or installed_version(session.content) != version:
                         raise ValueError("Select matching game files before importing the save.")
-                    import_account(save, session.state)
-                    return label, version, {}
-                if save and not session.state.exists():
+                    self.report_progress(ACCOUNT_CHECK, 0, 0)
+                    imported = import_account(
+                        save, session.state, confirm=self.save_confirmation(label, version)
+                    )
+                    return (label, version, {}) if imported else None
+                if save and can_import_account(session.state):
                     options["save"] = save
+                    options["confirm_save"] = self.save_confirmation(label, version)
                 report = install_content(source, session.content, **options)
             return label, version, report
 
         def finished(result):
+            if result is None:
+                self.account_status.set("Save import cancelled.")
+                return
             label, version, report = result
             if label != self.region:
                 self.switch_region(label)
+            if report.get("save_cancelled"):
+                self.account_status.set("Save import cancelled.")
             if report.get("backup_kept"):
                 self.files_status.set(
                     f"{label} {version} installed. Previous files kept in local/client-data.backup-*."
@@ -515,12 +547,21 @@ class Launcher(LauncherView):
             title="Select the account backup", filetypes=[("Save archive", "*.zip")]
         )
         if path:
-            self.task(
-                "Verifying and importing the account…",
-                lambda: import_account(path, self.session.state),
-                lambda _: self.account_status.set("Account imported."),
-                notice=self.account_status,
-            )
+            self.import_save(path)
+
+    def import_save(self, path):
+        if self.busy or self.closing or self.session.workers or self.session.game_device:
+            return
+        state = self.session.state
+        confirm = self.save_confirmation(self.region, self.client_version)
+        self.task(
+            "Verifying and importing the account…",
+            lambda: import_account(path, state, confirm=confirm),
+            lambda imported: self.account_status.set(
+                "Account imported." if imported else "Save import cancelled."
+            ),
+            notice=self.account_status,
+        )
 
     def export_save(self):
         state, region, version = self.session.state, self.region, self.client_version
@@ -544,11 +585,7 @@ class Launcher(LauncherView):
             if manifest:
                 self.import_files(manifest, save=save)
             elif save:
-                self.task(
-                    "Checking account integrity…",
-                    lambda: import_account(save, self.session.state),
-                    notice=self.account_status,
-                )
+                self.import_save(save)
 
         self.task(
             "Looking for your Drive files…",
@@ -563,12 +600,21 @@ class Launcher(LauncherView):
             self.render()
             return
         destination = self.profile_path(label) / "local/client-data"
+
+        def finished(imported):
+            self.switch_region(label)
+            if imported is False:
+                self.account_status.set("Save import cancelled. Game files are ready.")
+
         self.task(
             "Finishing installation…",
             lambda: retry_content(
-                destination, progress=self.report_progress, expected_kr=label == "KR"
+                destination,
+                progress=self.report_progress,
+                expected_kr=label == "KR",
+                confirm_save=self.save_confirmation(label),
             ),
-            lambda _: self.switch_region(label),
+            finished,
             notice=self.files_status,
         )
 

@@ -155,10 +155,21 @@ the source profile's region, game version and Android version code at export.
 If the installation cannot identify a version, the filename omits it and the
 version fields are null. You can still back up the account.
 
-**Select save ZIP** accepts older backups too. The label is informational.
-The selected profile remains the destination, including when you import a
-Global backup into KR. The launcher checks the database and checksum as before.
-Keep the ZIP private because it contains your account.
+**Select save ZIP** checks the database and checksum before importing a working
+copy. On Windows and macOS, if the backup identifies a different region, the
+launcher asks whether to continue. Check the source and destination shown in the
+prompt. A KR save can include heroes or items missing from Global, which may
+prevent the game from starting. Choose **Yes** to continue or **No** to cancel.
+The ZIP remains unchanged and progress in the two profiles stays independent.
+
+The backup label never selects a profile. Older ZIPs without a readable region
+label still work, but the launcher cannot warn about their origin. When using
+**Choose Drive folder** or retrying installation, the game files determine the
+destination. Cancelling the save import keeps any game files already installed.
+
+An empty state folder can be reused. If it contains any files, including hidden
+ones, the launcher keeps them and refuses to replace the folder. Keep your ZIP
+private because it contains your account.
 
 ## Copy diagnostics
 

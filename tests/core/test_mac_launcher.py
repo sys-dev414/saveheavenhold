@@ -83,6 +83,43 @@ class MacSessionTests(unittest.TestCase):
     def start(self, session):
         session.start_mumu("adb", self.device.serial, Mock(), device=self.device)
 
+    @unittest.skipUnless(sys.platform in ("win32", "darwin"), "Desktop launcher Tk runtime")
+    def test_mac_import_confirmation_runs_on_the_ui_thread_without_opening_a_window(self):
+        import queue
+        import threading
+
+        with patch.dict(sys.modules, {"session": mac, "mac_updates": updater}):
+            preview = load_source("preview")
+        launcher = preview.Preview.__new__(preview.Preview)
+        launcher.session = mac.MacSession(self.home)
+        launcher.observed_device = None
+        launcher.events = queue.Queue()
+        launcher.observations = queue.SimpleQueue()
+        launcher.root = Mock()
+        launcher.busy, launcher.closing = True, False
+        confirm = launcher.save_confirmation("KR", "3.59.0")
+        replies = []
+        calls = []
+
+        def decline(*args, **kwargs):
+            calls.append(threading.current_thread())
+            return False
+
+        with patch.object(preview.messagebox, "askyesno", side_effect=decline) as ask:
+            worker = threading.Thread(
+                target=lambda: replies.append(confirm("Global", "3.58.0")), daemon=True
+            )
+            worker.start()
+            event = launcher.events.get(timeout=5)
+            ask.assert_not_called()
+            launcher.events.put(event)
+            launcher.poll()
+            worker.join(timeout=5)
+            self.assertEqual(replies, [False])
+            self.assertEqual(calls, [threading.main_thread()])
+            self.assertIn("Global 3.58.0 into KR 3.59.0", ask.call_args.args[1])
+            self.assertTrue(launcher.busy)
+
     def test_each_client_uses_its_profile_package_and_matching_bridge(self):
         for version, client in CLIENTS.items():
             with self.subTest(version=version):

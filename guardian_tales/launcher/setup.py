@@ -10,7 +10,8 @@ import sqlite3
 import tempfile
 import uuid
 import zipfile
-from contextlib import closing, nullcontext
+import zlib
+from contextlib import closing, contextmanager, nullcontext
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -78,7 +79,7 @@ def _preflight(manifest, stage, save, info=None):
     required = sum((r["bytes"] + 4095) // 4096 * 4096 for r in files.values())
     required += 2 * manifest.stat().st_size + 1024**2
     if save:
-        with zipfile.ZipFile(save) as archive:
+        with _save_archive(save) as archive:
             required += sum(
                 entry.file_size
                 for entry in archive.infolist()
@@ -305,7 +306,7 @@ def _activate_content(destination, stage, replace, repair):
             shutil.rmtree(previous)
 
 
-def _finish_content(destination, stage, progress):
+def _finish_content(destination, stage, progress, confirm_save=None):
     if progress:
         progress("Finishing installation", 0, 0)
     job = json.loads((stage / "launcher-import.json").read_text(encoding="utf-8"))
@@ -321,10 +322,10 @@ def _finish_content(destination, stage, progress):
             f"The pack is verified, but installation could not finish at {destination}. Close anything using that folder, then choose Retry installation in Setup. {error}"
         ) from error
     try:
-        if job["save"] and not replace and not state.exists():
+        if job["save"] and not replace and can_import_account(state):
             if progress:
                 progress(ACCOUNT_CHECK, 0, 0)
-            import_account(job["save"], state)
+            return import_account(job["save"], state, confirm=confirm_save)
     finally:
         # A failed account import can be retried separately once content is installed.
         (stage / "verified").unlink()
@@ -347,17 +348,26 @@ def check_region(version, expected_kr):
         raise ValueError(f"These {label} files do not match the destination profile.")
 
 
-def retry_content(destination, *, progress=None, expected_kr=None):
+def retry_content(destination, *, progress=None, expected_kr=None, confirm_save=None):
     destination = Path(destination)
     with StateLock(destination.parent, filename=".content-import.lock"):
         if not content_pending(destination):
             raise ValueError("There is no verified installation to retry.")
         staged = _staging(destination) / "content"
         check_region(installed_version(staged if staged.exists() else destination), expected_kr)
-        _finish_content(destination, _staging(destination), progress)
+        return _finish_content(destination, _staging(destination), progress, confirm_save)
 
 
-def _install(destination, prepare, *, progress=None, save=None, replace=False, expected_kr=None):
+def _install(
+    destination,
+    prepare,
+    *,
+    progress=None,
+    save=None,
+    replace=False,
+    expected_kr=None,
+    confirm_save=None,
+):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with StateLock(destination.parent, filename=".content-import.lock"):
@@ -403,12 +413,20 @@ def _install(destination, prepare, *, progress=None, save=None, replace=False, e
         except Exception:
             shutil.rmtree(stage)
             raise
-        _finish_content(destination, stage, progress)
+        if _finish_content(destination, stage, progress, confirm_save) is False:
+            return {**result, "save_cancelled": True}
         return {**result, "backup_kept": True} if repair else result
 
 
 def install_content(
-    manifest, destination, *, progress=None, save=None, replace=False, expected_kr=None
+    manifest,
+    destination,
+    *,
+    progress=None,
+    save=None,
+    replace=False,
+    expected_kr=None,
+    confirm_save=None,
 ):
     manifest = Path(manifest)
     info = None
@@ -427,7 +445,13 @@ def install_content(
         return import_pack(manifest, stage / "content", progress=progress)
 
     return _install(
-        destination, prepare, progress=progress, save=save, replace=replace, expected_kr=expected_kr
+        destination,
+        prepare,
+        progress=progress,
+        save=save,
+        replace=replace,
+        expected_kr=expected_kr,
+        confirm_save=confirm_save,
     )
 
 
@@ -451,15 +475,75 @@ def install_dump(folder, apks, destination, *, progress=None, replace=False, exp
     )
 
 
-def import_account(archive, destination):
+def can_import_account(destination):
+    """Treat only a missing or genuinely empty local state folder as unused."""
     destination = Path(destination)
-    if destination.exists():
+    try:
+        if (
+            destination.is_symlink()
+            or destination.resolve() != destination.parent.resolve() / destination.name
+        ):
+            return False
+        return not any(destination.iterdir())
+    except FileNotFoundError:
+        return True
+    except (OSError, RuntimeError):
+        return False
+
+
+@contextmanager
+def _save_archive(archive):
+    try:
+        with zipfile.ZipFile(archive) as source:
+            yield source
+    except (zipfile.BadZipFile, EOFError, zlib.error) as error:
         raise ValueError(
-            "This profile already has a state directory. Your working save is retained."
+            "The save ZIP is damaged or incomplete. Select an intact export."
+        ) from error
+
+
+def _save_origin(source):
+    # Optional, untrusted label. Never use it to pick a profile or skip validation.
+    if source.namelist().count("save-info.json") != 1:
+        return None
+    info = source.getinfo("save-info.json")
+    if (
+        info.file_size > 4096
+        or info.compress_size > 8192
+        or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+    ):
+        return None
+    try:
+        label = json.loads(source.read(info))
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        EOFError,
+        zipfile.BadZipFile,
+        zlib.error,
+    ):
+        return None
+    if not isinstance(label, dict) or label.get("region") not in ("Global", "KR"):
+        return None
+    region, version = label["region"], label.get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,4}(\.[0-9]{1,4}){2}", version):
+        version = None
+    elif version in BUILDS and is_kr(version) != (region == "KR"):
+        version = None
+    return region, version
+
+
+def import_account(archive, destination, *, confirm=None):
+    """Publish a verified working copy. Return False if the user declines the labelled save."""
+    destination = Path(destination)
+    if not can_import_account(destination):
+        raise ValueError(
+            "This profile already has a save or other state files. Nothing was replaced."
         )
     destination.parent.mkdir(parents=True, exist_ok=True)
     with (
-        zipfile.ZipFile(archive) as source,
+        _save_archive(archive) as source,
         tempfile.TemporaryDirectory(dir=destination.parent) as temp,
     ):
         prepared = Path(temp) / "state"
@@ -473,7 +557,10 @@ def import_account(archive, destination):
             raise ValueError(f"Missing checksum or repeated entry for {name}.")
         if source.getinfo(checksum).file_size > 512 or source.getinfo(name).file_size > 2**31:
             raise ValueError(f"Unexpected size for {name} or its checksum.")
-        words = source.read(checksum).decode("ascii").split()
+        try:
+            words = source.read(checksum).decode("ascii").split()
+        except UnicodeDecodeError as error:
+            raise ValueError(f"Invalid checksum for {name}.") from error
         if not words or not re.fullmatch(r"[a-fA-F0-9]{64}", words[0]):
             raise ValueError(f"Invalid checksum for {name}.")
         path = prepared / name
@@ -482,12 +569,34 @@ def import_account(archive, destination):
         with path.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != words[0].lower():
                 raise ValueError(f"Checksum mismatch for {name}.")
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-            if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
-                raise ValueError(f"Integrity check failed for {name}.")
-            if not db.execute("SELECT 1 FROM imported_account WHERE id=1").fetchone():
-                raise ValueError("No imported account found in the selected save.")
-        prepared.rename(destination)
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                    raise ValueError(f"Integrity check failed for {name}.")
+                if not db.execute("SELECT 1 FROM imported_account WHERE id=1").fetchone():
+                    raise ValueError("No imported account found in the selected save.")
+        except sqlite3.DatabaseError as error:
+            raise ValueError(
+                "Cannot verify the account database. Select a valid launcher save ZIP."
+            ) from error
+        if confirm is not None:
+            origin = _save_origin(source)
+            if origin and not confirm(*origin):
+                return False
+        # A session or a different import might have started during verification.
+        # rmdir refuses even a single hidden file. Never recursively remove state.
+        if not can_import_account(destination):
+            raise ValueError("The save folder is now in use. Nothing was replaced.")
+        empty = destination.exists()
+        if empty:
+            destination.rmdir()
+        try:
+            prepared.rename(destination)
+        except OSError:
+            if empty and not destination.exists():
+                destination.mkdir()
+            raise
+        return True
 
 
 def export_account(state, archive, *, region=None, version=None):

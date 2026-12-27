@@ -5,7 +5,7 @@ import sys
 import tkinter as tk
 from datetime import datetime, timezone
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from guardian_tales.content.versions import KOREA
 from guardian_tales.launcher.appearance import (
@@ -19,6 +19,27 @@ from guardian_tales.launcher.appearance import (
     MINT,
     MUTED,
 )
+from guardian_tales.launcher.setup import can_import_account
+
+
+def confirm_migration(root, source, version, target, target_version):
+    origin = f"{source} {version}" if version else source
+    destination = f"{target} {target_version}" if target_version else target
+    detail = (
+        "Global may lack heroes, equipment or other content used by this KR save. "
+        "Some features may fail or the game may not start."
+        if target == "Global"
+        else "Some content may work differently on KR."
+    )
+    return messagebox.askyesno(
+        "Import save across regions",
+        f"Import a copy from {origin} into {destination}?\n\n"
+        f"{detail}\n\n"
+        "The original ZIP stays unchanged. Progress in each region is independent.",
+        icon=messagebox.WARNING,
+        default=messagebox.NO,
+        parent=root,
+    )
 
 
 def dark_title_bar(root):
@@ -195,7 +216,11 @@ def choose_drive_files(folder, found, session):
         manifest = pick(manifests, "content-manifest.json", "Select the content manifest")
         if not manifest:
             return None, None
-    save = None if session.state.exists() else pick(saves, "*.zip", "Select the save to import")
+    save = (
+        pick(saves, "*.zip", "Select the save to import")
+        if can_import_account(session.state)
+        else None
+    )
 
     return manifest, save
 

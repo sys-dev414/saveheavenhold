@@ -20,6 +20,7 @@ from guardian_tales.launcher.appearance import (
     Appearance,
 )
 from guardian_tales.launcher.dialogs import InlineStatus, dark_title_bar
+from guardian_tales.launcher.setup import can_import_account
 
 HOST = "Server only"
 
@@ -478,10 +479,12 @@ class LauncherView:
         else:
             self.content_button.pack(side="right")
             self.dump_button.pack(side="right", padx=(0, 8))
-        if self.session.state.exists():
-            self.save_button.pack_forget()
-        else:
+        if not saved and can_import_account(self.session.state):
             self.save_button.pack(side="right")
+        else:
+            self.save_button.pack_forget()
+            if not saved:
+                self.save_state.set("State folder in use. Existing files kept.")
         if saved:
             self.export_button.pack(side="right")
         else:

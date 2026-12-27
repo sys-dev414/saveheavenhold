@@ -178,6 +178,47 @@ class ContentPackTests(unittest.TestCase):
         self.assertFalse(content_pending(destination))
         self.assertEqual(check(destination)["result"], "PASS")
 
+    def test_declining_bundled_save_keeps_verified_files_including_after_retry(self):
+        from guardian_tales.launcher.setup import export_account
+
+        self.prepare()
+        source = self.release / "content-manifest.json"
+        save = self.folder / "save.zip"
+        db = sqlite3.connect(self.folder / "server.sqlite3")
+        try:
+            db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY)")
+            db.execute("INSERT INTO imported_account VALUES (1)")
+            db.commit()
+        finally:
+            db.close()
+        export_account(self.folder, save, region="KR", version="3.59.0")
+        for retry in (False, True):
+            with self.subTest(retry=retry):
+                destination = self.folder / str(retry) / "client-data"
+                state = destination.parent / "state"
+                state.mkdir(parents=True)
+                confirm = Mock(return_value=False)
+                if retry:
+                    with patch(
+                        "guardian_tales.launcher.setup._activate_content",
+                        side_effect=PermissionError,
+                    ):
+                        with self.assertRaisesRegex(OSError, "Retry installation"):
+                            install_content(source, destination, save=save, confirm_save=confirm)
+                    confirm.assert_not_called()
+                    self.assertFalse(
+                        retry_content(destination, expected_kr=False, confirm_save=confirm)
+                    )
+                else:
+                    result = install_content(
+                        source, destination, save=save, expected_kr=False, confirm_save=confirm
+                    )
+                    self.assertTrue(result["save_cancelled"])
+                confirm.assert_called_once_with("KR", "3.59.0")
+                self.assertEqual(list(state.iterdir()), [])
+                self.assertFalse(content_pending(destination))
+                self.assertEqual(check(destination)["result"], "PASS")
+
     def test_launcher_keeps_existing_save_and_does_not_offer_incomplete_content(self):
         manifest = self.prepare()
         destination = self.folder / "local/client-data"
