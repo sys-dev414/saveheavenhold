@@ -59,35 +59,6 @@ jobs:
       - run: python -m pip install ".[dump-import]"
       - run: python -m unittest -v tests.core.test_launcher
 
-  macos-launcher:
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-      - run: python -m pip install ".[dump-import]"
-      - name: Load the macOS launcher without opening a window
-        run: |
-          python - <<'PY'
-          import sys
-          sys.path.insert(0, "experiments/macos-launcher")
-          import preview
-          preview.tk.Tcl()
-          PY
-      - name: Check sessions, updates, regional profiles and the simulated Mac bridge
-        run: >-
-          python -m unittest -v
-          tests.core.test_mac_launcher
-          tests.core.test_launcher.LauncherProfileTests
-          tests.core.test_launcher.LauncherImportTests
-          tests.core.test_launcher.LauncherPlayTests
-          tests.content.test_versions
-          tests.android.test_mac_bridge
-
   style:
     runs-on: ubuntu-latest
     timeout-minutes: 10

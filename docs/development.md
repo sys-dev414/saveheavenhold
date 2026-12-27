@@ -31,9 +31,10 @@ python -m guardian_tales validate --group teams --group guild
 
 Listing reports discovered counts without executing cases. A run executes each
 selected case once in discovery order. The default `validate` command discovers
-all groups. CI also runs [Windows and macOS launcher tests](../tests/README.md#launcher-compatibility)
-and [Chromium dashboard
-checks](../tests/README.md#dashboard-browser-checks) in dedicated jobs.
+all groups, including the portable Mac launcher and bridge tests. CI runs
+[Windows launcher tests](../tests/README.md#launcher-compatibility) and
+[Chromium dashboard checks](../tests/README.md#dashboard-browser-checks) in
+dedicated jobs. Native macOS checks run during the manual macOS release workflow.
 Unknown groups, catalog omissions, stale files, undiscovered
 modules and duplicate test identities fail before execution. Register each new
 test module exactly once in `tests/groups.json`.

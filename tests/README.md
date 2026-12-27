@@ -3,9 +3,9 @@
 The suite uses standard-library `unittest`. Each group has a package under
 `tests/`, and [groups.json](groups.json) lists the modules in each package.
 The [Tests workflow](../.github/workflows/ci.yml) runs the suite on Linux
-with Python 3.11 and 3.13. Separate jobs test Chromium, the Windows launcher and
-the macOS launcher on pushes and pull requests. Local validation skips tests
-that require a different platform or optional tools.
+with Python 3.11 and 3.13, including portable Mac launcher and bridge tests.
+Separate jobs test Chromium and the Windows launcher on pushes and pull requests.
+Local validation skips tests that require a different platform or optional tools.
 
 Run these commands from the repository root, with the project's Python environment:
 
@@ -58,11 +58,11 @@ python -m unittest tests.core.test_launcher tests.core.test_mac_launcher tests.c
 
 The [Mac session tests](core/test_mac_launcher.py) use temporary profiles, simulated
 MuMu responses and local update fixtures. They exercise every registered client.
-The macOS CI job also loads the launcher without opening a window and checks native
-ZIP extraction and directory exchange on temporary bundles. It runs on pushes
-and pull requests without building or publishing a launcher. The separate
-[macOS release workflow](../.github/workflows/macos-launcher.yml) still checks the
-packaged application. Neither suite confirms a live game login.
+The manual [macOS release workflow](../.github/workflows/macos-launcher.yml)
+loads the launcher without opening a window and checks native ZIP extraction,
+directory exchange, regional profiles and the simulated bridge on the build Mac.
+These checks must pass before packaging. The workflow then tests the extracted
+application before publication. Neither suite confirms a live game login.
 
 ## Test environment
 

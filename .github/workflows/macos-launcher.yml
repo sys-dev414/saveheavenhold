@@ -73,13 +73,35 @@ jobs:
   build:
     needs: validate
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     outputs:
       sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Run native checks before packaging on the same Mac, with a separate Python runtime.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install ".[dump-import]"
+      - name: Load the macOS launcher without opening a window
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "experiments/macos-launcher")
+          import preview
+          preview.tk.Tcl()
+          PY
+      - name: Check sessions, updates, regional profiles and the simulated Mac bridge
+        run: >-
+          python -m unittest -v
+          tests.core.test_mac_launcher
+          tests.core.test_launcher.LauncherProfileTests
+          tests.core.test_launcher.LauncherImportTests
+          tests.core.test_launcher.LauncherPlayTests
+          tests.content.test_versions
+          tests.android.test_mac_bridge
       - uses: astral-sh/setup-uv@v6
       - name: Build Apple Silicon application
         id: package
