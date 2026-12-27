@@ -460,6 +460,8 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.server.bump("rejected_api:/PRIVATE")
         self.server.bump("api:/auth/sign-in")
         self.server.bump(route)
+        self.server._session_started -= 3600
+        self.assertGreaterEqual(self.server.status()["session_seconds"], 3600)
         errors = self.server.status()["session_errors"]
         self.assertEqual(list(errors), ["unsupported_operations", route])
         self.assertEqual(errors[route], 2)
@@ -467,6 +469,7 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         await self.server.close()
         self.server = LocalServer(self.temp.name, 0, 0, 0)
         await self.server.start()
+        self.assertLess(self.server.status()["session_seconds"], 3600)
         self.assertEqual(self.server.status()["session_errors"], {})
         self.assertIsNone(self.server.status()["notice_issue"])
         self.server.bump(route)

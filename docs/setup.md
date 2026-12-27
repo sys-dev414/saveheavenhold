@@ -185,12 +185,21 @@ On Windows and macOS, click **Copy diagnostics** in the launcher footer after a
 problem. Wait for **Copied!**, paste into a draft and review it before sharing.
 Nothing is uploaded. Include what you clicked and what you expected.
 
-The report covers the selected region, launcher and game versions and available build numbers, installation
-status, file sizes checked against the manifest for listed catalogs and APKs,
-save presence, certificate expiry, local services and the last launcher error
-category recorded since opening the launcher or switching regions. Size checks
-do not validate file contents. **Not listed** means the manifest has no entries
-for that check.
+The report covers the selected profile, public versions, installation status,
+certificates, services, save presence and the latest launcher error category.
+**Game files** is the approximate size of this profile's installed content in
+MiB. It excludes other regions, saves and launcher backups. Slow or unreadable
+folders can show **Unavailable**.
+
+**Catalogs** checks known files listed in the manifest against their sizes and
+SHA-256 digests when supplied. It names up to three problems and counts the rest.
+**Not listed** means an older manifest contains no entries for this check.
+Imported APKs get size checks only. Use **Verify content** for a full check.
+
+**Last import** uses only the source label of a successful launcher import in
+this process, separately for each profile. A different region or version is a
+compatibility hint. This does not inspect individual heroes or items. Older
+saves, unlabelled ZIPs and imports from previous launcher runs have no label here.
 
 **Backend process** shows whether the local worker is alive. **Backend** shows
 the service state. After you stop the backend from the web panel, the worker
@@ -198,7 +207,9 @@ can remain running to accept a restart. In that case the report says
 **Stopped via web panel** and skips the health check. If the launcher cannot
 confirm the service for this profile, it reports **Status unavailable**.
 
-The report also shows the latest local notice issue during this backend session.
+**CDN** checks the content worker and its registration for this profile and port.
+A running worker alone does not confirm service readiness. The report shows local
+notice settings separately from the latest notice issue in this backend session.
 **Lobby notice history recovered** means the backend backed up and rebuilt the
 generated history. **Local lobby notice skipped** means startup continued without
 the optional notice. Neither message includes file paths or notice contents.
@@ -218,8 +229,10 @@ and source line. Developers can look it up from the matching release checkout
 with `python -m guardian_tales.runtime.rejection_reasons XXXXXXXX-123`, replacing
 the example with the reported reference. Line numbers may change between builds.
 
-Only errors since the current game backend started are included. Restarting the
-backend clears this list.
+Backend uptime is shown as hours, minutes and seconds when available. A suffix
+such as \`(x3)\` counts occurrences of the same error category or rejected route,
+even if the reason changed. Counts above 9,999 show \`(x9999+)\`. Only errors
+since the current backend started are included. Restarting it clears this list.
 Reopening the game while the backend is still running keeps the same session.
 If session data is unavailable, the launcher never substitutes historical totals.
 Client-only crashes, rendering issues and freezes may leave no trace here.

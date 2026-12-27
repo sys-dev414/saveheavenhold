@@ -31,6 +31,14 @@ from guardian_tales.runtime.state_lock import StateLock
 ACCOUNT_DATABASE = "server.sqlite3"
 ACCOUNT_CHECK = "Checking account integrity"
 
+# Only the latest successful launcher import per profile, in memory. Never use
+# these optional ZIP labels to select a profile, validate a save or start a game.
+_recent_imports = {}
+
+
+def recent_import(state):
+    return _recent_imports.get(Path(state))
+
 
 def discover_drive_files(folder):
     manifests, saves = [], []
@@ -579,10 +587,9 @@ def import_account(archive, destination, *, confirm=None):
             raise ValueError(
                 "Cannot verify the account database. Select a valid launcher save ZIP."
             ) from error
-        if confirm is not None:
-            origin = _save_origin(source)
-            if origin and not confirm(*origin):
-                return False
+        origin = _save_origin(source) if confirm is not None else None
+        if origin and not confirm(*origin):
+            return False
         # A session or a different import might have started during verification.
         # rmdir refuses even a single hidden file. Never recursively remove state.
         if not can_import_account(destination):
@@ -596,6 +603,10 @@ def import_account(archive, destination, *, confirm=None):
             if empty and not destination.exists():
                 destination.mkdir()
             raise
+        if origin:
+            _recent_imports[destination] = origin
+        else:
+            _recent_imports.pop(destination, None)
         return True
 
 

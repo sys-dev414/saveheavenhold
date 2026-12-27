@@ -52,6 +52,7 @@ class LocalServer:
         self.active = set()
         self.http_connections = set()
         self.tasks = set()
+        self._session_started = time.monotonic()
         self._session_errors = {}
         self._rejection_reasons = {}
         self.state_lock = StateLock(self.data_dir).acquire()
@@ -106,6 +107,7 @@ class LocalServer:
             ports=self.ports,
             active_connections=len(self.active),
             counters=dict(self.db.execute("SELECT name,value FROM counters")),
+            session_seconds=max(0, int(time.monotonic() - self._session_started)),
             session_errors=self._session_errors.copy(),
             notice_issue=getattr(self.guests.references, "notice_issue", None),
             rejection_reasons=self._rejection_reasons.copy(),

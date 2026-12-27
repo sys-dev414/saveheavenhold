@@ -7,10 +7,8 @@ import re
 import time
 from enum import Enum
 from http.client import HTTPConnection, HTTPException
-from pathlib import Path
 
-from guardian_tales.content.content_pack import REFERENCES
-from guardian_tales.content.versions import BUILDS, is_kr, manifest_version
+from guardian_tales.launcher import diagnostic_files
 from guardian_tales.launcher.setup import content_pending, content_status
 from guardian_tales.launcher.startup import DEVICE_PORTS, SERVER_ONLY_PORTS, SessionIssue
 from guardian_tales.runtime.client_cert import _expires_at
@@ -19,7 +17,6 @@ from guardian_tales.runtime.service_control import active_services, service_stat
 
 _UNREADABLE = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 _SESSION_PORTS = {ports.panel: ports for ports in (DEVICE_PORTS, SERVER_ONLY_PORTS)}
-_CATALOGS = tuple(name for name in REFERENCES if name.endswith("_catalog.json"))
 
 
 class Issue(Enum):
@@ -105,59 +102,27 @@ def _installation(content):
         return "Incomplete"
 
 
-def _files(directory, entries):
-    if not isinstance(entries, dict):
-        return "Invalid manifest"
-    if not entries:
-        return "Not listed"
-    try:
-        for name, metadata in entries.items():
-            if not name or Path(name).name != name or ":" in name or "\\" in name or "\0" in name:
-                return "Invalid manifest"
-            path = directory / name
-            if path.is_symlink() or not path.is_file() or path.stat().st_size != metadata["bytes"]:
-                return "Missing or size mismatch"
-    except _UNREADABLE:
-        return "Could not check"
-    return "Present (sizes checked)"
-
-
-def _content(content, region):
-    path = content / "content-manifest.json"
-    try:
-        if not path.is_file():
-            return None, "Not installed", "Unknown", "Unknown"
-        manifest = json.loads(path.read_bytes())
-        version = manifest_version(manifest)
-        client = f"{version} ({BUILDS[version]})"
-        if is_kr(version) != (region == "KR"):
-            return None, client + " - region mismatch", "Unknown", "Unknown"
-        references = manifest.get("references", {})
-        catalogs = (
-            {name: references[name] for name in _CATALOGS if name in references}
-            if isinstance(references, dict)
-            else None
-        )
-        installers = manifest.get("installers", {})
-        if isinstance(installers, dict) and any(
-            not name.lower().endswith(".apk") for name in installers
-        ):
-            installers = None
-        return (
-            version,
-            client,
-            _files(content / "reference", catalogs),
-            _files(content / "installers", installers),
-        )
-    except _UNREADABLE:
-        return None, "Invalid or unsupported manifest", "Unknown", "Unknown"
-
-
 def _worker(session, name):
     process = session.workers.get(name)
     if process is None:
         return "Stopped"
     return "Running" if process.poll() is None else "Exited"
+
+
+def _cdn(session):
+    process = _worker(session, "cdn")
+    if process != "Running":
+        return process
+    ports = _SESSION_PORTS.get(session.panel_port)
+    try:
+        # The CDN has a lease but no stop action or running/stopped marker text.
+        if ports and any(
+            port == ports.cdn for port, _, _ in active_services("cdn", session.content)
+        ):
+            return "Running"
+    except _UNREADABLE:
+        pass
+    return "Worker running, service not confirmed"
 
 
 def _game_signals(counters, reasons=None, notice_issue=None):
@@ -166,18 +131,24 @@ def _game_signals(counters, reasons=None, notice_issue=None):
         value = counters.get(key)
         return type(value) is int and value > 0
 
+    def count(key):
+        value = counters[key]
+        if value == 1:
+            return ""
+        return f" (x{value})" if value <= 9999 else " (x9999+)"
+
     signals = []
     if notice_issue == "recovered":
         signals.append("Lobby notice history recovered")
     elif notice_issue == "skipped":
         signals.append("Local lobby notice skipped")
     for key, label in (
-        ("unsupported_client_version", "Version mismatch"),
+        ("unsupported_client_version", "Client: Version mismatch"),
         ("unsupported_operations", "Unsupported request"),
         ("invalid_or_interrupted_messages", "Invalid or interrupted message"),
     ):
         if recorded(key):
-            signals.append(label)
+            signals.append(label + count(key))
     if any(key.startswith("rejected_api:") and recorded(key) for key in counters):
         from guardian_tales.runtime.bootstrap_routes import BOOTSTRAP_ROUTES
 
@@ -192,7 +163,10 @@ def _game_signals(counters, reasons=None, notice_issue=None):
         if not isinstance(reasons, dict):
             reasons = {}
         for route in rejected[:4]:
-            signals.append(f"Rejected: {route} - {rejection_label(reasons.get(route))}")
+            signals.append(
+                f"Rejected: {route} - {rejection_label(reasons.get(route))}"
+                + count("rejected_api:" + route)
+            )
         if not rejected:
             signals.append("Rejected: Unrecognized request")
         elif len(rejected) > 4:
@@ -215,10 +189,16 @@ def _health(port, version):
         ):
             return "Unexpected status response", "Unavailable"
         # Older backends only expose lifetime totals. Never attribute those to this run.
+        elapsed = status.get("session_seconds")
+        running = "Running"
+        if type(elapsed) is int and 0 <= elapsed <= 366 * 86400:
+            minutes, seconds = divmod(elapsed, 60)
+            hours, minutes = divmod(minutes, 60)
+            running += f" (uptime {hours:02}:{minutes:02}:{seconds:02})"
         errors = status.get("session_errors")
         if not isinstance(errors, dict):
-            return "Running", "Session errors unavailable"
-        return "Running", _game_signals(
+            return running, "Session errors unavailable"
+        return running, _game_signals(
             errors, status.get("rejection_reasons"), status.get("notice_issue")
         )
     except (HTTPException, *_UNREADABLE):
@@ -263,7 +243,7 @@ def _backend(session, process, version):
 def report(session, region, package, updater, *, mac, issue):
     """Read the selected profile without opening its database or calling the emulator."""
     region = "KR" if region == "KR" else "Global"
-    version, client, catalogs, apks = _content(session.content, region)
+    version, client, catalogs, apks = diagnostic_files.content_details(session.content, region)
     process = _worker(session, "game")
     backend, errors = _backend(session, process, version)
     bridge = _worker(session, "bridge")
@@ -282,14 +262,22 @@ def report(session, region, package, updater, *, mac, issue):
             f"Region: {region}",
             f"Game: {client}",
             f"Installation: {_installation(session.content)}",
+            f"Game files: {diagnostic_files.storage(session.content)}",
             f"Catalogs: {catalogs}",
+            f"Lobby notice settings: {diagnostic_files.notice(session.content)}",
             f"Imported APKs: {apks}",
             "Save: Present" if save else "Save: Not found",
+            (
+                f"Last import (this launcher): {diagnostic_files.import_label(session.state, region, version)}"
+                if save
+                else "Last import: N/A"
+            ),
             f"Root CA: {_certificate(session.cert / 'ca.pem')}",
             f"Server certificate: {_certificate(session.cert / 'localhost-cert.pem')}",
             f"Backend process: {process}",
             f"Backend: {backend}",
-            f"CDN: {_worker(session, 'cdn')}",
+            f"CDN: {_cdn(session)}",
+            "Client-only errors: Not monitored",
             f"Bridge: {bridge}",
             "Last launcher error (this profile): "
             + (issue.value if isinstance(issue, Issue) else "None recorded"),

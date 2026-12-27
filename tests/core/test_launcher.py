@@ -1346,6 +1346,19 @@ class LauncherImportTests(unittest.TestCase):
         self.archive(hashlib.sha256(self.data).hexdigest())
         import_account(self.path, self.destination)
 
+    def test_diagnostics_only_remember_accepted_imports_for_this_profile(self):
+        from guardian_tales.launcher.diagnostic_files import import_label
+
+        export_account(self.root, self.path, region="KR", version="3.59.0")
+        self.assertFalse(import_account(self.path, self.destination, confirm=lambda *_: False))
+        self.assertEqual(import_label(self.destination, "Global", "3.58.0"), "No label available")
+        self.assertTrue(import_account(self.path, self.destination, confirm=lambda *_: True))
+        self.assertIn(
+            "KR 3.59.0 (different region", import_label(self.destination, "Global", "3.58.0")
+        )
+        self.assertEqual(import_label(self.root, "Global", "3.58.0"), "No label available")
+        self.assertEqual([p.name for p in self.destination.iterdir()], ["server.sqlite3"])
+
     def test_export_labels_the_source_without_affecting_the_destination(self):
         for region, version, code in (
             ("Global", "3.57.0", 431),

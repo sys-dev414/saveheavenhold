@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import errno
+import hashlib
 import json
 import os
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from guardian_tales.content.versions import client_identity
-from guardian_tales.launcher import diagnostics
+from guardian_tales.launcher import diagnostic_files, diagnostics
 from guardian_tales.launcher.session import Session, SessionIssue
 from guardian_tales.runtime.service_control import register
 
@@ -189,6 +190,7 @@ class DiagnosticsTests(unittest.TestCase):
                     "/PRIVATE": "PRIVATE",
                 },
                 "notice_issue": "recovered",
+                "session_seconds": 3723,
                 "session_errors": {
                     "rejected_api:/preset/set-presets": 2,
                     "rejected_api:/PRIVATE": 1,
@@ -209,7 +211,7 @@ class DiagnosticsTests(unittest.TestCase):
         for value in (
             "Launcher: 1.4.2 (build 31)",
             "Backend process: Running",
-            "Backend: Running",
+            "Backend: Running (uptime 01:02:03)",
             "Platform: macOS",
             "Game: 3.59.0 (435)",
             "Installation: Installed",
@@ -219,7 +221,7 @@ class DiagnosticsTests(unittest.TestCase):
             "Bridge: Restore pending",
             "Game backend",
             "Lobby notice history recovered",
-            "Rejected: /preset/set-presets - Invalid or duplicate hero [ref DEADBEEF-123]",
+            "Rejected: /preset/set-presets - Invalid or duplicate hero [ref DEADBEEF-123] (x2)",
             "Unsupported request",
             "Invalid or interrupted message",
             "current backend session only",
@@ -233,6 +235,73 @@ class DiagnosticsTests(unittest.TestCase):
             "Version mismatch",
         ):
             self.assertNotIn(value, text)
+
+    def test_catalog_checks_detect_same_size_damage_and_only_name_known_files(self):
+        self.install()
+        s = self.session
+        path = s.content / "content-manifest.json"
+        value = json.loads(path.read_bytes())
+        name = "guild_raid_entry_catalog.json"
+        entries = value["references"]
+        entries["PRIVATE_catalog.json"] = {}
+        entries[name]["sha256"] = hashlib.sha256(b"{}").hexdigest()
+        path.write_text(json.dumps(value))
+        self.assertIn("SHA-256 1/1", self.report())
+        file = s.content / "reference" / name
+        file.write_bytes(b"[]")
+        self.assertIn("Checksum mismatch: " + name, self.report())
+        self.assertEqual(file.read_bytes(), b"[]")
+        file.unlink()
+        self.assertIn("Missing: " + name, self.report())
+        entries.update({n: {} for n in diagnostic_files._CATALOGS})
+        path.write_text(json.dumps(value))
+        self.assertIn(f"(+{len(diagnostic_files._CATALOGS)-3} more)", self.report())
+        value["references"] = {"PRIVATE": {}}
+        path.write_text(json.dumps(value))
+        self.assertIn("Catalogs: Not listed", self.report())
+
+    def test_storage_and_notice_checks_are_read_only_and_limited_to_game_files(self):
+        self.install()
+        s = self.session
+        s.state.mkdir()
+        (s.state / "server.sqlite3").write_bytes(b"x" * 1024**2)
+        self.assertIn("Game files: <1 MiB", self.report())
+        self.assertIn("Lobby notice settings: Default", self.report())
+        (s.content / "installers/PRIVATE.apk").write_bytes(b"x" * 2 * 1024**2)
+        notice = s.content / "reference/lobby_notice.json"
+        for raw, expected in (
+            (b'{"enabled":true,"generation":1,"mode":"settings"}', "Summary"),
+            (b'{"enabled":false,"generation":1}', "Disabled"),
+            (b'{"enabled":true,"generation":1}', "Custom image"),
+            (b'{"PRIVATE":', "Invalid or unreadable"),
+        ):
+            notice.write_bytes(raw)
+            text = self.report()
+            self.assertIn("Game files: 2 MiB", text)
+            self.assertIn("Lobby notice settings: " + expected, text)
+            self.assertEqual(notice.read_bytes(), raw)
+            self.assertFalse(list(notice.parent.glob("*.bak")))
+        with patch.object(diagnostic_files.os, "scandir", side_effect=PermissionError("PRIVATE")):
+            self.assertEqual(diagnostic_files.storage(s.content), "Unavailable")
+
+    def test_untrusted_counters_and_durations_never_become_arbitrary_text(self):
+        self.install()
+        for seconds in ("PRIVATE", -5, True, 10**30):
+            self.response.read.return_value = json.dumps(
+                {
+                    "service": "Guardian Tales 3.59.0 local",
+                    "client_version": "3.59.0",
+                    "session_seconds": seconds,
+                    "session_errors": {
+                        "unsupported_operations": 10**25,
+                        "unsupported_client_version": True,
+                    },
+                }
+            ).encode()
+            text = self.report()
+            self.assertNotIn("uptime", text)
+            self.assertIn("Unsupported request (x9999+)", text)
+            self.assertNotIn("Version mismatch", text)
 
     def test_empty_or_unavailable_session_never_uses_historical_errors(self):
         self.install()
@@ -276,6 +345,24 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("Unavailable (no active backend)", text)
         self.assertNotIn("No recorded request errors", text)
         self.http.assert_not_called()
+
+    def test_cdn_requires_its_own_profile_and_port(self):
+        self.install()
+        s = self.session
+        s.workers["cdn"] = Mock()
+        s.workers["cdn"].poll.return_value = None
+        self.response.status = 503
+        with (
+            register("cdn", self.home / "other", 18081, Mock()),
+            register("cdn", s.content, 19881, Mock()),
+        ):
+            self.assertIn("CDN: Worker running, service not confirmed", self.report())
+        with register("cdn", s.content, 18081, Mock()):
+            text = self.report()
+            self.assertIn("CDN: Running", text)
+            self.assertIn("Backend: Status unavailable", text)
+        s.workers["cdn"].poll.return_value = 1
+        self.assertIn("CDN: Exited", self.report())
 
     def test_only_the_current_profile_and_api_port_can_supply_request_errors(self):
         self.install()
@@ -379,7 +466,7 @@ class DiagnosticsTests(unittest.TestCase):
             "Backend: Exited",
             "Root CA: Expired",
             "Server certificate: Not expired",
-            "Catalogs: Missing",
+            "Catalogs: Size mismatch: guild_raid_entry_catalog.json",
             "Imported APKs: Missing",
         ):
             self.assertIn(value, text)
