@@ -6,6 +6,7 @@ import hashlib
 import json
 import mimetypes
 import re
+import stat
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,7 @@ from guardian_tales.content.versions import (
     installed_version,
     master_path,
 )
+from guardian_tales.core.atomic import atomic_write
 from guardian_tales.lobby_ui import clash_fonts, lobby_notice, missing_media
 from guardian_tales.lobby_ui.recommended_art import missing_recommended
 from guardian_tales.modes.tetis.tetis_art import missing_tetis_media
@@ -77,6 +79,43 @@ class ResourceLibrary:
         return self.files.get(resource_path(url, self.client_version))
 
 
+JOURNAL_LIMIT = 4 * 1024 * 1024
+_journal_lock = threading.Lock()
+
+
+def _journal(path, /, **record):
+    """Keep recent complete JSON lines. Optional logging must never block a response on I/O failure."""
+    data = (json.dumps(record) + "\n").encode()
+    if len(data) > JOURNAL_LIMIT:
+        return
+    path = Path(path)
+    try:
+        with _journal_lock:
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                size = 0
+            else:
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    return
+                size = info.st_size
+            if size + len(data) <= JOURNAL_LIMIT:
+                with path.open("ab") as out:
+                    out.write(data)
+                return
+            # Close the reader before atomic replacement on Windows. Do not
+            # overwrite unrelated files supplied as a journal by mistake.
+            with path.open("rb") as source:
+                if not source.read(32).startswith((b'{"phase": "response"', b'{"path": ')):
+                    return
+                keep = min(JOURNAL_LIMIT // 2, JOURNAL_LIMIT - len(data))
+                source.seek(max(0, size - keep))
+                tail = source.read(keep).partition(b"\n")[2]
+            atomic_write(path, tail[: tail.rfind(b"\n") + 1] + data)
+    except OSError:
+        pass
+
+
 def handler_for(library, journal=None, reference_dir=None):
     banner_reference = reference_dir or library.kamazone_reference
 
@@ -99,18 +138,13 @@ def handler_for(library, journal=None, reference_dir=None):
                 return super().handle_one_request()
             finally:
                 if journal and self.response_code is not None:
-                    with Path(journal).open("a", encoding="utf-8") as out:
-                        out.write(
-                            json.dumps(
-                                {
-                                    "phase": "response",
-                                    "method": getattr(self, "command", None),
-                                    "path": urlsplit(getattr(self, "path", "")).path,
-                                    "status": getattr(self, "response_code", None),
-                                }
-                            )
-                            + "\n"
-                        )
+                    _journal(
+                        journal,
+                        phase="response",
+                        method=self.command,
+                        path=urlsplit(self.path).path,
+                        status=self.response_code,
+                    )
 
         def do_HEAD(self):
             self.serve(False)
@@ -144,16 +178,11 @@ def handler_for(library, journal=None, reference_dir=None):
                     return
             if journal:
                 # Paths only, no query strings, headers or cookies. Keep private.
-                with Path(journal).open("a", encoding="utf-8") as out:
-                    out.write(
-                        json.dumps(
-                            {
-                                "path": urlsplit(self.path).path,
-                                "found": entry is not None or override is not None,
-                            }
-                        )
-                        + "\n"
-                    )
+                _journal(
+                    journal,
+                    path=urlsplit(self.path).path,
+                    found=entry is not None or override is not None,
+                )
             if entry is None and override is None:
                 self.send_error(404)
                 return

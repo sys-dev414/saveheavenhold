@@ -251,6 +251,40 @@ class AssetTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_journal_keeps_recent_complete_records_and_survives_write_failures(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from guardian_tales.content import assets
+
+        journal = Path(self.temp.name) / "cdn-requests.jsonl"
+        with patch.object(assets, "JOURNAL_LIMIT", 512):
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                list(
+                    pool.map(
+                        lambda i: assets._journal(journal, path=f"/{i}", found=True), range(100)
+                    )
+                )
+            assets._journal(journal, path="/latest", found=False)
+            lines = [json.loads(row) for row in journal.read_bytes().splitlines()]
+            self.assertGreater(len(lines), 1)
+            self.assertEqual(lines[-1], {"path": "/latest", "found": False})
+            self.assertLessEqual(journal.stat().st_size, 512)
+            before = journal.read_bytes()
+            with (
+                patch.object(assets, "JOURNAL_LIMIT", 64),
+                patch.object(assets, "atomic_write", side_effect=PermissionError) as write,
+            ):
+                assets._journal(journal, path="/locked", found=True)
+                write.assert_called_once()
+            self.assertEqual(journal.read_bytes(), before)
+            unrelated = b"unrelated" * 100
+            journal.write_bytes(unrelated)
+            assets._journal(journal, path="/ignored", found=False)
+            self.assertEqual(journal.read_bytes(), unrelated)
+        self.server.RequestHandlerClass = handler_for(self.library, journal.parent)
+        code, _, data = self.get("/media/demo.jpg")
+        self.assertEqual((code, data), (200, b"supplement"))
+
     def test_journal_records_each_persistent_request_once_without_queries(self):
         journal = Path(self.temp.name) / "requests.jsonl"
         finished = threading.Event()

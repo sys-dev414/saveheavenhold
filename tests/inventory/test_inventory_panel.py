@@ -742,6 +742,35 @@ class InventoryPanelTests(unittest.TestCase):
         self.assertEqual((missing.status, missing.getheader("Cache-Control")), (404, "no-store"))
         self.assertIs(socket, connection.sock)
 
+    def test_art_cleanup_preserves_active_and_unrelated_files(self):
+        from guardian_tales.panel_common import art_cache
+
+        directory = self.root / "cache"
+        source = self.root / "source"
+        with (
+            patch.dict(os.environ, LOCALAPPDATA=str(directory)),
+            patch.dict(art_cache._swept, clear=True),
+        ):
+            cached_art(source, "sprite", 1, lambda: b"first")
+            (entry,) = [p for p in directory.rglob("*") if p.is_file()]
+            stale = entry.with_name("a" * 62)
+            recent = entry.with_name("b" * 62)
+            temp = entry.with_name(".render-abcdefgh.tmp")
+            custom = entry.with_name("brand.png")
+            for path in (stale, recent, temp, custom):
+                path.write_bytes(b"keep")
+            for path in (stale, temp, custom, entry):
+                os.utime(path, (1, 1))
+            self.assertEqual(cached_art(source, "sprite", 1, lambda: b"wrong"), b"first")
+            self.assertGreater(entry.stat().st_mtime, 1)
+            art_cache._swept.clear()
+            self.assertEqual(cached_art(source, "sprite", 2, lambda: b"new"), b"new")
+            self.assertFalse(stale.exists())
+            self.assertFalse(temp.exists())
+            self.assertEqual(recent.read_bytes(), b"keep")
+            self.assertEqual(custom.read_bytes(), b"keep")
+            self.assertFalse(source.exists())
+
     def test_rendered_art_cache_survives_reopen_and_rebuilds_stale_or_damaged_entries(self):
         source = self.root / "art.bundle"
         directory = self.root / "cache"

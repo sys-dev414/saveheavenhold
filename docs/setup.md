@@ -171,6 +171,14 @@ An empty state folder can be reused. If it contains any files, including hidden
 ones, the launcher keeps them and refuses to replace the folder. Keep your ZIP
 private because it contains your account.
 
+## Local storage
+
+The optional CDN request journal (`cdn-requests.jsonl` in the launcher) keeps
+recent requests and responses. At 4 MiB it retains the latest complete lines
+from the last 2 MiB and continues in the same file. A full or read-only journal
+does not interrupt delivery. This private log is separate from the [rendered
+art cache](dashboard.md) and is never copied into diagnostics.
+
 ## Copy diagnostics
 
 On Windows and macOS, click **Copy diagnostics** in the launcher footer after a
